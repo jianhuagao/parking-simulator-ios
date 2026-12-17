@@ -1,0 +1,16 @@
+# Xcode
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+DerivedData/
+build/
+*.ipa
+Payload/
+
+# Swift Package Manager (core-tests)
+.build/
+.swiftpm/
+Package.resolved
+
+# macOS
+.DS_Store

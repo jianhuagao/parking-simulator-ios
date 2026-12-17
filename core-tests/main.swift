@@ -1,0 +1,904 @@
+import Foundation
+
+// Self-contained assertion harness (way-journal-ios core-tests pattern).
+// Logic tests ported from web tests/{geometry,collision,vehicles,custom}.test.js;
+// rendering/storage/DOM-only web tests are out of scope for Core.
+
+nonisolated(unsafe) var passed = 0
+nonisolated(unsafe) var failed = 0
+
+func check(_ condition: Bool, _ name: String) {
+    if condition { passed += 1 } else { failed += 1; print("FAIL: \(name)") }
+}
+func checkClose(_ actual: Double, _ expected: Double, _ name: String, tol: Double = 1e-9) {
+    check(abs(actual - expected) <= tol, "\(name) (got \(actual), want \(expected))")
+}
+
+func levelsDir() -> String {
+    if let env = ProcessInfo.processInfo.environment["LEVELS_DIR"] { return env }
+    let fm = FileManager.default
+    let candidates = [
+        "Resources/Levels",
+        (CommandLine.arguments.first ?? "") + "/../../Resources/Levels",
+        NSString(string: #filePath).deletingLastPathComponent + "/../Resources/Levels",
+    ]
+    for c in candidates where fm.fileExists(atPath: c + "/builtin.json") { return c }
+    return "Resources/Levels"
+}
+func loadLevels(_ file: String) -> [Level] {
+    let data = try! Data(contentsOf: URL(fileURLWithPath: levelsDir() + "/" + file))
+    return try! JSONDecoder().decode([Level].self, from: data)
+}
+
+let hatch = Vehicles.byId(Vehicles.defaultId)
+func fakeLevel(items: [LevelItem], start: StartPose,
+               target: Target = Target(x: 35, y: 35, w: 5, h: 2.6, angle: 0,
+                                       headings: [0], tol: 10),
+               bounds: Bounds = Bounds(x: 0, y: 0, w: 40, h: 40),
+               custom: Bool = false, stages: [[Target]]? = nil, par: Int = 0) -> Level {
+    Level(id: "test-level", name: "Test", description: "", par: par,
+          bounds: bounds, start: start, target: target, items: items,
+          background: "#474b52", custom: custom, stages: stages)
+}
+func item(_ type: String, _ x: Double, _ y: Double, _ w: Double, _ h: Double,
+          angle: Double = 0, color: String? = "#888888") -> LevelItem {
+    LevelItem(id: "item-\(type)-\(x)-\(y)", type: type, x: x, y: y, w: w, h: h,
+              angle: angle, color: color)
+}
+
+// MARK: Vehicles (vehicles.test.js)
+
+let expected: [String: (Int, Int, Int, Double)] = [
+    "hatchback": (4380, 1830, 2700, 35), "mini": (3876, 1744, 2495, 38),
+    "sylphy": (4652, 1815, 2712, 35), "s60": (4778, 1850, 2872, 35),
+    "bmw530li": (5175, 1900, 3105, 34), "maybach": (5469, 1921, 3396, 33),
+    "xc60": (4708, 1902, 2865, 35), "bmwx5": (5060, 2004, 3105, 34),
+    "gls": (5210, 2030, 3135, 32.5), "lexuslm": (5125, 1890, 3000, 33),
+]
+check(Vehicles.all.count == 10, "10 vehicles")
+check(Set(Vehicles.all.map(\.id)).count == 10, "vehicle ids unique")
+for v in Vehicles.all {
+    let e = expected[v.id]!
+    check(Int((v.length * 1000).rounded()) == e.0, "\(v.id) length")
+    check(Int((v.width * 1000).rounded()) == e.1, "\(v.id) width")
+    check(Int((v.wheelbase * 1000).rounded()) == e.2, "\(v.id) wheelbase")
+    check(v.maxSteerDeg == e.3, "\(v.id) max steer")
+    check(["hatch", "sedan", "suv", "mpv"].contains(v.bodyType), "\(v.id) body type")
+    check(!v.label.isEmpty && !v.ref.isEmpty, "\(v.id) names")
+    check(v.rearOverhang > 0.5 && v.rearOverhang < 1.35, "\(v.id) rear overhang")
+    check(v.frontOverhang > 0.6 && v.frontOverhang < 1.25, "\(v.id) front overhang")
+    check(abs(v.track - (v.width - 0.27)) < 0.06, "\(v.id) track")
+    check(v.tireLen > 0.55 && v.tireLen < 0.8, "\(v.id) tyre length")
+    check(v.tireWid > 0.19 && v.tireWid < 0.3, "\(v.id) tyre width")
+    let r = v.wheelbase / tan(v.maxSteer)
+    check(r > 3.0 && r < 5.6, "\(v.id) turning radius")
+    check(v.spriteBodyFrac >= 0.80 && v.spriteBodyFrac <= 0.95, "\(v.id) spriteBodyFrac")
+}
+func turnRadius(_ id: String) -> Double {
+    let v = Vehicles.byId(id); return v.wheelbase / tan(v.maxSteer)
+}
+check(turnRadius("mini") < turnRadius("hatchback"), "MINI turns tighter")
+check(turnRadius("maybach") > turnRadius("bmw530li"), "Maybach turns wider")
+check(turnRadius("gls") > turnRadius("xc60"), "GLS turns wider than XC60")
+check(hatch.length == 4.38 && hatch.width == 1.83 && hatch.wheelbase == 2.70
+      && hatch.track == 1.56 && hatch.rearOverhang == 0.78, "default vehicle is original car")
+checkClose(hatch.maxSteer, 35 * .pi / 180, "default maxSteer")
+checkClose(hatch.centerOffset, 4.38 / 2 - 0.78, "default centerOffset")
+check(Vehicles.byId("no-such-vehicle").id == Vehicles.defaultId, "unknown id falls back")
+check(Vehicles.nearestId(length: 3.9, width: 1.75) == "mini", "nearest mini")
+check(Vehicles.nearestId(length: 5.45, width: 1.92) == "maybach", "nearest maybach")
+check(Vehicles.nearestId(length: 4.4, width: 1.83) == "hatchback", "nearest hatchback")
+let frac = Dictionary(uniqueKeysWithValues: Vehicles.all.map { ($0.id, $0.spriteBodyFrac) })
+check(frac["mini"]! < 0.90 && frac["xc60"]! < 0.90 && frac["lexuslm"]! < 0.90, "narrow sprites")
+check(frac["hatchback"]! > frac["mini"]!, "hatchback frac > mini")
+
+// Switching vehicle changes body/kinematics (maybach half circle).
+do {
+    let maybach = Vehicles.byId("maybach")
+    let body = CarBody.rect(pose: Kinematics.centerToRear(x: 10, y: 10, angle: 0, vehicle: maybach),
+                            vehicle: maybach)
+    check(body.hw == 5.469 / 2 && body.hh == 1.921 / 2, "maybach body extents")
+    checkClose(body.x, 10, "maybach body centre x"); checkClose(body.y, 10, "maybach body centre y")
+    let r = maybach.wheelbase / tan(maybach.maxSteer)
+    var p = Pose(x: 0, y: 0, theta: 0)
+    for _ in 0..<1000 { p = Kinematics.advance(p, ds: .pi * r / 1000, delta: maybach.maxSteer, vehicle: maybach) }
+    check(abs(p.x) < 1e-6 && abs(p.y - 2 * r) < 1e-6, "maybach half circle")
+}
+
+// MARK: Geometry (geometry.test.js)
+
+do {
+    let a = CollisionShape(x: 0, y: 0, hw: 2, hh: 1, angle: 0)
+    check(Collision.rectsOverlap(a, CollisionShape(x: 3.9, y: 0, hw: 2, hh: 1, angle: 0)), "SAT overlap")
+    check(!Collision.rectsOverlap(a, CollisionShape(x: 4.1, y: 0, hw: 2, hh: 1, angle: 0)), "SAT separated")
+    check(Collision.rectsOverlap(a, CollisionShape(x: 0, y: 2.5, hw: 2, hh: 1, angle: .pi / 4)), "SAT rotated")
+    check(!Collision.rectsOverlap(a, CollisionShape(x: 3.5, y: 2.5, hw: 1, hh: 0.2, angle: .pi / 4)), "SAT rotated separated")
+    let c = Collision.contactPoint(a, CollisionShape(x: 3.9, y: 0, hw: 2, hh: 1, angle: 0))
+    check(abs(c.x - 1.95) < 0.1 && abs(c.y) < 1e-9, "contact point")
+    let r = CollisionShape(x: 5, y: 0, hw: 1, hh: 1, angle: 0)
+    checkClose(Collision.rayRect(ox: 0, oy: 0, dx: 1, dy: 0, r, maxT: 10), 4, "rayRect hit")
+    check(Collision.rayRect(ox: 0, oy: 0, dx: -1, dy: 0, r, maxT: 10) == .infinity, "rayRect miss")
+    check(Collision.pointInRect(5.5, 0.5, r), "pointInRect")
+    let radius = hatch.wheelbase / tan(hatch.maxSteer)
+    var p = Pose(x: 0, y: 0, theta: 0)
+    for _ in 0..<1000 { p = Kinematics.advance(p, ds: .pi * radius / 1000, delta: hatch.maxSteer, vehicle: hatch) }
+    check(abs(p.x) < 1e-6 && abs(p.y - 2 * radius) < 1e-6, "turning circle L/tan(delta)")
+    checkClose(Geometry.wrapAngle(.pi), -.pi, "wrapAngle pi (web semantics)")
+    checkClose(Geometry.wrapAngle(3 * .pi / 2), -.pi / 2, "wrapAngle 3pi/2")
+}
+
+// MARK: Collision shapes (collision.test.js)
+
+func carShape(_ x: Double, _ y: Double, vehicle: Vehicle = hatch) -> CollisionShape {
+    CollisionShape(x: x, y: y, hw: vehicle.length / 2, hh: vehicle.width / 2, angle: 0, kind: .car)
+}
+do {
+    let a = carShape(0, 0)
+    let diag = carShape(hatch.length - 0.18, hatch.width - 0.13)
+    check(Collision.rectsOverlap(a, diag), "sharp rects would collide at corners")
+    check(!Collision.shapesOverlap(a, diag), "chamfered corners pass")
+    check(Collision.shapesOverlap(a, carShape(0, hatch.width - 0.01)), "side contact collides")
+    check(!Collision.shapesOverlap(a, carShape(0, hatch.width + 0.01)), "side clearance")
+    check(Collision.shapesOverlap(a, carShape(hatch.length - 0.01, 0)), "nose-tail contact")
+    check(!Collision.shapesOverlap(a, carShape(hatch.length + 0.01, 0)), "nose-tail clearance")
+    check(!Collision.pointInShape(a.hw - 0.01, a.hh - 0.01, a), "rect corner outside octagon")
+    check(Collision.pointInShape(a.hw - 0.01, 0, a), "nose point inside octagon")
+
+    let cone = CollisionShape(x: a.hw + 0.20, y: a.hh + 0.20, hw: 0.25, hh: 0.25,
+                              angle: 0, kind: .circle, circleRadius: 0.22)
+    check(Collision.rectsOverlap(a, cone), "square cone box would collide")
+    check(!Collision.shapesOverlap(a, cone), "round cone clears corner")
+    var coneHit = cone; coneHit.x = a.hw + 0.10; coneHit.y = 0
+    check(Collision.shapesOverlap(a, coneHit), "cone against nose hits")
+}
+
+// Silhouettes: extents + 530Li nose taper.
+for v in Vehicles.all {
+    let pts = Silhouettes.points(vehicleId: v.id, length: v.length, width: v.width)
+    check(pts.count >= 40 && pts.count <= 90, "\(v.id) silhouette \(pts.count) points")
+    let nose = pts.map(\.x).max()!, tail = pts.map(\.x).min()!
+    let mirror = pts.map { abs($0.y) }.max()!
+    check(nose <= v.length / 2 + 0.01 && nose > v.length / 2 - 0.05, "\(v.id) nose extent")
+    check(tail >= -v.length / 2 - 0.01 && tail < -v.length / 2 + 0.08, "\(v.id) tail extent")
+    check(mirror > v.width / 2 + 0.05, "\(v.id) mirror past body")
+}
+check(Silhouettes.points(vehicleId: "unknown", length: 4, width: 2).isEmpty, "unknown silhouette empty")
+do {
+    let pts = Silhouettes.points(vehicleId: "bmw530li", length: 5.175, width: 1.9)
+    let x = 5.175 / 2 - 0.10
+    var half = 0.0
+    for i in pts.indices {
+        let a = pts[i], b = pts[(i + 1) % pts.count]
+        if (a.x - x) * (b.x - x) <= 0, a.x != b.x {
+            half = max(half, abs(a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y)))
+        }
+    }
+    check(half > 0.45 && half < 0.62, "530Li half-width near nose \(half)")
+}
+
+// Silhouette precision (5 cm nose / 3 cm side / mirror / sensor ray).
+do {
+    let bmw = Vehicles.byId("bmw530li")
+    let body = CarBody.shape(pose: Kinematics.centerToRear(x: 0, y: 0, angle: 0, vehicle: bmw),
+                             vehicle: bmw)
+    check(body.kind == .poly, "body is silhouette poly")
+    let pts = body.polygon!
+    let noseX = pts.map(\.x).max()!
+    func wallAt(_ edgeX: Double) -> CollisionShape {
+        CollisionShape(x: edgeX + 0.25, y: 0, hw: 0.25, hh: 3, angle: 0)
+    }
+    check(!Collision.shapesOverlap(body, wallAt(noseX + 0.05)), "5cm nose gap")
+    check(Collision.shapesOverlap(body, wallAt(noseX - 0.01)), "nose contact")
+    func coneAt(_ y: Double) -> CollisionShape {
+        CollisionShape(x: bmw.length / 2 - 0.10, y: y, hw: 0.05, hh: 0.05,
+                       angle: 0, kind: .circle, circleRadius: 0.05)
+    }
+    check(!Collision.shapesOverlap(body, coneAt(0.64)), "nose-corner clearance")
+    check(Collision.shapesOverlap(body, coneAt(0.59)), "nose-corner contact")
+    let rearHalf = pts.filter { $0.x < 0 }.map { abs($0.y) }.max()!
+    func sideWall(_ edgeY: Double) -> CollisionShape {
+        CollisionShape(x: -1.2, y: edgeY + 0.25, hw: 1.2, hh: 0.25, angle: 0)
+    }
+    check(!Collision.shapesOverlap(body, sideWall(rearHalf + 0.03)), "3cm side gap")
+    check(Collision.shapesOverlap(body, sideWall(rearHalf - 0.01)), "side contact")
+    let mirror = pts.max { abs($0.y) < abs($1.y) }!
+    func mirrorBlock(_ innerY: Double) -> CollisionShape {
+        CollisionShape(x: mirror.x, y: innerY + 0.1, hw: 0.1, hh: 0.1, angle: 0)
+    }
+    check(Collision.shapesOverlap(body, mirrorBlock(abs(mirror.y) - 0.02)), "mirror contact")
+    check(!Collision.shapesOverlap(body, mirrorBlock(abs(mirror.y) + 0.03)), "mirror clearance")
+    let parked = CollisionShape(x: 6, y: 0, hw: bmw.length / 2, hh: bmw.width / 2,
+                                angle: .pi, kind: .poly, polygon: pts,
+                                radius: Silhouettes.polygonRadius(pts))
+    let d = Collision.rayShape(ox: 0, oy: 0, dx: 1, dy: 0, parked, maxT: 10)
+    check(abs(d - (6 - noseX)) < 0.02, "ray to nose tip")
+    check(Collision.rayShape(ox: 0, oy: 0.85, dx: 1, dy: 0, parked, maxT: 10) > 6 - noseX + 0.2,
+          "ray beside tapered nose travels further")
+}
+
+// MARK: Engine driving / crash contact / clearance
+
+do { // crash stops at contact point, no repeat while blocked
+    let wall = item("wall", 10, 10, 0.5, 10)
+    let startX = 9.75 - 0.03 - hatch.length / 2
+    let level = fakeLevel(items: [wall], start: StartPose(x: startX, y: 10, angle: 0))
+    let engine = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: hatch), vehicle: hatch)
+    var events: [GameEvent] = []
+    for _ in 0..<120 where engine.crashes == 0 {
+        events += engine.step(input: DriveInput(throttle: 1), dt: 1.0 / 60)
+    }
+    check(engine.crashes == 1, "crash counted")
+    check(events.contains { if case .crash = $0 { return true }; return false }, "crash event emitted")
+    let nosePts = Silhouettes.points(vehicleId: hatch.id, length: hatch.length, width: hatch.width)
+    let nose = engine.bodyCenter.x + nosePts.map(\.x).max()!
+    let gap = 9.75 - nose
+    check(gap >= -0.001 && gap < 0.01, "stopped at contact, gap \(gap * 1000)mm")
+    for _ in 0..<30 { engine.step(input: DriveInput(throttle: 1), dt: 1.0 / 60) }
+    check(engine.crashes == 1, "no repeat crash while blocked")
+    let nose2 = engine.bodyCenter.x + nosePts.map(\.x).max()!
+    check(9.75 - nose2 >= -0.001, "never creeps through wall")
+    check(!engine.lastCrashContacts.isEmpty, "crash contact recorded")
+}
+
+do { // driving past parked corner with clearance, then real contact
+    let parked = item("car", 12, 10, hatch.length, hatch.width)
+    let y = 10 + hatch.width - 0.25
+    let level = fakeLevel(items: [parked], start: StartPose(x: 7.0, y: y, angle: 0))
+    let engine = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: hatch), vehicle: hatch)
+    let rearEdge = 12 - hatch.length / 2
+    for _ in 0..<600 where engine.bodyCenter.x + hatch.length / 2 < rearEdge + 0.10 {
+        engine.step(input: DriveInput(throttle: 1), dt: 1.0 / 60)
+    }
+    check(engine.bodyCenter.x + hatch.length / 2 >= rearEdge + 0.10, "nose passed corner")
+    check(engine.crashes == 0, "corner clearance is not a crash")
+    for _ in 0..<600 where engine.crashes == 0 {
+        engine.step(input: DriveInput(throttle: 1), dt: 1.0 / 60)
+    }
+    check(engine.crashes == 1, "real contact still crashes")
+}
+
+do { // mirrors pass with 5cm clearance, clip at 5cm overlap
+    let bmw = Vehicles.byId("bmw530li")
+    let pts = Silhouettes.points(vehicleId: bmw.id, length: bmw.length, width: bmw.width)
+    let mirrorHalf = pts.map { abs($0.y) }.max()!
+    func drive(_ dy: Double) -> GameEngine {
+        let parked = item("car", 16, 10, bmw.length, bmw.width)
+        let level = fakeLevel(items: [parked], start: StartPose(x: 8, y: 10 + dy, angle: 0))
+        let engine = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: bmw), vehicle: bmw)
+        for _ in 0..<900 where engine.bodyCenter.x < 19 && engine.crashes == 0 {
+            engine.step(input: DriveInput(throttle: 0.4), dt: 1.0 / 60)
+        }
+        return engine
+    }
+    let clear = drive(mirrorHalf * 2 + 0.05)
+    check(clear.crashes == 0, "mirrors clear by 5cm")
+    check(clear.bodyCenter.x >= 19, "drove past parked car")
+    let clip = drive(mirrorHalf * 2 - 0.05)
+    check(clip.crashes == 1, "mirror clip crashes")
+}
+
+do { // pedals / steering semantics
+    let level = fakeLevel(items: [], start: StartPose(x: 5, y: 20, angle: 0))
+    let e = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: hatch), vehicle: hatch)
+    for _ in 0..<200 { e.step(input: DriveInput(throttle: 1), dt: 1.0 / 60) }
+    checkClose(e.speed, Dynamics.maxFwd, "max forward speed", tol: 1e-9)
+    let xAtMax = e.pose.x
+    for _ in 0..<600 where e.speed > 0 { e.step(input: .none, dt: 1.0 / 60) }
+    check(e.speed == 0 && e.pose.x > xAtMax, "coasts to stop")
+    // Reverse pedal brakes first, then reverses to maxRev.
+    let level2 = fakeLevel(items: [], start: StartPose(x: 20, y: 20, angle: 0))
+    let e2 = GameEngine(scenario: ScenarioBuilder.build(level2, vehicle: hatch), vehicle: hatch)
+    for _ in 0..<60 { e2.step(input: DriveInput(throttle: 1), dt: 1.0 / 60) }
+    check(e2.speed > 0, "moving forward")
+    e2.step(input: DriveInput(brake: 1), dt: 1.0 / 60)
+    check(e2.braking, "opposite pedal brakes")
+    for _ in 0..<200 { e2.step(input: DriveInput(brake: 1), dt: 1.0 / 60) }
+    checkClose(e2.speed, -Dynamics.maxRev, "max reverse speed", tol: 1e-9)
+    check(e2.reversals >= 1, "reversal counted")
+    // Both pedals cancel -> coast.
+    let vBefore = e2.speed
+    e2.step(input: DriveInput(throttle: 1, brake: 1), dt: 1.0 / 60)
+    check(abs(e2.speed) < abs(vBefore), "both pedals coast")
+    // Steering: delta, clamp, self-centring only while moving, target rate.
+    let e3 = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: hatch), vehicle: hatch)
+    e3.step(input: DriveInput(steerDelta: 10), dt: 1.0 / 60)
+    checkClose(e3.steer, hatch.maxSteer, "steer clamped to lock")
+    e3.step(input: .none, dt: 1.0 / 60)
+    checkClose(e3.steer, hatch.maxSteer, "no self-centring standing still")
+    for _ in 0..<120 { e3.step(input: DriveInput(throttle: 1), dt: 1.0 / 60) }
+    check(e3.steer < hatch.maxSteer, "self-centres while driving")
+    let e4 = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: hatch), vehicle: hatch)
+    e4.step(input: DriveInput(steerTarget: hatch.maxSteer), dt: 1.0 / 60)
+    checkClose(e4.steer, Dynamics.steerRate / 60, "steerTarget approached at steerRate")
+    check(e4.predictedPath.count == 16, "predictedPath points")
+    check(e4.predictedWheelPaths(forward: true).count == 16, "predicted wheel paths")
+}
+
+// MARK: Bay rule (vehicles.test.js)
+
+do {
+    let bayTarget = Target(x: 10, y: 10, w: 2.6, h: 5, angle: 0,
+                           headings: [.pi / 2], tol: 7, parkDeep: -.pi / 2)
+    let spec = TargetSpec(bayTarget)
+    func bodyAt(_ x: Double, _ y: Double, _ angle: Double, _ v: Vehicle) -> CollisionShape {
+        CarBody.rect(pose: Kinematics.centerToRear(x: x, y: y, angle: angle, vehicle: v), vehicle: v)
+    }
+    let maybach = Vehicles.byId("maybach")
+    let y = 7.5 + 0.3 + maybach.length / 2
+    check(targetInside(body: bodyAt(10, y, .pi / 2, maybach), theta: .pi / 2, spec: spec),
+          "long car tail at back line parks, nose out")
+    let yEdge = 7.5 + bayTailTolerance + maybach.length / 2
+    check(targetInside(body: bodyAt(10, yEdge, .pi / 2, maybach), theta: .pi / 2, spec: spec),
+          "tail at tolerance edge counts")
+    check(!targetInside(body: bodyAt(10.4, y, .pi / 2, maybach), theta: .pi / 2, spec: spec),
+          "side over line fails")
+    check(!targetInside(body: bodyAt(10, y + 0.7, .pi / 2, maybach), theta: .pi / 2, spec: spec),
+          "tail too far fails")
+    check(!targetInside(body: bodyAt(10, y - 0.5, .pi / 2, maybach), theta: .pi / 2, spec: spec),
+          "tail past back line fails")
+    check(!targetInside(body: bodyAt(10, y, .pi / 2 + 0.15, maybach), theta: .pi / 2 + 0.15, spec: spec),
+          "angled corner over line fails")
+    // Nose-in: fully-inside in a long bay, and sticking out with nose deep.
+    var noseSpec = spec; noseSpec.parkDeep = .pi / 2
+    var longSpec = noseSpec; longSpec.h = 6
+    check(targetInside(body: bodyAt(10, 9.8, .pi / 2, hatch), theta: .pi / 2, spec: longSpec),
+          "nose-in fully inside counts")
+    let gls = Vehicles.byId("gls")
+    let yg = 12.5 - 0.3 - gls.length / 2
+    check(targetInside(body: bodyAt(10, yg, .pi / 2, gls), theta: .pi / 2, spec: noseSpec),
+          "nose-in sticking out counts")
+    // Plain target: whole car inside.
+    let plain = TargetSpec(Target(x: 10, y: 10, w: 5.4, h: 2.3, angle: 0, headings: [0], tol: 6))
+    check(!targetInside(body: bodyAt(10, 10, 0, maybach), theta: 0, spec: plain),
+          "plain target rejects longer car")
+    check(targetInside(body: bodyAt(10, 10, 0, hatch), theta: 0, spec: plain),
+          "plain target accepts fitting car")
+}
+
+// MARK: Built-in + sample levels JSON
+
+let builtin = loadLevels("builtin.json")
+let samples = loadLevels("samples.json")
+check(builtin.count == 12, "12 builtin levels")
+check(samples.count == 2, "2 sample levels")
+check(Set(builtin.map(\.id)).count == 12, "builtin ids unique")
+check(builtin.allSatisfy { !$0.custom && $0.par >= 0 }, "builtin custom=false, par set")
+check(samples.allSatisfy { $0.custom && $0.id.hasPrefix("sample-") }, "samples custom")
+
+do { // parkDeep marks (vehicles.test.js)
+    let byId = Dictionary(uniqueKeysWithValues: builtin.map { ($0.id, $0) })
+    for id in ["diagonal-45", "diagonal-60-reverse", "perpendicular-forward", "perpendicular-reverse"] {
+        check(byId[id]!.target.parkDeep != nil, "\(id) is a bay")
+    }
+    for id in ["parallel-forward", "parallel-easy", "parallel-tight",
+               "turn-around-empty", "two-point-turn", "multi-point-turn"] {
+        check(byId[id]!.target.parkDeep == nil, "\(id) full-inside rule")
+    }
+    for id in ["parking-lot-easy", "parking-lot-hard"] {
+        let stages = byId[id]!.stages!
+        check(stages.count == 2, "\(id) two stages")
+        check(stages[0].allSatisfy { $0.parkDeep != nil }, "\(id) spots are bays")
+        check(stages[1][0].parkDeep == nil && stages[1][0].label == "EXIT", "\(id) exit plain")
+        check(byId[id]!.stageHints?.count == 2, "\(id) stage hints")
+    }
+}
+
+for level in builtin { // scenario consistency (geometry.test.js)
+    let scenario = ScenarioBuilder.build(level, vehicle: hatch)
+    let solidItems = level.items.filter { !ItemDefs.isDrivable($0.type) }
+    var solidRects = solidItems.map {
+        CollisionShape(x: $0.x, y: $0.y, hw: $0.w / 2, hh: $0.h / 2, angle: $0.angle)
+    }
+    let trunks = (level.scenery ?? []).filter { $0.type == "tree" }
+    solidRects += trunks.map {
+        CollisionShape(x: $0.x ?? 0, y: $0.y ?? 0, hw: 0.3, hh: 0.3, angle: 0)
+    }
+    let solidTypes = solidItems.map(\.type) + trunks.map { _ in "tree" }
+    let startBody = CarBody.rect(pose: scenario.startPose, vehicle: hatch)
+    for (i, o) in solidRects.enumerated() {
+        check(!Collision.rectsOverlap(startBody, o),
+              "\(level.id) start clear of \(solidTypes[i]) \(i)")
+    }
+    for stage in scenario.stages {
+        for t in stage {
+            for (i, o) in solidRects.enumerated() where solidTypes[i] == "car" || solidTypes[i] == "tree" {
+                check(!Collision.rectsOverlap(t.rect, o),
+                      "\(level.id) target clear of \(solidTypes[i]) \(i)")
+            }
+            let pose = Kinematics.centerToRear(x: t.x, y: t.y, angle: t.headings[0], vehicle: hatch)
+            let parked = CarBody.rect(pose: pose, vehicle: hatch)
+            check(Collision.corners(parked).allSatisfy { Collision.pointInRect($0.x, $0.y, t.rect) },
+                  "\(level.id) car fits target")
+            for (i, o) in solidRects.enumerated() {
+                check(!Collision.rectsOverlap(parked, o),
+                      "\(level.id) parked pose clear of \(solidTypes[i]) \(i)")
+            }
+        }
+    }
+    let cars = zip(solidRects, solidTypes).filter { $0.1 == "car" || $0.1 == "tree" }.map(\.0)
+    for i in cars.indices {
+        for j in (i + 1)..<cars.count {
+            check(!Collision.rectsOverlap(cars[i], cars[j]), "\(level.id) parked cars \(i)/\(j) apart")
+        }
+    }
+    check(!scenario.obstacles.isEmpty && scenario.obstacles.contains { $0.type == "bound" },
+          "\(level.id) bound walls built")
+}
+
+// MARK: Custom levels (custom.test.js)
+
+do {
+    check(ItemDefs.types == ["car", "wall", "cone", "barrier", "tree", "hedge", "post", "curb", "island"],
+          "item types")
+    check(ItemDefs.all["car"] == ItemDef(label: "Parked car", w: 4.38, h: 1.83, color: "#1565c0", solid: true),
+          "car item def")
+    check(ItemDefs.all["wall"]!.w == 4 && ItemDefs.all["wall"]!.color == "#7a7d82", "wall def")
+    check(ItemDefs.all["cone"]!.w == 0.5 && ItemDefs.all["barrier"]!.h == 0.35, "cone/barrier def")
+    check(ItemDefs.all["tree"]!.w == 2.2 && ItemDefs.all["hedge"]!.w == 3, "tree/hedge def")
+    check(ItemDefs.all["post"]!.w == 0.35 && ItemDefs.all["curb"]!.h == 0.25
+          && ItemDefs.all["island"]!.h == 2, "post/curb/island def")
+    for type in ItemDefs.types {
+        check(ItemDefs.isSolid(type) == (type != "curb" && type != "island"), "\(type) solidity")
+    }
+    check(LevelCodec.schemaVersion == 1 && LevelCodec.maxItems == 300, "codec constants")
+
+    let ids = Set((0..<200).map { _ in LevelCodec.makeId() })
+    check(ids.count == 200, "makeId unique")
+    check(ids.allSatisfy { LevelCodec.isValidId($0) }, "makeId url-safe")
+    check(LevelCodec.makeId(prefix: "item").hasPrefix("item-"), "makeId prefix")
+
+    let cone = LevelCodec.makeItem(type: "cone", x: 3, y: 4)!
+    check(cone.x == 3 && cone.y == 4 && cone.w == 0.5 && cone.h == 0.5 && cone.angle == 0, "makeItem defaults")
+    check(cone.color == ItemDefs.all["cone"]!.color, "makeItem color")
+    let car = LevelCodec.makeItem(type: "car", x: 1, y: 2, angleDeg: 270, color: "#ff0000", w: 5)!
+    checkClose(car.angle, -90 * Geometry.deg2rad, "makeItem angle normalised")
+    check(car.color == "#ff0000" && car.w == 5 && car.h == 1.83, "makeItem overrides")
+    check(LevelCodec.makeItem(type: "rocket", x: 0, y: 0) == nil, "makeItem unknown type")
+}
+
+do { // default level playable + scenario conversion
+    let level = LevelCodec.newCustomLevel()
+    check(level.name == "My custom level" && level.par == 1, "default level meta")
+    check(level.bounds == Bounds(x: 0, y: 0, w: 34, h: 22), "default map")
+    check(level.background == "#474b52" && level.custom, "default bg/custom")
+    check(level.target.w == 5 && level.target.h == 2.6, "default target size")
+    check(level.target.angle == level.target.headings[0], "default target heading")
+    func count(_ t: String) -> Int { level.items.filter { $0.type == t }.count }
+    check(count("car") >= 2 && count("cone") >= 3 && count("barrier") >= 1
+          && count("tree") >= 1 && count("wall") >= 1, "default items")
+    let v = LevelCodec.validateDetailed(level: level, vehicle: hatch)
+    check(v.errors.isEmpty && v.warnings.isEmpty, "default level validates clean \(v)")
+
+    var withDrivable = level
+    withDrivable.items.append(LevelCodec.makeItem(type: "curb", x: 20, y: 20)!)
+    withDrivable.items.append(LevelCodec.makeItem(type: "island", x: 26, y: 18)!)
+    let scenario = ScenarioBuilder.build(withDrivable, vehicle: hatch)
+    check(scenario.level.id == level.id && scenario.custom, "scenario identity")
+    check(scenario.targets.count == 1, "scenario one target")
+    checkClose(scenario.targets[0].angle, -90 * Geometry.deg2rad, "target angle rad")
+    check(scenario.targets[0].tol == 10 && scenario.targets[0].requireStop == true, "target tol/stop")
+    checkClose(cos((scenario.targets[0].parkDeep ?? 0) - (level.target.headings[0] + .pi)), 1,
+               "custom parkDeep opposite heading", tol: 1e-9)
+    let obstacleTypes = Set(scenario.obstacles.map(\.type))
+    for t in ["car", "cone", "barrier", "wall", "tree"] {
+        check(obstacleTypes.contains(t), "\(t) solid obstacle")
+    }
+    check(scenario.curbZones.map(\.type).sorted() == ["curb", "island"], "drivable curb zones")
+    let trunk = scenario.obstacles.first { $0.type == "tree" }!
+    check(trunk.hw == 0.3 && trunk.shape == .circle && trunk.circleRadius == 0.3, "tree trunk only")
+    let parked = scenario.obstacles.first { $0.type == "car" }!
+    checkClose(parked.angle, -90 * Geometry.deg2rad, "parked car angle rad")
+    check(parked.polygon != nil && parked.vehicleId != nil, "parked car silhouette")
+    let coneObs = scenario.obstacles.first { $0.type == "cone" }!
+    check(coneObs.shape == .circle && abs((coneObs.circleRadius ?? 0) - 0.22) < 1e-9, "cone circle 0.88")
+}
+
+do { // clone
+    let level = LevelCodec.newCustomLevel()
+    var copy = LevelCodec.cloneLevel(level)
+    check(copy.id != level.id && copy.name == "My custom level copy", "clone new id + suffix")
+    copy.items[0].x = 999; copy.bounds.w = 12
+    check(level.items[0].x != 999 && level.bounds.w == 34, "clone deep copy")
+    let same = LevelCodec.cloneLevel(level, newId: false, nameSuffix: "")
+    check(same.id == level.id && same.name == level.name, "clone same identity")
+}
+
+do { // export/import round-trip + bare import cleaning
+    let level = LevelCodec.newCustomLevel()
+    let data = try! LevelCodec.encodeExport(level)
+    let text = String(data: data, encoding: .utf8)!
+    check(text.contains("\"format\" : \"parking-trainer-custom-level\"")
+          || text.contains("\"format\": \"parking-trainer-custom-level\""), "export format field")
+    let back = try! LevelCodec.decodeImported(data)
+    check(back.id == level.id && back.name == level.name && back.par == level.par, "roundtrip meta")
+    check(back.bounds == level.bounds && back.background == level.background, "roundtrip map")
+    checkClose(back.start.angle, level.start.angle, "roundtrip start angle", tol: 1e-9)
+    checkClose(back.target.headings[0], level.target.headings[0], "roundtrip heading", tol: 1e-9)
+    check(back.items.count == level.items.count, "roundtrip item count")
+    for (a, b) in zip(back.items, level.items) {
+        check(a.id == b.id && a.type == b.type && a.x == b.x && a.y == b.y
+              && abs(a.angle - b.angle) < 1e-9 && a.color == b.color, "roundtrip item \(b.id)")
+    }
+    check(back.createdAt == level.createdAt, "roundtrip createdAt")
+
+    // Bare level with messy values gets sanitised.
+    var raw = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+    var rawLevel = raw["level"] as! [String: Any]
+    rawLevel["name"] = "  Trimmed name  "
+    rawLevel["id"] = "NOT VALID!"
+    rawLevel["start"] = ["x": 4, "y": 11, "angle": 450]
+    var rawTarget = rawLevel["target"] as! [String: Any]
+    rawTarget["heading"] = -270
+    rawLevel["target"] = rawTarget
+    var rawItems = rawLevel["items"] as! [[String: Any]]
+    rawItems[0]["x"] = 26.50004
+    rawItems[0].removeValue(forKey: "id")
+    rawItems[0].removeValue(forKey: "color")
+    rawLevel["items"] = rawItems
+    rawLevel.removeValue(forKey: "createdAt")
+    rawLevel.removeValue(forKey: "updatedAt")
+    raw = rawLevel
+    let bare = try! LevelCodec.decodeImported(JSONSerialization.data(withJSONObject: raw))
+    check(bare.name == "Trimmed name", "sanitize trims name")
+    check(bare.id.hasPrefix("custom-"), "sanitize regenerates id")
+    checkClose(bare.start.angle, 90 * Geometry.deg2rad, "sanitize start angle")
+    checkClose(bare.target.headings[0], 90 * Geometry.deg2rad, "sanitize heading")
+    check(bare.items[0].x == 26.5, "sanitize rounds numbers")
+    check(!bare.items[0].id.isEmpty, "sanitize item id")
+    check(bare.items[0].color == ItemDefs.all["car"]!.color, "sanitize default colour")
+    check(bare.createdAt != nil && bare.updatedAt != nil, "sanitize timestamps")
+}
+
+do { // import rejects
+    let level = LevelCodec.newCustomLevel()
+    let data = try! LevelCodec.encodeExport(level)
+    func mutated(_ mutate: (inout [String: Any]) -> Void) -> Data {
+        var obj = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+        mutate(&obj)
+        return try! JSONSerialization.data(withJSONObject: obj)
+    }
+    func mutateLevel(_ mutate: @escaping (inout [String: Any]) -> Void) -> Data {
+        mutated { obj in
+            var l = obj["level"] as! [String: Any]
+            mutate(&l)
+            obj["level"] = l
+        }
+    }
+    let cases: [(Data, String)] = [
+        (Data("not json at all".utf8), "Invalid JSON"),
+        (Data(repeating: 0x78, count: 1024 * 1024 + 1), "too large"),
+        (mutated { $0["format"] = "something-else" }, "format"),
+        (mutated { $0["schemaVersion"] = 2 }, "schema version"),
+        (mutateLevel { l in
+            var items = l["items"] as! [[String: Any]]
+            items.append(["id": "item-x", "type": "rocket", "x": 1, "y": 1, "w": 1, "h": 1, "angle": 0])
+            l["items"] = items
+        }, "unknown type"),
+        (mutateLevel { l in
+            l["items"] = (0...LevelCodec.maxItems).map {
+                ["id": "item-\($0)", "type": "cone", "x": 1, "y": 1, "w": 0.5, "h": 0.5, "angle": 0] as [String: Any]
+            }
+        }, "too many items"),
+        (mutateLevel { l in
+            var items = l["items"] as! [[String: Any]]; items[0]["color"] = "red"; l["items"] = items
+        }, "colour"),
+        (mutateLevel { l in var m = l["map"] as! [String: Any]; m["bg"] = "#12345"; l["map"] = m },
+         "background"),
+        (mutateLevel { l in var m = l["map"] as! [String: Any]; m["w"] = 8; l["map"] = m },
+         "Map width"),
+        (mutateLevel { l in l.removeValue(forKey: "schemaVersion") }, "schema version"),
+        (mutateLevel { l in l["name"] = "   " }, "name"),
+        (mutateLevel { l in l["par"] = 1.5 }, "Par"),
+    ]
+    for (payload, needle) in cases {
+        do {
+            _ = try LevelCodec.decodeImported(payload)
+            check(false, "import should reject: \(needle)")
+        } catch let e as LevelCodec.CodecError {
+            check(e.errors.joined(separator: " ").localizedCaseInsensitiveContains(needle),
+                  "import rejects \(needle): \(e.errors)")
+        } catch {
+            check(false, "import rejects \(needle) with CodecError")
+        }
+    }
+}
+
+do { // validate catches / warns
+    func errors(_ mutate: (inout Level) -> Void) -> (errors: [String], warnings: [String]) {
+        var level = LevelCodec.newCustomLevel()
+        mutate(&level)
+        return LevelCodec.validateDetailed(level: level, vehicle: hatch)
+    }
+    check(errors { $0.items.append(LevelCodec.makeItem(type: "cone", x: $0.start.x, y: $0.start.y)!) }
+        .errors.joined().contains("starting position overlaps a traffic cone"), "validate start on cone")
+    check(errors { $0.target.w = 5; $0.target.h = 1.7 }.errors.joined().contains("too narrow"),
+          "validate narrow target")
+    let short = errors { $0.target.w = 3; $0.target.h = 2.6 }
+    check(short.errors.isEmpty && short.warnings.joined().contains("shorter than your car"),
+          "validate short target warns only")
+    check(errors { $0.items.append(LevelCodec.makeItem(type: "wall", x: $0.target.x, y: $0.target.y)!) }
+        .errors.joined().contains("target space overlaps a wall"), "validate walled target")
+    check(errors { $0.start = StartPose(x: 1, y: 11, angle: 0) }
+        .errors.joined().contains("starting position extends outside"), "validate start outside")
+    check(errors { $0.target.x = 33.5 }.errors.joined().contains("target space extends outside"),
+          "validate target outside")
+    check(errors { $0.par = 99 }.errors.joined().contains("Par"), "validate par")
+    check(errors { $0.items = [LevelCodec.makeItem(type: "tree", x: $0.target.x + 1.7, y: $0.target.y)!] }
+        .errors.isEmpty, "tree canopy may overhang target")
+    check(errors { $0.items = [LevelCodec.makeItem(type: "tree", x: $0.target.x, y: $0.target.y)!] }
+        .errors.joined().contains("target space overlaps a tree"), "tree trunk in target")
+    let curb = errors { $0.items.append(LevelCodec.makeItem(type: "curb", x: $0.start.x, y: $0.start.y)!) }
+    check(curb.errors.isEmpty && curb.warnings.joined().contains("starting position is on a curb"),
+          "validate curb warning")
+    check(errors { $0.items.append(LevelCodec.makeItem(type: "cone", x: -2, y: 5)!) }
+        .warnings.joined().contains("centred outside the map"), "validate outside item warning")
+    let empty = errors { $0.items = [] }
+    check(empty.errors.isEmpty && empty.warnings.joined().contains("no items"), "validate empty warning")
+    // Validation follows vehicle width.
+    var narrow = LevelCodec.newCustomLevel()
+    narrow.target.w = 5; narrow.target.h = 1.95
+    check(LevelCodec.validate(level: narrow, vehicle: hatch).isEmpty, "1.95 bay fits hatchback")
+    check(LevelCodec.validate(level: narrow, vehicle: Vehicles.byId("gls"))
+        .joined().contains("too narrow"), "1.95 bay too narrow for GLS")
+}
+
+do { // samples valid/playable, spawn clamp, sensor perimeter
+    for level in samples {
+        let v = LevelCodec.validateDetailed(level: level, vehicle: hatch)
+        check(v.errors.isEmpty && v.warnings.isEmpty, "\(level.id) validates clean \(v)")
+        check(Set(level.items.map(\.id)).count == level.items.count, "\(level.id) item ids unique")
+        let scenario = ScenarioBuilder.build(level, vehicle: hatch)
+        check(scenario.custom && scenario.targets.count == 1, "\(level.id) scenario")
+        check(scenario.bounds == Bounds(x: 0, y: 0, w: 34, h: 22), "\(level.id) bounds")
+        // Export/import round-trip of a sample keeps it playable.
+        let back = try! LevelCodec.decodeImported(LevelCodec.encodeExport(level))
+        check(back.id == level.id && back.items.count == level.items.count, "\(level.id) export roundtrip")
+    }
+    let maybach = Vehicles.byId("maybach")
+    let scenario = ScenarioBuilder.build(samples[0], vehicle: maybach)
+    let body = CarBody.rect(pose: scenario.startPose, vehicle: maybach)
+    check(!scenario.obstacles.contains { Collision.rectsOverlap(body, $0.collisionShape) },
+          "long vehicle spawns without overlap")
+    check(body.x - body.hw >= scenario.bounds.x, "spawn tail inside map")
+
+    // Sensors see perimeter wall in custom levels only.
+    func sensors(custom: Bool) -> [Double?] {
+        let level = fakeLevel(items: [], start: StartPose(x: 3.2, y: 11, angle: .pi),
+                              bounds: Bounds(x: 0, y: 0, w: 34, h: 22), custom: custom)
+        let e = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: hatch), vehicle: hatch)
+        return e.sensorFront
+    }
+    check((sensors(custom: true).compactMap { $0 }.min() ?? 99) < 1.5, "custom sensors see wall")
+    check(sensors(custom: false).compactMap { $0 }.isEmpty, "builtin sensors ignore bound")
+    // Sensor rays follow vehicle size.
+    for id in ["mini", "maybach"] {
+        let v = Vehicles.byId(id)
+        let level = fakeLevel(items: [], start: StartPose(x: v.length / 2 + 1.0, y: 11, angle: .pi),
+                              bounds: Bounds(x: 0, y: 0, w: 34, h: 22), custom: true)
+        let e = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: v), vehicle: v)
+        let d = e.sensorFront.compactMap { $0 }.min() ?? 99
+        check(d < 1.5 && d > 0.5, "\(id) front sensor ~1m from wall (\(d))")
+    }
+    check(GameEngine.sensorLevel(nil) == 0 && GameEngine.sensorLevel(1.5) == 0, "sensor level 0")
+    check(GameEngine.sensorLevel(1.2) == 1 && GameEngine.sensorLevel(0.8) == 2
+          && GameEngine.sensorLevel(0.4) == 3 && GameEngine.sensorLevel(0.2) == 4, "sensor levels")
+}
+
+// MARK: Success / stages / scoring
+
+do {
+    // Start parked in the bay, hold 1s -> success, perfect stars.
+    var level = LevelCodec.newCustomLevel()
+    level.items = []
+    level.start = StartPose(x: level.target.x, y: level.target.y, angle: level.target.headings[0])
+    let e = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: hatch), vehicle: hatch)
+    var events: [GameEvent] = []
+    for _ in 0..<70 { events += e.step(input: .none, dt: 1.0 / 60) }
+    check(e.finished, "hold in bay succeeds")
+    check(events.contains { if case .success(let stars, _, let crashes) = $0 {
+        return stars == 3 && crashes == 0 }; return false }, "success event perfect stars")
+    check(e.step(input: DriveInput(throttle: 1), dt: 1.0 / 60).isEmpty, "no steps after finish")
+
+    // Multi-stage: stage 1 target (requireStop false) then stage 2.
+    let t1 = Target(x: 10, y: 10, w: 6, h: 4, angle: 0, headings: [0], tol: 25, requireStop: false)
+    let t2 = Target(x: 10, y: 10, w: 6, h: 4, angle: 0, headings: [0], tol: 25, requireStop: false)
+    let staged = fakeLevel(items: [], start: StartPose(x: 10, y: 10, angle: 0),
+                           target: t1, stages: [[t1], [t2]])
+    let e2 = GameEngine(scenario: ScenarioBuilder.build(staged, vehicle: hatch), vehicle: hatch)
+    let first = e2.step(input: .none, dt: 1.0 / 60)
+    check(first.contains(.stageComplete(index: 1)), "stageComplete event")
+    check(e2.stageIndex == 1 && !e2.finished, "advanced to stage 2")
+    let second = e2.step(input: .none, dt: 1.0 / 60)
+    check(second.contains { if case .success = $0 { return true }; return false }, "final stage success")
+
+    // Sensor tick near a wall ahead.
+    let wallLevel = fakeLevel(items: [item("wall", 10, 10, 0.5, 10)],
+                              start: StartPose(x: 6.5, y: 10, angle: 0))
+    let e3 = GameEngine(scenario: ScenarioBuilder.build(wallLevel, vehicle: hatch), vehicle: hatch)
+    var ticks: [Int] = []
+    for _ in 0..<180 {
+        for ev in e3.step(input: DriveInput(throttle: 0.3), dt: 1.0 / 60) {
+            if case .sensorTick(let level) = ev { ticks.append(level) }
+        }
+    }
+    check(!ticks.isEmpty, "sensor ticks emitted \(ticks)")
+}
+
+do {
+    check(Scoring.isPerfect(crashes: 0, reversals: 1, par: 1), "perfect at par")
+    check(!Scoring.isPerfect(crashes: 0, reversals: 2, par: 1), "not perfect over par")
+    check(!Scoring.isPerfect(crashes: 1, reversals: 0, par: 5), "crash not perfect")
+    check(!Scoring.isPerfect(nil, par: 0), "no record not perfect")
+    let a = BestRecord(time: 30, crashes: 0, stars: 3, reversals: 2)
+    let b = BestRecord(time: 20, crashes: 1, stars: 1, reversals: 0)
+    check(Scoring.isBetter(a, than: b), "fewer crashes better")
+    check(!Scoring.isBetter(b, than: a), "more crashes worse")
+    check(Scoring.isBetter(a, than: nil), "any record beats none")
+    let legacy = BestRecord(time: 20, crashes: 0, stars: 2, reversals: nil)
+    check(Scoring.isBetter(a, than: legacy), "legacy without reversals loses")
+    check(Scoring.stars(crashes: 0, reversals: 0, par: 0) == 3, "3 stars perfect")
+    check(Scoring.stars(crashes: 0, reversals: 5, par: 0) == 2, "2 stars clean")
+    check(Scoring.stars(crashes: 2, reversals: 0, par: 0) == 1, "1 star completed")
+    let data = try! JSONEncoder().encode(a)
+    check(try! JSONDecoder().decode(BestRecord.self, from: data) == a, "BestRecord codable")
+    let levelData = try! JSONEncoder().encode(builtin[10])
+    check(try! JSONDecoder().decode(Level.self, from: levelData) == builtin[10],
+          "Level codable roundtrip (stages/scenery)")
+}
+
+// MARK: Editor state (add/delete/undo/redo/validation/serialisation)
+
+do {
+    var editor = EditorState(level: LevelCodec.newCustomLevel())
+    let initialCount = editor.level.items.count
+    check(editor.canPlay(vehicle: hatch), "editor: new level playable")
+    check(!editor.canUndo && !editor.canRedo, "editor: empty history")
+
+    // Placement snaps to the 0.25 m grid and selects the new item.
+    let cone = editor.addItem(type: "cone", at: Vec2(x: 10.13, y: 8.37))
+    check(cone != nil && editor.level.items.count == initialCount + 1,
+          "editor: add item")
+    check(cone?.x == 10.25 && cone?.y == 8.25, "editor: placement grid snap")
+    check(editor.selection == .item(cone!.id), "editor: new item selected")
+    check(editor.addItem(type: "spaceship", at: Vec2(x: 1, y: 1)) == nil,
+          "editor: unknown item rejected")
+
+    // Hit testing: topmost item, then start, then target, then empty.
+    check(editor.selection(at: Vec2(x: 10.25, y: 8.25), vehicle: hatch)
+            == .item(cone!.id), "editor: hit item")
+    check(editor.selection(at: Vec2(x: editor.level.start.x, y: editor.level.start.y),
+                           vehicle: hatch) == .start, "editor: hit start")
+    check(editor.selection(at: Vec2(x: editor.level.target.x, y: editor.level.target.y),
+                           vehicle: hatch) == .target, "editor: hit target")
+    check(editor.selection(at: Vec2(x: 1, y: 20), vehicle: hatch) == .none,
+          "editor: hit empty")
+
+    // Move + rotate coalesce into one undo step inside a gesture.
+    editor.beginGesture()
+    editor.moveSelection(to: Vec2(x: 12.1, y: 9.1))
+    editor.moveSelection(to: Vec2(x: 13.1, y: 9.6))
+    editor.rotateSelection(to: 32 * Geometry.deg2rad)
+    editor.endGesture()
+    check(editor.selectedItem?.x == 13 && editor.selectedItem?.y == 9.5,
+          "editor: drag move snapped")
+    checkClose(editor.selectedItem!.angle, 30 * Geometry.deg2rad,
+               "editor: rotation snaps to 5 degrees")
+    check(editor.undo(), "editor: undo gesture")
+    check(editor.selectedItem?.x == 10.25 && editor.selectedItem?.angle == 0,
+          "editor: one undo reverts whole gesture")
+    check(editor.redo(), "editor: redo gesture")
+    check(editor.selectedItem?.x == 13, "editor: redo reapplies")
+
+    // Property edits clamp sizes; duplicate offsets and reselects.
+    editor.updateSelectedItem { $0.w = 100; $0.h = 0.01; $0.color = "#ff0000" }
+    check(editor.selectedItem?.w == 40 && editor.selectedItem?.h == 0.1,
+          "editor: item size clamped")
+    let copy = editor.duplicateSelection()
+    check(copy != nil && copy!.id != cone!.id
+          && copy!.x == 14 && copy!.y == 10.5
+          && editor.selection == .item(copy!.id), "editor: duplicate offset")
+    check(editor.deleteSelection(), "editor: delete selection")
+    check(editor.selection == .none
+          && !editor.level.items.contains { $0.id == copy!.id },
+          "editor: delete clears selection")
+    check(editor.undo()
+          && editor.level.items.contains { $0.id == copy!.id },
+          "editor: undo restores deleted item")
+
+    // Start/target cannot be deleted; target rotation keeps heading delta.
+    editor.selection = .target
+    check(!editor.deleteSelection(), "editor: target not deletable")
+    let headingBefore = editor.level.target.headings[0]
+    let angleBefore = editor.level.target.angle
+    editor.rotateSelection(to: angleBefore + 15 * Geometry.deg2rad)
+    checkClose(editor.level.target.headings[0] - headingBefore,
+               15 * Geometry.deg2rad, "editor: target heading follows rotation")
+    checkClose(abs(Geometry.wrapAngle(editor.level.target.parkDeep!
+                                      - editor.level.target.headings[0])),
+               .pi, "editor: parkDeep stays opposite heading", tol: 1e-6)
+    editor.setTargetHeading(degrees: 90)
+    checkClose(editor.level.target.headings[0], .pi / 2,
+               "editor: heading editable independently")
+    editor.updateTarget { $0.w = 99; $0.h = 0 }
+    check(editor.level.target.w == 15 && editor.level.target.h == 1,
+          "editor: target size clamped")
+
+    // Level properties clamp to the web ranges.
+    editor.updateLevelProperties(name: "  ", par: 99, mapWidth: 200,
+                                 mapHeight: 1, background: "#AABBCC")
+    check(editor.level.par == 20 && editor.level.bounds.w == 80
+          && editor.level.bounds.h == 10
+          && editor.level.background == "#aabbcc",
+          "editor: level properties clamped")
+    editor.updateLevelProperties(mapWidth: 34, mapHeight: 22)
+
+    // Validation linkage: dragging a wall onto the start blocks play.
+    editor.updateTarget { $0.x = 29; $0.y = 4.5; $0.w = 5; $0.h = 2.6
+                          $0.angle = -90 * Geometry.deg2rad
+                          $0.headings = [-90 * Geometry.deg2rad] }
+    editor.selection = .none
+    let wall = editor.addItem(type: "wall",
+                              at: Vec2(x: editor.level.start.x,
+                                       y: editor.level.start.y))!
+    check(!editor.canPlay(vehicle: hatch)
+          && !editor.validation(vehicle: hatch).errors.isEmpty,
+          "editor: overlap is a hard validation error")
+    _ = editor.deleteItem(id: wall.id)
+    check(editor.canPlay(vehicle: hatch), "editor: removing overlap unblocks play")
+
+    // Clear is one undo step and keeps start/target.
+    let beforeClear = editor.level.items.count
+    editor.clearItems()
+    check(editor.level.items.isEmpty, "editor: clear items")
+    check(editor.undo() && editor.level.items.count == beforeClear,
+          "editor: undo clear")
+
+    // History is capped.
+    var capped = EditorState(level: LevelCodec.newCustomLevel())
+    for i in 0..<130 {
+        capped.updateLevelProperties(par: i % 21)
+    }
+    check(capped.undoStack.count == EditorState.historyLimit,
+          "editor: history capped at 100")
+    var undos = 0
+    while capped.undo() { undos += 1 }
+    check(undos == EditorState.historyLimit, "editor: capped history unwinds")
+
+    // Draft serialisation round-trips level + selection.
+    editor.selection = .target
+    let restored = try! EditorState.decodeDraft(editor.encodedDraft())
+    check(restored.level == editor.level && restored.selection == .target,
+          "editor: draft roundtrip")
+
+    // Edited level exports to the web format and imports back intact.
+    let exported = try! LevelCodec.encodeExport(editor.level)
+    let reimported = try! LevelCodec.decodeImported(exported)
+    check(reimported.id == editor.level.id
+          && reimported.items.count == editor.level.items.count
+          && reimported.bounds.w == editor.level.bounds.w
+          && reimported.target.headings == editor.level.target.headings,
+          "editor: export/import roundtrip")
+
+    // Copying a built-in (offset bounds, stages, scenery) for editing.
+    let lot = builtin.first { $0.id == "parking-lot-easy" }!
+    let editable = LevelCodec.cloneForEditing(lot, nameSuffix: " copy")
+    check(editable.custom && editable.id != lot.id
+          && editable.bounds.x == 0 && editable.bounds.y == 0
+          && editable.stages == nil && editable.scenery == nil,
+          "editor: builtin clone normalised")
+    checkClose(editable.start.x, lot.start.x + 10, "editor: clone shifts start")
+    check(Set(editable.items.map(\.id)).count == editable.items.count,
+          "editor: clone item ids unique")
+    check(editable.items.allSatisfy { ItemDefs.all[$0.type] != nil },
+          "editor: clone item types known")
+    let sampleCopy = LevelCodec.cloneForEditing(samples[0], nameSuffix: " copy")
+    check(sampleCopy.items.count == samples[0].items.count
+          && LevelCodec.validate(level: sampleCopy, vehicle: hatch).isEmpty,
+          "editor: sample clone stays playable")
+    let diagonal = LevelCodec.cloneForEditing(builtin[0], nameSuffix: " copy")
+    check(diagonal.items.contains { $0.type == "tree" },
+          "editor: scenery trees preserved as items")
+}
+
+print("passed: \(passed), failed: \(failed)")
+if failed > 0 { exit(1) }

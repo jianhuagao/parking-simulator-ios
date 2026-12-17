@@ -1,0 +1,317 @@
+import Foundation
+import Observation
+
+// Core types (Core/ in the same app target) per the agreed contract:
+// Vehicles.byId(_:) -> Vehicle (falls back to default), Level{...,
+// background: String?, start: StartPose, par = par reversals},
+// Scenario{level, obstacles, curbZones, targets/stages: [TargetSpec]},
+// GameEngine(scenario:vehicle:) with rear-axle pose, sensors
+// [frontL/C/R, rearL/C/R], predictedWheelPaths(forward:).
+
+enum SteeringMode: String, CaseIterable, Identifiable {
+    case wheel
+    case buttons
+    var id: String { rawValue }
+}
+
+enum LevelSource: String, Hashable {
+    case builtin
+    case sample
+    case custom
+}
+
+enum Route: Hashable {
+    case garage
+    case levels
+    case customLevels
+    case settings
+    case game(source: LevelSource, levelId: String)
+    case editor(EditorLaunch)
+}
+
+/// How an editor session was opened; also the autosaved-draft key, so
+/// leaving and re-entering the same entry point restores the draft.
+enum EditorLaunch: Hashable {
+    case new
+    case custom(levelId: String)
+    case copy(source: LevelSource, levelId: String)
+
+    var draftKey: String {
+        switch self {
+        case .new: return "new"
+        case .custom(let id): return "custom:\(id)"
+        case .copy(let source, let id): return "copy:\(source.rawValue):\(id)"
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class AppState {
+    // Navigation
+    var path: [Route] = []
+
+    // Settings (persisted)
+    var selectedVehicleId: String { didSet { defaults.set(selectedVehicleId, forKey: Keys.vehicle) } }
+    var steeringMode: SteeringMode { didSet { defaults.set(steeringMode.rawValue, forKey: Keys.steering) } }
+    var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Keys.haptics) } }
+    var soundEnabled: Bool {
+        didSet {
+            defaults.set(soundEnabled, forKey: Keys.sound)
+            SoundEngine.shared.setEnabled(soundEnabled)
+        }
+    }
+    var sensorsEnabled: Bool { didSet { defaults.set(sensorsEnabled, forKey: Keys.sensors) } }
+
+    // Catalogues
+    private(set) var builtinLevels: [Level] = []
+    private(set) var sampleLevels: [Level] = []
+    private(set) var customLevels: [Level] = []
+    private(set) var catalogError: String?
+
+    // Best records keyed by "<levelId>|<vehicleId>"
+    private(set) var records: [String: BestRecord] = [:]
+
+    private let defaults = UserDefaults.standard
+
+    private enum Keys {
+        static let vehicle = "parksim.vehicleId"
+        static let steering = "parksim.steeringMode"
+        static let haptics = "parksim.haptics"
+        static let sound = "parksim.sound"
+        static let sensors = "parksim.sensors"
+        static let records = "parksim.records.v1"
+    }
+
+    init() {
+        let d = UserDefaults.standard
+        selectedVehicleId = d.string(forKey: Keys.vehicle) ?? Vehicles.defaultId
+        steeringMode = SteeringMode(rawValue: d.string(forKey: Keys.steering) ?? "") ?? .wheel
+        hapticsEnabled = d.object(forKey: Keys.haptics) as? Bool ?? true
+        soundEnabled = d.object(forKey: Keys.sound) as? Bool ?? true
+        sensorsEnabled = d.object(forKey: Keys.sensors) as? Bool ?? true
+        loadCatalogs()
+        loadRecords()
+        loadCustomLevels()
+        loadEditorDrafts()
+        SoundEngine.shared.setEnabled(soundEnabled)
+        Haptics.shared.enabled = hapticsEnabled
+    }
+
+    var vehicle: Vehicle {
+        Vehicles.byId(selectedVehicleId)
+    }
+
+    func levels(for source: LevelSource) -> [Level] {
+        switch source {
+        case .builtin: return builtinLevels
+        case .sample: return sampleLevels
+        case .custom: return customLevels
+        }
+    }
+
+    func level(source: LevelSource, id: String) -> Level? {
+        levels(for: source).first { $0.id == id }
+    }
+
+    /// Next campaign level after `id`, if any (samples/custom have no chain).
+    func nextBuiltin(after id: String) -> Level? {
+        guard let i = builtinLevels.firstIndex(where: { $0.id == id }),
+              i + 1 < builtinLevels.count else { return nil }
+        return builtinLevels[i + 1]
+    }
+
+    // MARK: Records
+
+    func record(levelId: String, vehicleId: String) -> BestRecord? {
+        records["\(levelId)|\(vehicleId)"]
+    }
+
+    /// Store if better (more stars, then fewer crashes, then faster).
+    /// Returns true when this run set a new best.
+    @discardableResult
+    func saveRecord(levelId: String, vehicleId: String, candidate: BestRecord) -> Bool {
+        let key = "\(levelId)|\(vehicleId)"
+        if let old = records[key], !Scoring.isBetter(candidate, than: old) { return false }
+        records[key] = candidate
+        if let data = try? JSONEncoder().encode(records) {
+            defaults.set(data, forKey: Keys.records)
+        }
+        return true
+    }
+
+    private func loadRecords() {
+        guard let data = defaults.data(forKey: Keys.records),
+              let decoded = try? JSONDecoder().decode([String: BestRecord].self, from: data)
+        else { return }
+        records = decoded
+    }
+
+    // MARK: Catalogues (Bundle builtin.json / samples.json, each [Level])
+
+    private func loadCatalogs() {
+        builtinLevels = loadBundled("builtin")
+        sampleLevels = loadBundled("samples")
+        if builtinLevels.isEmpty && sampleLevels.isEmpty {
+            catalogError = String(localized: "error.catalogMissing")
+        }
+    }
+
+    private func loadBundled(_ name: String) -> [Level] {
+        // Resources may land at the bundle root or under Levels/.
+        let url = Bundle.main.url(forResource: name, withExtension: "json")
+            ?? Bundle.main.url(forResource: name, withExtension: "json",
+                               subdirectory: "Levels")
+        guard let url, let data = try? Data(contentsOf: url),
+              let levels = try? JSONDecoder().decode([Level].self, from: data)
+        else { return [] }
+        return levels
+    }
+
+    // MARK: Custom levels (Documents/custom-levels.json, [Level])
+
+    private var customLevelsURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("custom-levels.json")
+    }
+
+    private func loadCustomLevels() {
+        guard let data = try? Data(contentsOf: customLevelsURL),
+              let levels = try? JSONDecoder().decode([Level].self, from: data)
+        else { return }
+        customLevels = levels
+    }
+
+    private func persistCustomLevels() {
+        guard let data = try? JSONEncoder().encode(customLevels) else { return }
+        try? data.write(to: customLevelsURL, options: .atomic)
+    }
+
+    /// Import one level from file/pasted JSON. Throws a user-facing message.
+    func importLevel(data: Data) throws -> Level {
+        let level = try LevelCodec.decodeImported(data)
+        let problems = LevelCodec.validate(level: level, vehicle: vehicle)
+        if let first = problems.first {
+            throw ImportError.invalid(first)
+        }
+        // Same id replaces the previous copy (re-importing an updated file).
+        if let i = customLevels.firstIndex(where: { $0.id == level.id }) {
+            customLevels[i] = level
+        } else {
+            customLevels.append(level)
+        }
+        persistCustomLevels()
+        return level
+    }
+
+    func deleteCustomLevel(id: String) {
+        customLevels.removeAll { $0.id == id }
+        persistCustomLevels()
+        clearEditorDraft(key: EditorLaunch.custom(levelId: id).draftKey)
+    }
+
+    /// Insert or replace a custom level (editor save). Returns the level
+    /// as stored (updatedAt refreshed).
+    @discardableResult
+    func upsertCustomLevel(_ level: Level) -> Level {
+        var stored = level
+        stored.custom = true
+        stored.updatedAt = LevelCodec.nowISO()
+        if stored.createdAt == nil { stored.createdAt = stored.updatedAt }
+        if let i = customLevels.firstIndex(where: { $0.id == stored.id }) {
+            customLevels[i] = stored
+        } else {
+            customLevels.append(stored)
+        }
+        persistCustomLevels()
+        return stored
+    }
+
+    @discardableResult
+    func duplicateCustomLevel(id: String) -> Level? {
+        guard let source = level(source: .custom, id: id) else { return nil }
+        let copy = LevelCodec.cloneForEditing(
+            source, nameSuffix: String(localized: "editor.copySuffix"))
+        return upsertCustomLevel(copy)
+    }
+
+    // MARK: Editor drafts (Documents/editor-drafts.json, [key: EditorDraft])
+
+    private(set) var editorDrafts: [String: EditorDraft] = [:]
+
+    private var editorDraftsURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("editor-drafts.json")
+    }
+
+    private func loadEditorDrafts() {
+        guard let data = try? Data(contentsOf: editorDraftsURL),
+              let drafts = try? JSONDecoder().decode([String: EditorDraft].self,
+                                                     from: data)
+        else { return }
+        editorDrafts = drafts
+    }
+
+    private func persistEditorDrafts() {
+        guard let data = try? JSONEncoder().encode(editorDrafts) else { return }
+        try? data.write(to: editorDraftsURL, options: .atomic)
+    }
+
+    func editorDraft(for launch: EditorLaunch) -> EditorDraft? {
+        editorDrafts[launch.draftKey]
+    }
+
+    func saveEditorDraft(_ draft: EditorDraft, for launch: EditorLaunch) {
+        editorDrafts[launch.draftKey] = draft
+        persistEditorDrafts()
+    }
+
+    func clearEditorDraft(key: String) {
+        if editorDrafts.removeValue(forKey: key) != nil {
+            persistEditorDrafts()
+        }
+    }
+
+    /// The level an editor session starts from: the autosaved draft when
+    /// one exists, otherwise a fresh level / the custom level itself / a
+    /// clone of a built-in or sample level.
+    func editorInitialState(for launch: EditorLaunch) -> EditorState? {
+        if let draft = editorDraft(for: launch) {
+            return EditorState(draft: draft)
+        }
+        switch launch {
+        case .new:
+            var level = LevelCodec.newCustomLevel()
+            level.name = String(localized: "editor.defaultName")
+            level.description = String(localized: "editor.defaultDescription")
+            return EditorState(level: level)
+        case .custom(let id):
+            guard let level = level(source: .custom, id: id) else { return nil }
+            return EditorState(level: level)
+        case .copy(let source, let id):
+            guard let level = level(source: source, id: id) else { return nil }
+            return EditorState(level: LevelCodec.cloneForEditing(
+                level, nameSuffix: String(localized: "editor.copySuffix")))
+        }
+    }
+
+    /// Export to a temporary .json file for the share sheet.
+    func exportFile(for level: Level) throws -> URL {
+        let data = try LevelCodec.encodeExport(level)
+        let safe = level.id.unicodeScalars
+            .map { CharacterSet.alphanumerics.contains($0) || $0 == "-" ? Character($0) : "-" }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(String(safe) + ".json")
+        try data.write(to: url, options: .atomic)
+        return url
+    }
+
+    enum ImportError: LocalizedError {
+        case invalid(String)
+        var errorDescription: String? {
+            switch self {
+            case .invalid(let message): return message
+            }
+        }
+    }
+}

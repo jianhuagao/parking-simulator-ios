@@ -1,0 +1,96 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @Bindable var appState: AppState
+    /// True when presented as a sheet from the pause menu.
+    var embedded: Bool = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        if embedded {
+            NavigationStack { form }
+        } else {
+            MenuScreen(titleKey: "menu.settings") { form }
+        }
+    }
+
+    private var form: some View {
+        Form {
+            Section {
+                Picker("settings.steeringMode", selection: $appState.steeringMode) {
+                    Label("settings.steeringWheel", systemImage: "steeringwheel")
+                        .tag(SteeringMode.wheel)
+                    Label("settings.steeringButtons", systemImage: "chevron.left.chevron.right")
+                        .tag(SteeringMode.buttons)
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("settings.controls")
+            } footer: {
+                Text(appState.steeringMode == .wheel
+                     ? "settings.steeringWheelHint" : "settings.steeringButtonsHint")
+            }
+
+            Section("settings.feedback") {
+                Toggle(isOn: $appState.hapticsEnabled) {
+                    Label("settings.haptics", systemImage: "waveform.path")
+                }
+                Toggle(isOn: $appState.soundEnabled) {
+                    Label("settings.sound", systemImage: "speaker.wave.2.fill")
+                }
+                Toggle(isOn: $appState.sensorsEnabled) {
+                    Label("settings.sensors", systemImage: "dot.radiowaves.left.and.right")
+                }
+            }
+
+            Section("settings.vehicle") {
+                if embedded {
+                    LabeledContent("menu.currentVehicle") {
+                        Text(verbatim: "\(appState.vehicle.label) · \(appState.vehicle.ref)")
+                    }
+                } else {
+                    Button {
+                        appState.path.append(.garage)
+                    } label: {
+                        HStack {
+                            Label("menu.currentVehicle", systemImage: "car.fill")
+                            Spacer()
+                            Text(verbatim: appState.vehicle.label)
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "chevron.forward")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .foregroundStyle(.primary)
+                }
+            }
+
+            Section {
+                LabeledContent("settings.version") {
+                    Text(verbatim: Bundle.main.infoDictionary?["CFBundleShortVersionString"]
+                         as? String ?? "1.0")
+                }
+            } footer: {
+                Text("settings.about")
+            }
+        }
+        .scrollContentBackground(embedded ? .automatic : .hidden)
+        .navigationTitle("menu.settings")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if embedded {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("common.done") { dismiss() }
+                }
+            }
+        }
+        .onChange(of: appState.hapticsEnabled) { _, enabled in
+            Haptics.shared.enabled = enabled
+            if enabled { Haptics.shared.uiTap() }
+        }
+        .onChange(of: appState.soundEnabled) { _, enabled in
+            SoundEngine.shared.setEnabled(enabled)
+        }
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "images": [
+    {
+      "filename": "car-bmwx5.png",
+      "idiom": "universal",
+      "scale": "1x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

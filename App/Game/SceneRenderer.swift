@@ -1,0 +1,739 @@
+import SwiftUI
+import UIKit
+
+// Canvas scene rendering, ported from web render.js (equivalent, simplified
+// where the sprite replaces vector car art). World units are metres,
+// x right / y down, angles clockwise-positive — same as the core engine.
+
+struct CrashMarker: Identifiable {
+    let id = UUID()
+    var position: Vec2
+    var age: Double = 0 // seconds since impact; fades out by 1.2 s
+}
+
+/// Everything one frame needs; built by GameSession (or the thumbnail).
+struct SceneSnapshot {
+    var level: Level
+    var scenario: Scenario
+    var vehicle: Vehicle
+    var carCentre: Vec2
+    var carAngle: Double
+    var braking: Bool = false
+    var reversing: Bool = false
+    var sensors: [Double?] = []
+    var showSensors: Bool = false
+    var predictedPath: [[Vec2]] = []
+    var targets: [TargetSpec]? = nil // nil = scenario first-stage targets
+    var holdProgress: Double = 0
+    var inTarget: Bool = false
+    var crashMarkers: [CrashMarker] = []
+    var time: Double = 0
+    var shake: CGSize = .zero
+    // Editor overlays (same pipeline, extra guides).
+    var editorMode: Bool = false
+    var editorSelection: EditorSelection = .none
+}
+
+// MARK: - Tinted sprite cache (web tintedSprite/shadowedSprite equivalent)
+
+final class SpriteCache: @unchecked Sendable {
+    static let shared = SpriteCache()
+    private var cache: [String: UIImage] = [:]
+    private let lock = NSLock()
+
+    /// Sprite for vehicle, multiply-tinted by "#rrggbb" when given
+    /// (parked cars); black tint doubles as the drop shadow silhouette.
+    func image(vehicleId: String, tintHex: String?) -> UIImage? {
+        let key = vehicleId + "|" + (tintHex?.lowercased() ?? "")
+        lock.lock()
+        if let hit = cache[key] { lock.unlock(); return hit }
+        lock.unlock()
+
+        guard let base = UIImage(named: "car-\(vehicleId)") else { return nil }
+        var result = base
+        if let tintHex, let tint = Self.uiColor(hex: tintHex) {
+            let renderer = UIGraphicsImageRenderer(size: base.size)
+            result = renderer.image { ctx in
+                let rect = CGRect(origin: .zero, size: base.size)
+                base.draw(in: rect)
+                ctx.cgContext.setBlendMode(.multiply)
+                tint.setFill()
+                ctx.cgContext.fill(rect)
+                ctx.cgContext.setBlendMode(.destinationIn)
+                base.draw(in: rect)
+            }
+        }
+        lock.lock(); cache[key] = result; lock.unlock()
+        return result
+    }
+
+    static func uiColor(hex: String) -> UIColor? {
+        guard hex.count == 7, hex.hasPrefix("#"),
+              let value = UInt32(hex.dropFirst(), radix: 16) else { return nil }
+        return UIColor(red: CGFloat((value >> 16) & 0xFF) / 255,
+                       green: CGFloat((value >> 8) & 0xFF) / 255,
+                       blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+    }
+
+    /// Nearest catalogue vehicle by size (web nearestVehicleId) for parked cars.
+    static func nearestVehicleId(length: Double, width: Double) -> String {
+        Vehicles.all.min {
+            abs($0.length - length) + abs($0.width - width)
+                < abs($1.length - length) + abs($1.width - width)
+        }?.id ?? Vehicles.defaultId
+    }
+}
+
+// MARK: - Renderer
+
+enum SceneRenderer {
+    /// Draw the whole scene fitted into `viewport` (points), level fully visible.
+    static func draw(context: GraphicsContext, size: CGSize,
+                     snapshot s: SceneSnapshot, viewport: CGRect) {
+        let b = s.level.bounds
+        let margin = 0.55
+        let ppm = min(viewport.width / (b.w + 2 * margin),
+                      viewport.height / (b.h + 2 * margin))
+        draw(context: context, size: size, snapshot: s,
+             centre: Vec2(x: b.x + b.w / 2, y: b.y + b.h / 2), ppm: ppm,
+             screenCentre: CGPoint(x: viewport.midX, y: viewport.midY))
+    }
+
+    /// Editor camera variant: explicit world centre + pixels-per-metre.
+    static func drawEditor(context: GraphicsContext, size: CGSize,
+                           snapshot s: SceneSnapshot,
+                           centre: Vec2, ppm: Double) {
+        draw(context: context, size: size, snapshot: s, centre: centre,
+             ppm: ppm, screenCentre: CGPoint(x: size.width / 2, y: size.height / 2))
+    }
+
+    private static func draw(context: GraphicsContext, size: CGSize,
+                             snapshot s: SceneSnapshot, centre: Vec2,
+                             ppm: Double, screenCentre: CGPoint) {
+        var ctx = context
+        ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Theme.asphaltDeep))
+        let b = s.level.bounds
+        guard ppm > 0, ppm.isFinite else { return }
+        ctx.translateBy(x: screenCentre.x + s.shake.width,
+                        y: screenCentre.y + s.shake.height)
+        ctx.scaleBy(x: ppm, y: ppm)
+        ctx.translateBy(x: -centre.x, y: -centre.y)
+
+        drawGround(ctx: ctx, snapshot: s)
+        if s.editorMode { drawEditorGrid(ctx: ctx, bounds: b, ppm: ppm) }
+        drawScenery(ctx: ctx, snapshot: s, layer: "ground")
+        if s.level.custom || s.editorMode { drawBoundaryWall(ctx: ctx, bounds: b) }
+        drawTargets(ctx: ctx, snapshot: s)
+        for zone in s.scenario.curbZones { drawObstacle(ctx: ctx, obstacle: zone) }
+        for obstacle in s.scenario.obstacles where obstacle.type != "tree" {
+            drawObstacle(ctx: ctx, obstacle: obstacle)
+        }
+        drawPredicted(ctx: ctx, snapshot: s)
+        drawPlayerCar(ctx: ctx, snapshot: s)
+        if s.showSensors { drawSensorArcs(ctx: ctx, snapshot: s) }
+        // Tree canopies hang over cars (web scenery 'top' layer + custom items).
+        drawScenery(ctx: ctx, snapshot: s, layer: "top")
+        for item in s.level.items where item.type == "tree" {
+            drawTree(ctx: ctx, x: item.x, y: item.y, r: max(item.w, item.h) / 2)
+        }
+        drawCrashMarkers(ctx: ctx, snapshot: s)
+        if s.editorMode { drawEditorOverlays(ctx: ctx, snapshot: s, ppm: ppm) }
+    }
+
+    // MARK: Editor guides
+
+    private static func drawEditorGrid(ctx: GraphicsContext, bounds b: Bounds,
+                                       ppm: Double) {
+        var minor = Path(), major = Path()
+        let x0 = floor(b.x), x1 = ceil(b.x + b.w)
+        let y0 = floor(b.y), y1 = ceil(b.y + b.h)
+        var x = x0
+        while x <= x1 {
+            let isMajor = Int(x.rounded()) % 5 == 0
+            if isMajor {
+                major.move(to: CGPoint(x: x, y: b.y)); major.addLine(to: CGPoint(x: x, y: b.y + b.h))
+            } else {
+                minor.move(to: CGPoint(x: x, y: b.y)); minor.addLine(to: CGPoint(x: x, y: b.y + b.h))
+            }
+            x += 1
+        }
+        var y = y0
+        while y <= y1 {
+            let isMajor = Int(y.rounded()) % 5 == 0
+            if isMajor {
+                major.move(to: CGPoint(x: b.x, y: y)); major.addLine(to: CGPoint(x: b.x + b.w, y: y))
+            } else {
+                minor.move(to: CGPoint(x: b.x, y: y)); minor.addLine(to: CGPoint(x: b.x + b.w, y: y))
+            }
+            y += 1
+        }
+        ctx.stroke(minor, with: .color(.white.opacity(0.06)), lineWidth: 1 / ppm)
+        ctx.stroke(major, with: .color(.white.opacity(0.16)), lineWidth: 1.2 / ppm)
+        ctx.stroke(Path(CGRect(x: b.x, y: b.y, width: b.w, height: b.h)),
+                   with: .color(.white.opacity(0.45)), lineWidth: 1.6 / ppm)
+    }
+
+    private static func drawEditorOverlays(ctx: GraphicsContext,
+                                           snapshot s: SceneSnapshot, ppm: Double) {
+        // Start direction arrow + label.
+        var start = ctx
+        start.translateBy(x: s.level.start.x, y: s.level.start.y)
+        start.rotate(by: .radians(s.level.start.angle))
+        let nose = s.vehicle.length / 2
+        var arrow = Path()
+        arrow.move(to: CGPoint(x: nose + 0.15, y: -0.22))
+        arrow.addLine(to: CGPoint(x: nose + 1.05, y: 0))
+        arrow.addLine(to: CGPoint(x: nose + 0.15, y: 0.22))
+        arrow.closeSubpath()
+        start.fill(arrow, with: .color(Theme.go))
+        start.draw(Text("START").font(.system(size: 0.55, weight: .bold))
+                    .foregroundColor(Theme.go),
+                   at: CGPoint(x: 0, y: -s.vehicle.width / 2 - 0.55))
+        // Target label.
+        var target = ctx
+        target.translateBy(x: s.level.target.x, y: s.level.target.y)
+        target.rotate(by: .radians(s.level.target.angle))
+        target.draw(Text("TARGET").font(.system(size: 0.5, weight: .bold))
+                        .foregroundColor(Theme.accent),
+                    at: CGPoint(x: 0, y: -s.level.target.h / 2 - 0.5))
+
+        // Selection outline + rotate handle (web editor geometry).
+        let state = EditorState(level: s.level, selection: s.editorSelection)
+        guard let frame = state.selectionFrame(vehicle: s.vehicle) else { return }
+        var c = ctx
+        c.translateBy(x: frame.centre.x, y: frame.centre.y)
+        c.rotate(by: .radians(frame.angle))
+        let pad = 0.18
+        let rect = CGRect(x: -frame.width / 2 - pad, y: -frame.height / 2 - pad,
+                          width: frame.width + 2 * pad,
+                          height: frame.height + 2 * pad)
+        let sky = Color(red: 0.31, green: 0.76, blue: 0.97)
+        c.stroke(Path(rect), with: .color(sky),
+                 style: StrokeStyle(lineWidth: 2.5 / ppm, dash: [0.35, 0.22]))
+        let handleY = -(frame.height / 2 + 1.0)
+        var stem = Path()
+        stem.move(to: CGPoint(x: 0, y: -frame.height / 2 - pad))
+        stem.addLine(to: CGPoint(x: 0, y: handleY))
+        c.stroke(stem, with: .color(sky), lineWidth: 2 / ppm)
+        let r = max(0.28, 11 / ppm)
+        c.fill(Path(ellipseIn: CGRect(x: -r, y: handleY - r, width: 2 * r, height: 2 * r)),
+               with: .color(Theme.asphaltDeep))
+        c.stroke(Path(ellipseIn: CGRect(x: -r, y: handleY - r, width: 2 * r, height: 2 * r)),
+                 with: .color(sky), lineWidth: 2.5 / ppm)
+        c.draw(Text("⟳").font(.system(size: r * 1.25, weight: .bold))
+                .foregroundColor(sky), at: CGPoint(x: 0, y: handleY))
+    }
+
+    // MARK: Ground
+
+    private static func drawGround(ctx: GraphicsContext, snapshot s: SceneSnapshot) {
+        let b = s.level.bounds
+        let bg = Theme.color(hex: s.level.background) ?? Color(red: 0.28, green: 0.30, blue: 0.33)
+        ctx.fill(Path(CGRect(x: b.x - 30, y: b.y - 30, width: b.w + 60, height: b.h + 60)),
+                 with: .color(bg.opacity(0.55)))
+        ctx.fill(Path(CGRect(x: b.x, y: b.y, width: b.w, height: b.h)), with: .color(bg))
+
+        // Aggregate speckle, deterministic per grid cell so it never shimmers.
+        var speckles = Path()
+        let step = 0.65
+        var gy = b.y
+        while gy < b.y + b.h {
+            var gx = b.x
+            while gx < b.x + b.w {
+                let h = hash(gx, gy)
+                if h > 0.45 {
+                    let r = 0.018 + h * 0.03
+                    speckles.addEllipse(in: CGRect(x: gx + h * step, y: gy + (1 - h) * step,
+                                                   width: r, height: r))
+                }
+                gx += step
+            }
+            gy += step
+        }
+        ctx.fill(speckles, with: .color(.white.opacity(0.045)))
+
+        // Faint map edge so the drivable area reads at a glance.
+        ctx.stroke(Path(CGRect(x: b.x, y: b.y, width: b.w, height: b.h)),
+                   with: .color(Theme.paint.opacity(0.20)), lineWidth: 0.06)
+    }
+
+    private static func hash(_ x: Double, _ y: Double) -> Double {
+        let v = sin(x * 12.9898 + y * 78.233) * 43758.5453
+        return v - floor(v)
+    }
+
+    /// Perimeter wall for custom levels (web drawBoundaryWall): concrete ring
+    /// outside the bounds, two guard rails, posts every ~2 m.
+    private static func drawBoundaryWall(ctx: GraphicsContext, bounds b: Bounds) {
+        let t = 0.45
+        let x0 = b.x - t, y0 = b.y - t, x1 = b.x + b.w + t, y1 = b.y + b.h + t
+        let concrete = Color(red: 0.55, green: 0.57, blue: 0.60)
+        ctx.fill(Path(CGRect(x: x0 + 0.07, y: y1, width: x1 - x0, height: 0.16)),
+                 with: .color(.black.opacity(0.28)))
+        ctx.fill(Path(CGRect(x: x1, y: y0 + 0.07, width: 0.16, height: y1 - y0)),
+                 with: .color(.black.opacity(0.28)))
+        for rect in [CGRect(x: x0, y: y0, width: x1 - x0, height: t),
+                     CGRect(x: x0, y: b.y + b.h, width: x1 - x0, height: t),
+                     CGRect(x: x0, y: b.y, width: t, height: b.h),
+                     CGRect(x: b.x + b.w, y: b.y, width: t, height: b.h)] {
+            ctx.fill(Path(rect), with: .color(concrete))
+        }
+        ctx.stroke(Path(CGRect(x: b.x - 0.035, y: b.y - 0.035, width: b.w + 0.07, height: b.h + 0.07)),
+                   with: .color(Color(red: 0.85, green: 0.87, blue: 0.89)), lineWidth: 0.07)
+        ctx.stroke(Path(CGRect(x: x0 + 0.03, y: y0 + 0.03, width: x1 - x0 - 0.06, height: y1 - y0 - 0.06)),
+                   with: .color(Color(red: 0.30, green: 0.32, blue: 0.35)), lineWidth: 0.06)
+        for (off, wdt, color) in [(0.15, 0.11, Color(red: 0.34, green: 0.37, blue: 0.40)),
+                                  (0.15, 0.07, Color(red: 0.83, green: 0.85, blue: 0.88)),
+                                  (0.31, 0.09, Color(red: 0.34, green: 0.37, blue: 0.40)),
+                                  (0.31, 0.055, Color(red: 0.73, green: 0.76, blue: 0.80))] {
+            ctx.stroke(Path(CGRect(x: b.x - off, y: b.y - off, width: b.w + 2 * off, height: b.h + 2 * off)),
+                       with: .color(color), lineWidth: wdt)
+        }
+        let mid = t / 2
+        func post(_ x: Double, _ y: Double, _ size: Double) {
+            let rect = CGRect(x: x - size / 2, y: y - size / 2, width: size, height: size)
+            ctx.fill(Path(rect), with: .color(Color(red: 0.36, green: 0.39, blue: 0.42)))
+            ctx.stroke(Path(rect), with: .color(Color(red: 0.18, green: 0.21, blue: 0.23)), lineWidth: 0.035)
+            ctx.fill(Path(CGRect(x: rect.minX, y: rect.minY, width: size, height: size * 0.32)),
+                     with: .color(Color(red: 0.60, green: 0.64, blue: 0.67)))
+        }
+        let nx = max(1, Int((b.w / 2).rounded())), ny = max(1, Int((b.h / 2).rounded()))
+        for i in 1..<nx {
+            let x = b.x + b.w * Double(i) / Double(nx)
+            post(x, b.y - mid, 0.18); post(x, b.y + b.h + mid, 0.18)
+        }
+        for i in 1..<ny {
+            let y = b.y + b.h * Double(i) / Double(ny)
+            post(b.x - mid, y, 0.18); post(b.x + b.w + mid, y, 0.18)
+        }
+        for (x, y) in [(b.x - mid, b.y - mid), (b.x + b.w + mid, b.y - mid),
+                       (b.x - mid, b.y + b.h + mid), (b.x + b.w + mid, b.y + b.h + mid)] {
+            post(x, y, 0.26)
+        }
+    }
+
+    // MARK: Scenery (web drawScenery: rect / line / tree / arrow)
+
+    private static func drawScenery(ctx: GraphicsContext, snapshot s: SceneSnapshot,
+                                    layer: String) {
+        for item in s.level.scenery ?? [] where (item.layer ?? "ground") == layer {
+            switch item.type {
+            case "rect":
+                var c = ctx
+                c.translateBy(x: item.x ?? 0, y: item.y ?? 0)
+                c.rotate(by: .radians(item.angle ?? 0))
+                let w = item.w ?? 0, h = item.h ?? 0
+                c.fill(Path(CGRect(x: -w / 2, y: -h / 2, width: w, height: h)),
+                       with: .color(Theme.color(hex: item.fill ?? item.color) ?? .gray))
+            case "line":
+                guard let pts = item.pts, pts.count > 1 else { continue }
+                var path = Path()
+                for (i, p) in pts.enumerated() where p.count >= 2 {
+                    let point = CGPoint(x: p[0], y: p[1])
+                    if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                }
+                ctx.stroke(path,
+                           with: .color(Theme.color(hex: item.color) ?? Theme.paint),
+                           style: StrokeStyle(lineWidth: item.width ?? 0.12,
+                                              lineCap: .butt, dash: item.dash ?? []))
+            case "tree":
+                drawTree(ctx: ctx, x: item.x ?? 0, y: item.y ?? 0, r: item.r ?? 1.1)
+            case "arrow":
+                var c = ctx
+                c.translateBy(x: item.x ?? 0, y: item.y ?? 0)
+                c.rotate(by: .radians(item.angle ?? 0))
+                let k = (item.len ?? 2.4) / 2.4
+                let pts: [(Double, Double)] = [(-1.2, -0.12), (0.35, -0.12), (0.35, -0.4),
+                                               (1.2, 0), (0.35, 0.4), (0.35, 0.12), (-1.2, 0.12)]
+                var arrow = Path()
+                arrow.move(to: CGPoint(x: pts[0].0 * k, y: pts[0].1 * k))
+                for p in pts.dropFirst() { arrow.addLine(to: CGPoint(x: p.0 * k, y: p.1 * k)) }
+                arrow.closeSubpath()
+                c.fill(arrow, with: .color(Theme.paint.opacity(0.75)))
+            default:
+                break
+            }
+        }
+    }
+
+    // MARK: Targets
+
+    private static func drawTargets(ctx: GraphicsContext, snapshot s: SceneSnapshot) {
+        let pulse = 0.10 + 0.05 * (0.5 + 0.5 * sin(s.time * 2.4))
+        for target in s.targets ?? s.scenario.targets {
+            var c = ctx
+            c.translateBy(x: target.x, y: target.y)
+            c.rotate(by: .radians(target.angle))
+            let rect = CGRect(x: -target.w / 2, y: -target.h / 2, width: target.w, height: target.h)
+            let tint = s.inTarget ? Theme.go : Theme.accent
+            c.fill(Path(rect), with: .color(tint.opacity(s.inTarget ? 0.30 : pulse)))
+            let inset = rect.insetBy(dx: 0.06, dy: 0.06)
+            c.stroke(Path(inset), with: .color(tint),
+                     style: StrokeStyle(lineWidth: 0.12, dash: [0.5, 0.3],
+                                        dashPhase: -s.time * 0.6))
+            if let label = target.label, !label.isEmpty {
+                c.draw(Text(label).font(.system(size: 0.9, weight: .bold))
+                        .foregroundColor(Theme.accent.opacity(0.85)), at: .zero)
+            }
+            if s.holdProgress > 0 {
+                var ring = Path()
+                ring.addArc(center: CGPoint(x: target.x, y: target.y), radius: 0.7,
+                            startAngle: .radians(-.pi / 2),
+                            endAngle: .radians(-.pi / 2 + 2 * .pi * s.holdProgress),
+                            clockwise: false)
+                ctx.stroke(ring, with: .color(Theme.go), lineWidth: 0.22)
+            }
+            if target.label == nil, target.headings.count == 1 {
+                // Required-heading chevrons in the heading frame.
+                var h = ctx
+                h.translateBy(x: target.x, y: target.y)
+                h.rotate(by: .radians(target.headings[0]))
+                var chevrons = Path()
+                for dx in [-0.35, 0.25] {
+                    chevrons.move(to: CGPoint(x: dx - 0.3, y: -0.5))
+                    chevrons.addLine(to: CGPoint(x: dx + 0.15, y: 0))
+                    chevrons.addLine(to: CGPoint(x: dx - 0.3, y: 0.5))
+                }
+                h.stroke(chevrons, with: .color(Theme.accent.opacity(0.7)),
+                         style: StrokeStyle(lineWidth: 0.14, lineCap: .round, lineJoin: .round))
+            }
+        }
+    }
+
+    // MARK: Obstacles
+
+    private static func localContext(_ ctx: GraphicsContext, _ o: Obstacle) -> GraphicsContext {
+        var c = ctx
+        c.translateBy(x: o.x, y: o.y)
+        c.rotate(by: .radians(o.angle))
+        return c
+    }
+
+    private static func polygonPath(_ points: [Vec2]) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: CGPoint(x: first.x, y: first.y))
+        for p in points.dropFirst() { path.addLine(to: CGPoint(x: p.x, y: p.y)) }
+        path.closeSubpath()
+        return path
+    }
+
+    private static func drawObstacle(ctx: GraphicsContext, obstacle o: Obstacle) {
+        let hw = o.hw, hh = o.hh
+        let rect = CGRect(x: -hw, y: -hh, width: hw * 2, height: hh * 2)
+        switch o.type {
+        case "car":
+            drawCarSprite(ctx: ctx, centre: Vec2(x: o.x, y: o.y), angle: o.angle,
+                          length: hw * 2, width: hh * 2,
+                          vehicleId: o.vehicleId
+                              ?? SpriteCache.nearestVehicleId(length: hw * 2, width: hh * 2),
+                          tintHex: o.color, shadow: true)
+        case "curb":
+            let c = localContext(ctx, o)
+            c.fill(Path(rect), with: .color(Color(red: 0.81, green: 0.79, blue: 0.75)))
+            c.stroke(Path(rect), with: .color(Color(red: 0.56, green: 0.54, blue: 0.50)), lineWidth: 0.04)
+        case "wall":
+            let c = localContext(ctx, o)
+            let color = Theme.color(hex: o.color) ?? Color(red: 0.48, green: 0.49, blue: 0.51)
+            if let polygon = o.polygon, polygon.count >= 3 {
+                // Polygon is in the obstacle's local frame.
+                c.fill(polygonPath(polygon), with: .color(color))
+            } else {
+                c.fill(Path(rect), with: .color(color))
+                c.stroke(Path(rect.insetBy(dx: 0.03, dy: 0.03)),
+                         with: .color(Theme.shade(hex: o.color, 0.35, fallback: .white)),
+                         lineWidth: 0.06)
+            }
+        case "island":
+            let c = localContext(ctx, o)
+            c.fill(Path(roundedRect: rect, cornerRadius: 0.6),
+                   with: .color(Color(red: 0.81, green: 0.79, blue: 0.75)))
+            c.fill(Path(roundedRect: rect.insetBy(dx: 0.2, dy: 0.2), cornerRadius: 0.45),
+                   with: .color(Color(red: 0.37, green: 0.54, blue: 0.26)))
+        case "hedge":
+            let c = localContext(ctx, o)
+            let color = Theme.color(hex: o.color) ?? Color(red: 0.18, green: 0.36, blue: 0.15)
+            let path = Path(roundedRect: rect, cornerRadius: 0.5)
+            c.fill(path, with: .color(color))
+            c.stroke(path, with: .color(Theme.shade(hex: o.color, 0.15, fallback: color)), lineWidth: 0.3)
+        case "cone":
+            drawCone(ctx: localContext(ctx, o), obstacle: o)
+        case "barrier":
+            drawBarrier(ctx: localContext(ctx, o), obstacle: o)
+        case "post":
+            let c = localContext(ctx, o)
+            c.fill(Path(rect), with: .color(Color(red: 1.0, green: 0.79, blue: 0.16)))
+            c.stroke(Path(rect), with: .color(Color(red: 0.13, green: 0.13, blue: 0.13)), lineWidth: 0.08)
+            var diag = Path()
+            diag.move(to: CGPoint(x: -hw, y: -hh))
+            diag.addLine(to: CGPoint(x: hw, y: hh))
+            c.stroke(diag, with: .color(Color(red: 0.13, green: 0.13, blue: 0.13)), lineWidth: 0.08)
+        case "rect": // scenery passthrough, if the builder emits it
+            let c = localContext(ctx, o)
+            c.fill(Path(rect), with: .color(Theme.color(hex: o.color) ?? .gray))
+        case "line":
+            let c = localContext(ctx, o)
+            var line = Path()
+            line.move(to: CGPoint(x: -hw, y: 0))
+            line.addLine(to: CGPoint(x: hw, y: 0))
+            c.stroke(line, with: .color(Theme.color(hex: o.color) ?? Theme.paint),
+                     style: StrokeStyle(lineWidth: max(0.05, hh * 2), dash: [0.5, 0.4]))
+        case "arrow":
+            let c = localContext(ctx, o)
+            let k = max(hw, 0.1) / 1.2
+            var arrow = Path()
+            let pts: [(Double, Double)] = [(-1.2, -0.12), (0.35, -0.12), (0.35, -0.4),
+                                           (1.2, 0), (0.35, 0.4), (0.35, 0.12), (-1.2, 0.12)]
+            arrow.move(to: CGPoint(x: pts[0].0 * k, y: pts[0].1 * k))
+            for p in pts.dropFirst() { arrow.addLine(to: CGPoint(x: p.0 * k, y: p.1 * k)) }
+            arrow.closeSubpath()
+            c.fill(arrow, with: .color(Theme.paint.opacity(0.75)))
+        default:
+            break // "bound" and unknown types stay invisible
+        }
+    }
+
+    private static func drawCone(ctx c: GraphicsContext, obstacle o: Obstacle) {
+        let hw = o.hw, hh = o.hh, r = min(hw, hh)
+        let color = Theme.color(hex: o.color) ?? Color(red: 0.90, green: 0.32, blue: 0.0)
+        let rect = CGRect(x: -hw, y: -hh, width: hw * 2, height: hh * 2)
+        c.fill(Path(roundedRect: rect.offsetBy(dx: 0.03, dy: 0.04), cornerRadius: r * 0.25),
+               with: .color(.black.opacity(0.22)))
+        c.fill(Path(roundedRect: rect, cornerRadius: r * 0.25),
+               with: .color(Theme.shade(hex: o.color, -0.32, fallback: color)))
+        func disc(_ radius: Double, _ fill: Color) {
+            c.fill(Path(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2)),
+                   with: .color(fill))
+        }
+        disc(r * 0.8, color)
+        disc(r * 0.6, Color(red: 0.96, green: 0.96, blue: 0.96))
+        disc(r * 0.4, color)
+        disc(r * 0.17, Theme.shade(hex: o.color, 0.3, fallback: color))
+    }
+
+    private static func drawBarrier(ctx c: GraphicsContext, obstacle o: Obstacle) {
+        let hw = o.hw, hh = o.hh
+        let color = Theme.color(hex: o.color) ?? Color(red: 0.78, green: 0.15, blue: 0.16)
+        let rect = CGRect(x: -hw, y: -hh, width: hw * 2, height: hh * 2)
+        c.fill(Path(roundedRect: rect.offsetBy(dx: 0.04, dy: 0.05), cornerRadius: 0.05),
+               with: .color(.black.opacity(0.22)))
+        let footW = min(0.22, hw * 0.6)
+        let footX = max(0, hw - footW / 2 - 0.12)
+        for sign in [-1.0, 1.0] {
+            c.fill(Path(roundedRect: CGRect(x: sign * footX - footW / 2, y: -hh - 0.07,
+                                            width: footW, height: hh * 2 + 0.14),
+                        cornerRadius: 0.04),
+                   with: .color(Color(red: 0.22, green: 0.28, blue: 0.31)))
+        }
+        var board = c
+        board.clip(to: Path(roundedRect: rect, cornerRadius: 0.05))
+        board.fill(Path(rect), with: .color(Color(red: 0.96, green: 0.96, blue: 0.96)))
+        let stripe = 0.28, lean = hh * 2
+        var x = -hw - lean
+        while x < hw {
+            var s = Path()
+            s.move(to: CGPoint(x: x, y: hh))
+            s.addLine(to: CGPoint(x: x + stripe, y: hh))
+            s.addLine(to: CGPoint(x: x + stripe + lean, y: -hh))
+            s.addLine(to: CGPoint(x: x + lean, y: -hh))
+            s.closeSubpath()
+            board.fill(s, with: .color(color))
+            x += stripe * 2
+        }
+        c.stroke(Path(roundedRect: rect, cornerRadius: 0.05),
+                 with: .color(Theme.shade(hex: o.color, -0.55, fallback: color)), lineWidth: 0.04)
+    }
+
+    private static func drawTree(ctx: GraphicsContext, x: Double, y: Double, r: Double) {
+        let centre = CGPoint(x: x, y: y)
+        ctx.fill(Path(ellipseIn: CGRect(x: centre.x + r * 0.25 - r, y: centre.y + r * 0.3 - r,
+                                        width: r * 2, height: r * 2)),
+                 with: .color(.black.opacity(0.22)))
+        ctx.fill(Path(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2)),
+                 with: .color(Color(red: 0.18, green: 0.36, blue: 0.15)))
+        let seed = abs(sin(x * 12.9898 + y * 78.233)) * 1000
+        for i in 0..<5 {
+            let a = seed + Double(i) * 1.3
+            let cx = centre.x + cos(a) * r * 0.45, cy = centre.y + sin(a) * r * 0.45
+            ctx.fill(Path(ellipseIn: CGRect(x: cx - r * 0.45, y: cy - r * 0.45,
+                                            width: r * 0.9, height: r * 0.9)),
+                     with: .color(Color(red: 0.25, green: 0.48, blue: 0.20)))
+        }
+        ctx.fill(Path(ellipseIn: CGRect(x: centre.x - r * 0.65, y: centre.y - r * 0.65,
+                                        width: r * 0.7, height: r * 0.7)),
+                 with: .color(Color(red: 0.63, green: 0.82, blue: 0.47).opacity(0.35)))
+    }
+
+    // MARK: Cars
+
+    /// Sprite nose points up in the asset; world angle 0 faces +x, so rotate
+    /// by angle + 90°. Drawn length = car length, width = width/spriteBodyFrac
+    /// (image includes mirrors) — identical to web spriteDrawSize.
+    private static func drawCarSprite(ctx: GraphicsContext, centre: Vec2, angle: Double,
+                                      length: Double, width: Double, vehicleId: String,
+                                      tintHex: String?, shadow: Bool) {
+        let frac = Vehicles.byId(vehicleId).spriteBodyFrac
+        let drawW = width / max(0.5, frac)
+        var c = ctx
+        c.translateBy(x: centre.x, y: centre.y)
+        c.rotate(by: .radians(angle + .pi / 2))
+        let rect = CGRect(x: -drawW / 2, y: -length / 2, width: drawW, height: length)
+        if shadow, let silhouette = SpriteCache.shared.image(vehicleId: vehicleId, tintHex: "#000000") {
+            var sh = c
+            sh.opacity = 0.32
+            sh.draw(Image(uiImage: silhouette), in: rect.offsetBy(dx: 0.09, dy: 0.11))
+        }
+        if let sprite = SpriteCache.shared.image(vehicleId: vehicleId, tintHex: tintHex) {
+            c.draw(Image(uiImage: sprite), in: rect)
+        } else {
+            drawVectorCar(ctx: c, length: length, width: width, tintHex: tintHex)
+        }
+    }
+
+    /// Fallback when a sprite asset is missing (asset lane still generating).
+    private static func drawVectorCar(ctx c: GraphicsContext, length: Double,
+                                      width: Double, tintHex: String?) {
+        // Local frame here: x across, y along (nose at -y).
+        let body = Theme.color(hex: tintHex) ?? Color(red: 0.96, green: 0.96, blue: 0.97)
+        let rect = CGRect(x: -width / 2, y: -length / 2, width: width, height: length)
+        c.fill(Path(roundedRect: rect, cornerRadius: width * 0.22), with: .color(body))
+        c.stroke(Path(roundedRect: rect, cornerRadius: width * 0.22),
+                 with: .color(.black.opacity(0.35)), lineWidth: 0.04)
+        let cabin = CGRect(x: -width * 0.38, y: -length * 0.18, width: width * 0.76, height: length * 0.42)
+        c.fill(Path(roundedRect: cabin, cornerRadius: width * 0.16),
+               with: .color(Color(red: 0.10, green: 0.13, blue: 0.18)))
+        for sign in [-1.0, 1.0] {
+            c.fill(Path(ellipseIn: CGRect(x: sign * (width / 2 - 0.30) - 0.11,
+                                          y: -length / 2 + 0.05, width: 0.22, height: 0.16)),
+                   with: .color(Color(red: 1.0, green: 0.95, blue: 0.81)))
+            c.fill(Path(roundedRect: CGRect(x: sign * (width / 2 - 0.42) - 0.14,
+                                            y: length / 2 - 0.16, width: 0.28, height: 0.12),
+                        cornerRadius: 0.04),
+                   with: .color(Color(red: 0.65, green: 0.11, blue: 0.11)))
+        }
+    }
+
+    private static func drawPlayerCar(ctx: GraphicsContext, snapshot s: SceneSnapshot) {
+        let v = s.vehicle
+        // Brake / reverse light glow behind the car (web lamp cues).
+        if s.braking || s.reversing {
+            var c = ctx
+            c.translateBy(x: s.carCentre.x, y: s.carCentre.y)
+            c.rotate(by: .radians(s.carAngle))
+            let hl = v.length / 2, hw = v.width / 2
+            for sign in [-1.0, 1.0] {
+                let lamp = CGPoint(x: -hl - 0.05, y: sign * (hw - 0.30))
+                let glow = s.braking ? Color(red: 1, green: 0.16, blue: 0.16).opacity(0.30)
+                                     : Color.white.opacity(0.28)
+                c.fill(Path(ellipseIn: CGRect(x: lamp.x - 0.45, y: lamp.y - 0.45,
+                                              width: 0.9, height: 0.9)), with: .color(glow))
+                c.fill(Path(ellipseIn: CGRect(x: lamp.x - 0.13, y: lamp.y - 0.13,
+                                              width: 0.26, height: 0.26)),
+                       with: .color(s.braking ? Color(red: 1, green: 0.18, blue: 0.18)
+                                              : .white.opacity(0.92)))
+            }
+        }
+        drawCarSprite(ctx: ctx, centre: s.carCentre, angle: s.carAngle,
+                      length: v.length, width: v.width, vehicleId: v.id,
+                      tintHex: nil, shadow: true)
+    }
+
+    // MARK: Overlays
+
+    private static func drawPredicted(ctx: GraphicsContext, snapshot s: SceneSnapshot) {
+        guard s.predictedPath.count > 1 else { return }
+        for wheel in 0..<4 {
+            var path = Path()
+            var started = false
+            for sample in s.predictedPath where sample.count > wheel {
+                let p = CGPoint(x: sample[wheel].x, y: sample[wheel].y)
+                if started { path.addLine(to: p) } else { path.move(to: p); started = true }
+            }
+            ctx.stroke(path, with: .color(Theme.accent.opacity(0.55)),
+                       style: StrokeStyle(lineWidth: 0.07, lineCap: .round, lineJoin: .round,
+                                          dash: [0.22, 0.16]))
+        }
+    }
+
+    private static func sensorColor(_ d: Double) -> Color {
+        if d < 0.3 { return Color(red: 0.96, green: 0.26, blue: 0.21) }
+        if d < 0.6 { return Color(red: 1.0, green: 0.60, blue: 0.0) }
+        if d < 1.0 { return Color(red: 1.0, green: 0.92, blue: 0.23) }
+        return Color(red: 0.55, green: 0.76, blue: 0.29)
+    }
+
+    /// Sensor arcs (web drawSensorArcs): sensors = [front L/C/R, rear L/C/R],
+    /// zone spans -62...-22 / -19...19 / 22...62 degrees, bars = level.
+    private static func drawSensorArcs(ctx: GraphicsContext, snapshot s: SceneSnapshot) {
+        guard s.sensors.count >= 6 else { return }
+        var c = ctx
+        c.translateBy(x: s.carCentre.x, y: s.carCentre.y)
+        c.rotate(by: .radians(s.carAngle))
+        let hl = s.vehicle.length / 2
+        let spans: [(Double, Double)] = [(-62, -22), (-19, 19), (22, 62)]
+        for side in 0..<2 {
+            let dir = side == 0 ? 1.0 : -1.0
+            let cx = dir * (hl - 1.2)
+            for i in 0..<3 {
+                guard let d = s.sensors[side * 3 + i], d < 1.5 else { continue }
+                var a0 = spans[i].0 * .pi / 180, a1 = spans[i].1 * .pi / 180
+                if dir < 0 { (a0, a1) = (.pi - a1, .pi - a0) }
+                let bars = SoundEngine.sensorLevel(d)
+                for bar in 0..<bars {
+                    var arc = Path()
+                    arc.addArc(center: CGPoint(x: cx, y: 0), radius: 1.55 + Double(bar) * 0.18,
+                               startAngle: .radians(a0), endAngle: .radians(a1), clockwise: false)
+                    var cc = c
+                    cc.opacity = 0.85
+                    cc.stroke(arc, with: .color(sensorColor(d)), lineWidth: 0.12)
+                }
+            }
+        }
+    }
+
+    private static func drawCrashMarkers(ctx: GraphicsContext, snapshot s: SceneSnapshot) {
+        for marker in s.crashMarkers {
+            let life = max(0, 1 - marker.age / 1.2)
+            guard life > 0 else { continue }
+            let pulse = 0.5 + 0.5 * sin((s.time - marker.age) * 8 + marker.age * 8)
+            let centre = CGPoint(x: marker.position.x, y: marker.position.y)
+            var c = ctx
+            c.opacity = life
+            let r1 = 0.45 + pulse * 0.15
+            c.fill(Path(ellipseIn: CGRect(x: centre.x - r1, y: centre.y - r1,
+                                          width: r1 * 2, height: r1 * 2)),
+                   with: .color(Color(red: 0.96, green: 0.26, blue: 0.21).opacity(0.28)))
+            for (r, w) in [(0.55 + pulse * 0.2, 0.12), (0.85 + pulse * 0.3, 0.05)] {
+                c.stroke(Path(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r,
+                                                width: r * 2, height: r * 2)),
+                         with: .color(Color(red: 0.96, green: 0.26, blue: 0.21)), lineWidth: w)
+            }
+        }
+    }
+}
+
+// MARK: - Level thumbnail (static Canvas, web renderPreview equivalent)
+
+struct LevelThumbnail: View {
+    let level: Level
+    let vehicle: Vehicle
+    private let scenario: Scenario
+
+    init(level: Level, vehicle: Vehicle) {
+        self.level = level
+        self.vehicle = vehicle
+        self.scenario = ScenarioBuilder.build(level, vehicle: vehicle)
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            let snapshot = SceneSnapshot(
+                level: level, scenario: scenario, vehicle: vehicle,
+                carCentre: Vec2(x: level.start.x, y: level.start.y),
+                carAngle: level.start.angle)
+            SceneRenderer.draw(context: context, size: size, snapshot: snapshot,
+                               viewport: CGRect(origin: .zero, size: size))
+        }
+        .accessibilityHidden(true)
+    }
+}
