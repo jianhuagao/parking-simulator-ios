@@ -14,17 +14,25 @@ struct GarageView: View {
                 let landscape = geo.size.width > geo.size.height
                 // Card narrower than the screen with symmetric content
                 // margins: viewAligned then snaps each card to centre.
-                let cardWidth = min(geo.size.width - 44,
-                                    landscape ? 720 : 560)
+                // Height is what's left after hint + page dots + spacing
+                // inside the safe area, so landscape cards never clip
+                // their title or select button (the old height-96
+                // overflowed a ~375pt landscape screen).
+                let availW = geo.size.width
+                    - geo.safeAreaInsets.leading - geo.safeAreaInsets.trailing
+                let availH = geo.size.height
+                    - geo.safeAreaInsets.top - geo.safeAreaInsets.bottom
+                let cardWidth = min(availW - 44, landscape ? 720 : 560)
                 let sideMargin = max(22, (geo.size.width - cardWidth) / 2)
+                let chrome: CGFloat = 30 + 18 + 24 // hint + dots + spacing
                 let cardHeight = landscape
-                    ? max(230, geo.size.height - 96)
-                    : min(620, max(430, geo.size.height - 110))
+                    ? max(200, availH - chrome - 16)
+                    : min(620, max(430, availH - chrome - 16))
                 VStack(spacing: 12) {
                     Text("garage.hint")
                         .font(.subheadline)
                         .foregroundStyle(Theme.paintDim)
-                        .padding(.top, 8)
+                        .frame(height: 30)
 
                     ScrollView(.horizontal) {
                         LazyHStack(spacing: 18) {
@@ -41,6 +49,7 @@ struct GarageView: View {
                     .scrollIndicators(.hidden)
 
                     pageDots
+                        .frame(height: 18)
                 }
                 .frame(width: geo.size.width, height: geo.size.height,
                        alignment: .top)
@@ -66,16 +75,16 @@ struct GarageView: View {
         let selected = vehicle.id == appState.selectedVehicleId
         Group {
             if landscape {
-                HStack(spacing: 20) {
+                HStack(spacing: 18) {
                     CarSpriteView(vehicleId: vehicle.id)
-                        .frame(maxWidth: 300, maxHeight: .infinity)
+                        .frame(maxWidth: 260, maxHeight: .infinity)
                         .shadow(color: .black.opacity(0.45), radius: 16, y: 10)
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 14) {
-                        cardHeader(vehicle, selected: selected)
-                        specGrid(vehicle)
+                    VStack(alignment: .leading, spacing: 10) {
+                        cardHeader(vehicle, selected: selected, compact: true)
+                        specGrid(vehicle, compact: true)
                         Spacer(minLength: 0)
-                        selectButton(vehicle, selected: selected)
+                        selectButton(vehicle, selected: selected, compact: true)
                     }
                 }
             } else {
@@ -91,7 +100,7 @@ struct GarageView: View {
                 }
             }
         }
-        .padding(20)
+        .padding(landscape ? 16 : 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             RoundedRectangle(cornerRadius: 28)
@@ -108,7 +117,8 @@ struct GarageView: View {
         .accessibilityLabel(Text(verbatim: "\(vehicle.label), \(vehicle.ref)"))
     }
 
-    private func cardHeader(_ vehicle: Vehicle, selected: Bool) -> some View {
+    private func cardHeader(_ vehicle: Vehicle, selected: Bool,
+                            compact: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: vehicle.label)
@@ -130,13 +140,14 @@ struct GarageView: View {
         }
     }
 
-    private func selectButton(_ vehicle: Vehicle, selected: Bool) -> some View {
+    private func selectButton(_ vehicle: Vehicle, selected: Bool,
+                              compact: Bool = false) -> some View {
         Button {
             select(vehicle)
         } label: {
             Text(selected ? "garage.current" : "garage.select")
                 .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 52)
+                .frame(maxWidth: .infinity, minHeight: compact ? 44 : 52)
                 .foregroundStyle(selected ? Theme.paintDim : Theme.asphaltDeep)
                 .background {
                     if !selected {
@@ -149,31 +160,34 @@ struct GarageView: View {
         .disabled(selected)
     }
 
-    private func specGrid(_ vehicle: Vehicle) -> some View {
-        Grid(horizontalSpacing: 12, verticalSpacing: 10) {
+    private func specGrid(_ vehicle: Vehicle, compact: Bool = false) -> some View {
+        Grid(horizontalSpacing: 12, verticalSpacing: compact ? 8 : 10) {
             GridRow {
-                spec(label: "garage.length", value: Format.metres(vehicle.length))
-                spec(label: "garage.width", value: Format.metres(vehicle.width))
+                spec(label: "garage.length", value: Format.metres(vehicle.length), compact: compact)
+                spec(label: "garage.width", value: Format.metres(vehicle.width), compact: compact)
             }
             GridRow {
-                spec(label: "garage.wheelbase", value: Format.metres(vehicle.wheelbase))
+                spec(label: "garage.wheelbase", value: Format.metres(vehicle.wheelbase), compact: compact)
                 spec(label: "garage.maxSteer",
-                     value: String(format: "%.0f°", vehicle.maxSteerDeg))
+                     value: String(format: "%.0f°", vehicle.maxSteerDeg),
+                     compact: compact)
             }
         }
     }
 
-    private func spec(label: LocalizedStringKey, value: String) -> some View {
+    private func spec(label: LocalizedStringKey, value: String,
+                      compact: Bool = false) -> some View {
         VStack(spacing: 2) {
             Text(verbatim: value)
-                .font(.title3.weight(.bold).monospacedDigit())
+                .font(compact ? .headline.weight(.bold).monospacedDigit()
+                              : .title3.weight(.bold).monospacedDigit())
                 .foregroundStyle(Theme.paint)
             Text(label)
                 .font(.caption)
                 .foregroundStyle(Theme.paintDim)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
+        .padding(.vertical, compact ? 6 : 10)
         .background(RoundedRectangle(cornerRadius: 14).fill(.black.opacity(0.22)))
     }
 

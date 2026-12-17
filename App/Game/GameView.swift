@@ -12,6 +12,7 @@ struct GameView: View {
     @State private var showHint = true
     @State private var showSettings = false
     @State private var starsShown = 0
+    @State private var insets = EdgeInsets()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -39,7 +40,7 @@ struct GameView: View {
                               size: geo.size, landscape: landscape,
                               reduceMotion: reduceMotion)
                 GameHUDView(session: session, appState: appState, level: level,
-                            landscape: landscape, size: geo.size,
+                            landscape: landscape, size: geo.size, insets: insets,
                             onPause: { session.setPaused(true) },
                             onRestart: {
                                 session.restart()
@@ -59,6 +60,10 @@ struct GameView: View {
             .frame(width: geo.size.width, height: geo.size.height,
                    alignment: .topLeading)
             .clipped()
+            .onAppear { insets = OrientationLock.safeAreaInsets }
+            .onChange(of: geo.size) { _, _ in
+                insets = OrientationLock.safeAreaInsets
+            }
         }
         .ignoresSafeArea()
         .navigationBarBackButtonHidden(true)
@@ -121,7 +126,7 @@ struct GameView: View {
 
     private var hintBanner: some View {
         VStack {
-            Spacer().frame(height: 104)
+            Spacer().frame(height: insets.top + 64)
             HStack(spacing: 10) {
                 Image(systemName: "flag.checkered")
                     .foregroundStyle(Theme.accent)
@@ -143,7 +148,7 @@ struct GameView: View {
 
     private var stageToast: some View {
         VStack {
-            Spacer().frame(height: 104)
+            Spacer().frame(height: insets.top + 64)
             Label(session.stageHint ?? String(localized: "game.stageComplete"),
                   systemImage: "checkmark.circle.fill")
                 .font(.headline)
@@ -169,7 +174,7 @@ struct GameView: View {
                         .frame(width: 240)
                 }
             } else {
-                VStack(spacing: 16) {
+                VStack(spacing: 14) {
                     Text("game.paused")
                         .font(.largeTitle.weight(.bold))
                         .foregroundStyle(Theme.paint)
@@ -211,7 +216,7 @@ struct GameView: View {
                         .frame(width: 240)
                 }
             } else {
-                VStack(spacing: 16) {
+                VStack(spacing: 14) {
                     resultSummary(result, compact: false)
                     resultButtons(compact: false)
                 }
@@ -288,18 +293,27 @@ struct GameView: View {
 
     private func overlayCard<Content: View>(landscape: Bool, size: CGSize,
                                             @ViewBuilder content: () -> Content) -> some View {
-        ZStack {
+        // Content-sized card, capped at 80% of screen height and kept
+        // inside the safe area with margins on every side (the old
+        // ScrollView stretched to near-full-screen with blank space
+        // under the buttons and its top under the status bar).
+        let maxCardHeight = min(size.height * 0.8,
+                                size.height - insets.top - insets.bottom - 32)
+        let maxCardWidth = min(landscape ? 640 : 380,
+                               size.width - insets.leading - insets.trailing - 40)
+        return ZStack {
             Color.black.opacity(0.45).ignoresSafeArea()
-            ScrollView(.vertical) {
+            OverlayCardContent(maxHeight: max(200, maxCardHeight)) {
                 content()
-                    .padding(landscape ? 22 : 28)
+                    .padding(landscape ? 22 : 24)
                     .frame(maxWidth: .infinity)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(maxWidth: landscape ? 640 : 380,
-                   maxHeight: max(200, size.height - 28))
+            .frame(maxWidth: max(280, maxCardWidth))
             .glassPanel(cornerRadius: 30)
-            .padding(.horizontal, 20)
+            .padding(.top, insets.top + 16)
+            .padding(.bottom, insets.bottom + 16)
+            .padding(.leading, insets.leading + 20)
+            .padding(.trailing, insets.trailing + 20)
         }
         .frame(width: size.width, height: size.height)
         .transition(.opacity)
@@ -334,6 +348,34 @@ struct GameView: View {
         } else {
             appState.path = []
         }
+    }
+}
+
+/// Scroll container that sizes to its content up to a cap, instead of
+/// stretching to fill the proposal (which made result/pause cards
+/// near-full-screen with blank space).
+private struct OverlayCardContent<Content: View>: View {
+    var maxHeight: CGFloat
+    @ViewBuilder var content: () -> Content
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+        ScrollView(.vertical) {
+            content()
+                .background(
+                    GeometryReader { geo in
+                        Color.clear
+                            .onAppear { contentHeight = geo.size.height }
+                            .onChange(of: geo.size.height) { _, h in
+                                contentHeight = h
+                            }
+                    }
+                )
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: contentHeight > 0
+               ? min(contentHeight, maxHeight) : nil)
+        .frame(maxHeight: maxHeight)
     }
 }
 
@@ -512,6 +554,7 @@ private struct GameHUDView: View {
     var level: Level
     var landscape: Bool
     var size: CGSize
+    var insets: EdgeInsets
     var onPause: () -> Void
     var onRestart: () -> Void
     @State private var topExpanded = false
@@ -528,13 +571,15 @@ private struct GameHUDView: View {
                 Spacer(minLength: 8)
                 pedals
             }
-            .padding(.bottom, landscape ? 14 : 26)
+            .padding(.bottom, max(landscape ? 14 : 26, insets.bottom + 10))
         }
-        // Single horizontal padding, width pinned to the screen: the
-        // old double padding + fixed control sizes exceeded 375pt
-        // portrait width and inflated the root ZStack.
-        .padding(.horizontal, landscape ? 18 : 12)
-        .padding(.top, landscape ? 12 : 58)
+        // Safe-area aware: landscape side insets keep controls clear
+        // of the Dynamic Island; portrait top inset clears it too.
+        // Width pinned to the screen so fixed control sizes can never
+        // inflate the root ZStack (the old black-band bug).
+        .padding(.leading, insets.leading + (landscape ? 18 : 12))
+        .padding(.trailing, insets.trailing + (landscape ? 18 : 12))
+        .padding(.top, insets.top + (landscape ? 10 : 12))
         .frame(width: size.width, height: size.height,
                alignment: .topLeading)
     }

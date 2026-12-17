@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct ParkingSimulatorApp: App {
+    // Vends the editor's landscape-only orientation mask (Orientation.swift).
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var appState = AppState()
 
     var body: some Scene {
@@ -59,7 +61,10 @@ struct MenuScreen<Content: View>: View {
     var body: some View {
         ZStack {
             AsphaltBackground()
+            // Background is full-bleed; interactive content stays
+            // inside the safe area (Dynamic Island side in landscape).
             content()
+                .safeAreaPadding(.horizontal)
         }
         .navigationTitle(titleKey)
         .navigationBarTitleDisplayMode(.inline)

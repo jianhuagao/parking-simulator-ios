@@ -76,6 +76,8 @@ struct EditorView: View {
     @State private var exportItem: ExportItem?
     @State private var playLevel: Level?
     @State private var showInspector = true
+    @State private var topExpanded = false
+    @State private var insets = EdgeInsets()
     @Environment(\.dismiss) private var dismiss
 
     init(launch: EditorLaunch, appState: AppState) {
@@ -101,33 +103,28 @@ struct EditorView: View {
     var body: some View {
         GeometryReader { geo in
             let landscape = geo.size.width > geo.size.height
+            // iPhone editor is landscape-only: entering rotates the
+            // interface (OrientationLock); if rotation lock refuses,
+            // portrait shows a rotate prompt instead of squeezed UI.
+            // iPad portrait is roomy enough to keep the stacked layout.
+            let needsRotate = !landscape && geo.size.width < 700
             ZStack {
                 canvas(size: geo.size)
-                VStack(spacing: 0) {
-                    topBar
-                    if restoredDraft { draftBanner }
-                    Spacer()
-                    if !landscape {
-                        if showInspector, editor.selection != .none {
-                            inspector(landscape: false)
-                        }
-                        toolBar(vertical: false)
-                    }
-                }
-                if landscape {
-                    HStack(spacing: 0) {
-                        toolBar(vertical: true)
-                        Spacer()
-                        if showInspector, editor.selection != .none {
-                            inspector(landscape: true)
-                        }
-                    }
-                    .padding(.top, 76)
-                    .padding(.bottom, 12)
+                if needsRotate {
+                    rotatePrompt
+                } else {
+                    editorChrome(size: geo.size, landscape: landscape)
                 }
             }
-            .onAppear { fit(size: geo.size, force: fittedSize == .zero) }
+            .frame(width: geo.size.width, height: geo.size.height,
+                   alignment: .topLeading)
+            .clipped()
+            .onAppear {
+                insets = OrientationLock.safeAreaInsets
+                fit(size: geo.size, force: fittedSize == .zero)
+            }
             .onChange(of: geo.size) { _, size in
+                insets = OrientationLock.safeAreaInsets
                 // Keep the same world centre on rotation; refit only the
                 // first time so the user's zoom survives.
                 if fittedSize == .zero { fit(size: size, force: true) }
@@ -137,8 +134,10 @@ struct EditorView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .statusBarHidden(true)
+        .onAppear { OrientationLock.lockLandscape() }
         .onChange(of: editor.level) { _, _ in scheduleAutosave() }
         .onDisappear {
+            OrientationLock.unlock()
             autosaveTask?.cancel()
             if !suppressDraftSave, isDirty {
                 appState.saveEditorDraft(editor.draft, for: launch)
@@ -379,7 +378,118 @@ struct EditorView: View {
 
     // MARK: Chrome
 
-    private var topBar: some View {
+    /// All editor UI lives inside the safe area (canvas is full-bleed
+    /// underneath): top cluster, draft banner, tool rail and inspector
+    /// are padded by the live window insets so nothing sits under the
+    /// Dynamic Island, status bar or home indicator.
+    private func editorChrome(size: CGSize, landscape: Bool) -> some View {
+        // Height reserved at the top so side panels never slide under
+        // the top cluster / draft banner.
+        let topReserve: CGFloat = (topExpanded ? 64 : 52)
+            + (restoredDraft ? 58 : 0)
+        return ZStack(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 10) {
+                topCluster
+                if restoredDraft { draftBanner }
+                Spacer(minLength: 0)
+                if !landscape {
+                    if showInspector, editor.selection != .none {
+                        inspector(landscape: false, size: size)
+                    }
+                    toolBar(vertical: false)
+                }
+            }
+            .padding(.top, insets.top + 10)
+            .padding(.bottom, insets.bottom + 10)
+            .padding(.leading, insets.leading + 12)
+            .padding(.trailing, insets.trailing + 12)
+            .frame(width: size.width, height: size.height,
+                   alignment: .topLeading)
+
+            if landscape {
+                HStack(alignment: .top, spacing: 0) {
+                    toolBar(vertical: true)
+                    Spacer(minLength: 0)
+                    if showInspector, editor.selection != .none {
+                        inspector(landscape: true, size: size)
+                    }
+                }
+                .padding(.top, insets.top + 10 + topReserve)
+                .padding(.bottom, insets.bottom + 10)
+                .padding(.leading, insets.leading + 12)
+                .padding(.trailing, insets.trailing + 12)
+                .frame(width: size.width, height: size.height,
+                       alignment: .topLeading)
+            }
+        }
+    }
+
+    /// Portrait on iPhone (rotation lock refused the forced landscape):
+    /// a clear prompt instead of the old squeezed layout.
+    private var rotatePrompt: some View {
+        ZStack {
+            Theme.asphaltDeep.opacity(0.92)
+            VStack(spacing: 16) {
+                Image(systemName: "iphone.gen3.radiowaves.left.and.right")
+                    .font(.system(size: 52))
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+                Text("editor.rotateTitle")
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(Theme.paint)
+                Text("editor.rotateHint")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.paintDim)
+                    .multilineTextAlignment(.center)
+                Button {
+                    Haptics.shared.uiTap()
+                    dismiss()
+                } label: {
+                    Label("editor.back", systemImage: "chevron.backward")
+                        .font(.headline)
+                        .frame(minWidth: 160, minHeight: 50)
+                        .foregroundStyle(Theme.asphaltDeep)
+                        .background(RoundedRectangle(cornerRadius: 16)
+                            .fill(Theme.accent))
+                }
+                .buttonStyle(.plain)
+                .glassPanel(cornerRadius: 16, interactive: true,
+                            tint: Theme.accent)
+            }
+            .padding(28)
+            .frame(maxWidth: 340)
+            .glassPanel(cornerRadius: 28)
+            .padding(.horizontal, 24)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // Collapsible top bar, same visual language as the game HUD:
+    // collapsed is one 44pt glass round button; expanded shows back /
+    // title / undo / redo / validation / play / save / more.
+    @ViewBuilder
+    private var topCluster: some View {
+        if topExpanded {
+            expandedTopBar
+                .transition(.opacity.combined(with: .move(edge: .top)))
+        } else {
+            Button {
+                withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                    topExpanded = true
+                }
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.headline)
+                    .foregroundStyle(Theme.paint)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.glass)
+            .accessibilityLabel("a11y.expandTopBar")
+            .transition(.opacity)
+        }
+    }
+
+    private var expandedTopBar: some View {
         GlassEffectContainer(spacing: 10) {
             HStack(spacing: 10) {
                 Button {
@@ -403,6 +513,7 @@ struct EditorView: View {
                         .lineLimit(1)
                 }
                 .foregroundStyle(Theme.paint)
+                .frame(maxWidth: 160, alignment: .leading)
 
                 Spacer(minLength: 4)
 
@@ -415,12 +526,21 @@ struct EditorView: View {
                            prominent: true) { play() }
                 iconButton("checkmark", label: "editor.save") { saveTapped() }
                 overflowMenu
+                Button {
+                    withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                        topExpanded = false
+                    }
+                } label: {
+                    Image(systemName: "chevron.up")
+                        .font(.headline)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.glass)
+                .accessibilityLabel("a11y.collapseTopBar")
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .glassPanel(cornerRadius: 24)
-            .padding(.horizontal, 10)
-            .padding(.top, 10)
         }
     }
 
@@ -529,19 +649,22 @@ struct EditorView: View {
                 showDiscardConfirm = true
             }
             .font(.subheadline.weight(.semibold))
+            .frame(minHeight: 44)
             Button {
                 restoredDraft = false
             } label: {
                 Image(systemName: "xmark.circle.fill")
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
                     .foregroundStyle(Theme.paintDim)
             }
             .accessibilityLabel("editor.dismissBanner")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .padding(.vertical, 4)
+        .frame(maxWidth: 460, alignment: .leading)
         .glassPanel(cornerRadius: 18)
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
     }
 
     private func toolBar(vertical: Bool) -> some View {
@@ -553,12 +676,11 @@ struct EditorView: View {
                     HStack(spacing: 8) { toolButtons }
                 }
             }
-            .padding(10)
+            .padding(8)
         }
-        .frame(maxWidth: vertical ? 76 : nil, maxHeight: vertical ? nil : 84)
+        .scrollIndicators(.hidden)
+        .frame(maxWidth: vertical ? 72 : nil, maxHeight: vertical ? nil : 80)
         .glassPanel(cornerRadius: 22)
-        .padding(vertical ? .leading : .horizontal, 10)
-        .padding(.bottom, vertical ? 0 : 14)
     }
 
     @ViewBuilder
@@ -592,9 +714,12 @@ struct EditorView: View {
 
     // MARK: Inspector
 
-    private func inspector(landscape: Bool) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+    private func inspector(landscape: Bool, size: CGSize) -> some View {
+        // Landscape: capped at 320pt / 38% of width so the canvas keeps
+        // the majority of the screen; scrolls internally, compact rows.
+        let width = landscape ? min(320, size.width * 0.38) : nil
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text(inspectorTitleKey)
                         .font(.headline)
@@ -604,19 +729,23 @@ struct EditorView: View {
                         showInspector = false
                     } label: {
                         Image(systemName: "chevron.down.circle.fill")
+                            .font(.title3)
+                            .frame(width: 44, height: 44)
                             .foregroundStyle(Theme.paintDim)
                     }
                     .accessibilityLabel("editor.hideInspector")
                 }
                 inspectorFields
             }
-            .padding(16)
+            .padding(.horizontal, 14)
+            .padding(.top, 6)
+            .padding(.bottom, 14)
         }
-        .frame(maxWidth: landscape ? 320 : nil, maxHeight: landscape ? nil : 300)
+        .scrollIndicators(.hidden)
+        .frame(width: width, alignment: .topLeading)
+        .frame(maxWidth: landscape ? nil : .infinity,
+               maxHeight: landscape ? nil : 300)
         .glassPanel(cornerRadius: 22)
-        .padding(.horizontal, 10)
-        .padding(.bottom, landscape ? 0 : 10)
-        .padding(.trailing, landscape ? 0 : 10)
     }
 
     private var inspectorTitleKey: LocalizedStringKey {
@@ -726,7 +855,7 @@ struct EditorView: View {
                 } label: {
                     Text(verbatim: delta > 0 ? "+\(Int(delta))°" : "\(Int(delta))°")
                         .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(Theme.paint)
                 }
                 .buttonStyle(.plain)
@@ -757,8 +886,8 @@ struct EditorView: View {
     private func numberRow(_ titleKey: LocalizedStringKey,
                            value: Binding<Double>,
                            range: ClosedRange<Double>) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .center) {
                 Text(titleKey)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.paint)
@@ -769,9 +898,9 @@ struct EditorView: View {
                     .multilineTextAlignment(.trailing)
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(Theme.paint)
-                    .frame(width: 84)
+                    .frame(width: 76)
                     .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
+                    .frame(minHeight: 32)
                     .background(RoundedRectangle(cornerRadius: 9)
                         .fill(Theme.card))
             }
@@ -779,6 +908,7 @@ struct EditorView: View {
                 if editing { editor.beginGesture() } else { editor.endGesture() }
             }
             .tint(Theme.accent)
+            .frame(height: 28)
         }
     }
 
@@ -801,6 +931,7 @@ struct EditorView: View {
             Spacer()
             ColorPicker("", selection: color, supportsOpacity: false)
                 .labelsHidden()
+                .frame(minWidth: 44, minHeight: 44)
         }
     }
 

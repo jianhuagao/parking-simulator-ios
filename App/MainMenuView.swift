@@ -26,6 +26,7 @@ struct MainMenuView: View {
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
+            .safeAreaPadding(.horizontal)
         }
         .toolbar(.hidden, for: .navigationBar)
     }

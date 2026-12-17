@@ -219,7 +219,7 @@ struct CustomLevelsView: View {
                 Image(systemName: "ellipsis.circle.fill")
                     .font(.title3)
                     .foregroundStyle(Theme.paint)
-                    .padding(10)
+                    .frame(width: 44, height: 44)
             }
             .accessibilityLabel("a11y.levelActions")
         }
