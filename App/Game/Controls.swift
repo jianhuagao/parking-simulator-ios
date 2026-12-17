@@ -1,41 +1,126 @@
 import SwiftUI
+import UIKit
 
-/// Press-and-hold surface: reports held state for as long as a finger is down.
-/// DragGesture(minimumDistance: 0) gives immediate touch-down/up without the
-/// delay or cancellation behaviour of Button for driving controls.
-/// simultaneousGesture so steering + pedals can be held by different fingers
-/// at once; @GestureState resets on gesture cancellation (system gesture,
-/// incoming call…) which onChange turns into a reliable release.
+// MARK: - UIKit multi-touch capture
+
+/// Raw UIKit touch surface for driving controls.
+///
+/// SwiftUI `DragGesture` proved unreliable here: a single finger holding
+/// one pedal (or the wheel) produced no movement — the gesture was
+/// swallowed in this overlay/navigation structure, and only a second
+/// finger on another control woke input up. UIKit touch delivery has no
+/// gesture-recognizer arbitration: each control owns a `TouchCaptureView`,
+/// tracks its own touches, and reports down/move/up directly, so gas +
+/// steering held by different fingers work independently.
+///
+/// Behaviour choices:
+/// - A touch that slides outside the control keeps holding (UIKit keeps
+///   delivering it to the view it started in) until the finger lifts —
+///   like a real pedal, no accidental release mid-corner.
+/// - Extra fingers on the same control are tracked as a set; the control
+///   releases only when the last one lifts or is cancelled.
+@MainActor
+final class TouchCaptureView: UIView {
+    /// Touch location in view coordinates, or nil when released.
+    var onTouch: ((CGPoint?) -> Void)?
+    private var tracked: Set<UITouch> = []
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isMultipleTouchEnabled = true
+        isOpaque = false
+        backgroundColor = .clear
+        isAccessibilityElement = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        tracked.formUnion(touches)
+        report()
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if !tracked.isDisjoint(with: touches) { report() }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        tracked.subtract(touches)
+        report()
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        tracked.subtract(touches)
+        report()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil, !tracked.isEmpty {
+            tracked.removeAll()
+            onTouch?(nil)
+        }
+    }
+
+    private func report() {
+        if let touch = tracked.first {
+            onTouch?(touch.location(in: self))
+        } else {
+            onTouch?(nil)
+        }
+    }
+}
+
+/// SwiftUI wrapper placing the touch surface over the (non-interactive)
+/// visual content of a control.
+struct TouchCapture: UIViewRepresentable {
+    var onTouch: (CGPoint?) -> Void
+
+    func makeUIView(context: Context) -> TouchCaptureView {
+        let view = TouchCaptureView()
+        view.onTouch = onTouch
+        return view
+    }
+
+    func updateUIView(_ view: TouchCaptureView, context: Context) {
+        view.onTouch = onTouch
+    }
+
+    static func dismantleUIView(_ view: TouchCaptureView, coordinator: ()) {
+        view.onTouch?(nil) // never leave a pedal stuck down
+        view.onTouch = nil
+    }
+}
+
+/// Press-and-hold surface: reports held state for as long as a finger is
+/// down, via the UIKit touch layer (no DragGesture).
 struct HoldButton<Content: View>: View {
     var accessibilityLabel: LocalizedStringKey
     var onHeldChange: (Bool) -> Void
     @ViewBuilder var content: (Bool) -> Content
     @State private var held = false
-    @GestureState private var pressing = false
 
     var body: some View {
+        // Overlay (not ZStack) so the touch layer is sized exactly to
+        // the visual content and cannot expand into neighbouring controls.
         content(held)
-            .contentShape(.rect)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0)
-                    .updating($pressing) { _, state, _ in state = true }
-                    .onChanged { _ in
-                        if !held { held = true; onHeldChange(true) }
-                    }
-                    .onEnded { _ in release() }
-            )
-            .onChange(of: pressing) { _, isPressing in
-                if !isPressing { release() }
+            .overlay {
+                TouchCapture { point in
+                    setHeld(point != nil)
+                }
             }
-            .onDisappear { release() }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(accessibilityLabel)
-            .accessibilityHint("a11y.holdHint")
-            .accessibilityAddTraits(.isButton)
+        .onDisappear { setHeld(false) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityHint("a11y.holdHint")
+        .accessibilityAddTraits(.isButton)
     }
 
-    private func release() {
-        if held { held = false; onHeldChange(false) }
+    private func setHeld(_ value: Bool) {
+        guard held != value else { return }
+        held = value
+        onHeldChange(value)
     }
 }
 
@@ -46,7 +131,6 @@ struct SteeringWheel: View {
     @Bindable var session: GameSession
     var diameter: CGFloat = 148
     @State private var lastTouchAngle: Double?
-    @GestureState private var dragging = false
 
     var body: some View {
         ZStack {
@@ -77,29 +161,23 @@ struct SteeringWheel: View {
         }
         .frame(width: diameter, height: diameter)
         .glassPanel(cornerRadius: diameter / 2)
-        .contentShape(.circle)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .updating($dragging) { _, state, _ in state = true }
-                .onChanged { value in
-                    let centre = CGPoint(x: diameter / 2, y: diameter / 2)
-                    let angle = atan2(value.location.y - centre.y,
-                                      value.location.x - centre.x)
-                    session.wheelDragging = true
-                    if let last = lastTouchAngle {
-                        var delta = angle - last
-                        while delta > .pi { delta -= 2 * .pi }
-                        while delta < -.pi { delta += 2 * .pi }
-                        session.wheelAngle = min(GameSession.wheelLock,
-                                                 max(-GameSession.wheelLock,
-                                                     session.wheelAngle + delta))
-                    }
-                    lastTouchAngle = angle
+        .overlay {
+            // Touch layer covers the whole wheel square, above the visual.
+            TouchCapture { point in
+                guard let point else { endDrag(); return }
+                let centre = CGPoint(x: diameter / 2, y: diameter / 2)
+                let angle = atan2(point.y - centre.y, point.x - centre.x)
+                session.wheelDragging = true
+                if let last = lastTouchAngle {
+                    var delta = angle - last
+                    while delta > .pi { delta -= 2 * .pi }
+                    while delta < -.pi { delta += 2 * .pi }
+                    session.wheelAngle = min(GameSession.wheelLock,
+                                             max(-GameSession.wheelLock,
+                                                 session.wheelAngle + delta))
                 }
-                .onEnded { _ in endDrag() }
-        )
-        .onChange(of: dragging) { _, isDragging in
-            if !isDragging { endDrag() } // gesture cancelled by the system
+                lastTouchAngle = angle
+            }
         }
         .onDisappear { endDrag() }
         .accessibilityElement(children: .ignore)

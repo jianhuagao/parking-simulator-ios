@@ -442,15 +442,23 @@ private struct GameSceneView: View {
                 + CGFloat(dx * cosR - dy * sinR),
             y: camera.screenCentre.y + snapshot.shake.height
                 + CGFloat(dx * sinR + dy * cosR))
+        // Pin layout to the screen size, then offset from screen centre.
+        // (.position() here measured from the ZStack's own bounds, which
+        // the oversized static canvas itself had inflated — in portrait
+        // that shifted the whole scene right with a black band on the
+        // left. Frame+offset keeps the transform in screen coordinates,
+        // identical to the dynamic Canvas, for both layers/modes.)
         return StaticSceneCanvas(key: key, level: session.level,
                                  scenario: session.scenario, ppm: ppm0,
                                  canopy: canopy,
                                  canvasSize: CGSize(width: worldW * ppm0,
                                                     height: worldH * ppm0))
             .equatable()
+            .frame(width: size.width, height: size.height)
             .scaleEffect(CGFloat(camera.ppm / ppm0))
             .rotationEffect(.radians(camera.rotation))
-            .position(position)
+            .offset(x: position.x - size.width / 2,
+                    y: position.y - size.height / 2)
     }
 }
 
