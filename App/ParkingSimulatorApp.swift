@@ -61,11 +61,8 @@ struct MenuScreen<Content: View>: View {
     var body: some View {
         ZStack {
             AsphaltBackground()
-            // Background is full-bleed; interactive content stays
-            // inside the safe area (Dynamic Island side in landscape).
             content()
-                .safeAreaPadding(.horizontal)
-        }
+            }
         .navigationTitle(titleKey)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)

@@ -385,7 +385,7 @@ struct EditorView: View {
     private func editorChrome(size: CGSize, landscape: Bool) -> some View {
         // Height reserved at the top so side panels never slide under
         // the top cluster / draft banner.
-        let topReserve: CGFloat = (topExpanded ? 64 : 52)
+        let topReserve: CGFloat = (topExpanded ? 62 : 54)
             + (restoredDraft ? 58 : 0)
         return ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 10) {
@@ -479,11 +479,14 @@ struct EditorView: View {
                 }
             } label: {
                 Image(systemName: "chevron.down")
-                    .font(.headline)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.paint)
+                    .frame(width: 38, height: 38)
+                    .glassPanel(cornerRadius: 19)
                     .frame(width: 44, height: 44)
+                    .contentShape(.rect)
             }
-            .buttonStyle(.glass)
+            .buttonStyle(.plain)
             .accessibilityLabel("a11y.expandTopBar")
             .transition(.opacity)
         }
@@ -491,29 +494,26 @@ struct EditorView: View {
 
     private var expandedTopBar: some View {
         GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
+            HStack(spacing: 2) {
                 Button {
                     Haptics.shared.uiTap()
                     dismiss()
                 } label: {
                     Image(systemName: "chevron.backward")
-                        .font(.headline)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 38, height: 38)
                         .frame(width: 44, height: 44)
+                        .contentShape(.rect)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.plain)
                 .accessibilityLabel("editor.back")
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: editor.level.name)
-                        .font(.headline)
-                        .lineLimit(1)
-                    Text(statusText)
-                        .font(.caption)
-                        .opacity(0.75)
-                        .lineLimit(1)
-                }
-                .foregroundStyle(Theme.paint)
-                .frame(maxWidth: 160, alignment: .leading)
+                // No level name here (it squeezed into vertical
+                // truncation); a dot marks unsaved changes.
+                Circle()
+                    .fill(isDirty ? Theme.accent : Theme.go)
+                    .frame(width: 8, height: 8)
+                    .accessibilityLabel(Text(verbatim: statusText))
 
                 Spacer(minLength: 4)
 
@@ -532,15 +532,17 @@ struct EditorView: View {
                     }
                 } label: {
                     Image(systemName: "chevron.up")
-                        .font(.headline)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 38, height: 38)
                         .frame(width: 44, height: 44)
+                        .contentShape(.rect)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.plain)
                 .accessibilityLabel("a11y.collapseTopBar")
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .glassPanel(cornerRadius: 24)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .glassPanel(cornerRadius: 26)
         }
     }
 
@@ -562,14 +564,16 @@ struct EditorView: View {
             action()
         } label: {
             Image(systemName: systemImage)
-                .font(.headline)
-                .frame(width: 44, height: 44)
+                .font(.subheadline.weight(.semibold))
+                .frame(width: 38, height: 38)
                 .foregroundStyle(prominent ? Theme.asphaltDeep : Theme.paint)
                 .background {
                     if prominent { Circle().fill(Theme.accent) }
                 }
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
         }
-        .buttonStyle(.glass)
+        .buttonStyle(.plain)
         .disabled(disabled)
         .opacity(disabled ? 0.4 : 1)
         .accessibilityLabel(label)
@@ -588,9 +592,11 @@ struct EditorView: View {
                 }
             }
             .foregroundStyle(validation.errors.isEmpty ? Theme.go : Theme.danger)
+            .frame(minWidth: 38, minHeight: 38)
             .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
         }
-        .buttonStyle(.glass)
+        .buttonStyle(.plain)
         .accessibilityLabel("editor.validation")
     }
 
@@ -629,11 +635,13 @@ struct EditorView: View {
             }
         } label: {
             Image(systemName: "ellipsis.circle.fill")
-                .font(.headline)
-                .frame(width: 44, height: 44)
+                .font(.subheadline.weight(.semibold))
+                .frame(width: 38, height: 38)
                 .foregroundStyle(Theme.paint)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
         }
-        .buttonStyle(.glass)
+        .buttonStyle(.plain)
         .accessibilityLabel("editor.more")
     }
 

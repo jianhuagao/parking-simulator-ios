@@ -24,15 +24,21 @@ struct GarageView: View {
                     - geo.safeAreaInsets.top - geo.safeAreaInsets.bottom
                 let cardWidth = min(availW - 44, landscape ? 720 : 560)
                 let sideMargin = max(22, (geo.size.width - cardWidth) / 2)
-                let chrome: CGFloat = 30 + 18 + 24 // hint + dots + spacing
+                // Landscape: no hint row; card takes everything below
+                // the nav bar except page dots, so nothing clips.
+                // Portrait keeps the original hint + dots chrome.
+                let chrome: CGFloat = 30 + 18 + 24
                 let cardHeight = landscape
-                    ? max(200, availH - chrome - 16)
+                    ? max(180, geo.size.height - geo.safeAreaInsets.top
+                          - geo.safeAreaInsets.bottom - 86)
                     : min(620, max(430, availH - chrome - 16))
-                VStack(spacing: 12) {
-                    Text("garage.hint")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.paintDim)
-                        .frame(height: 30)
+                VStack(spacing: landscape ? 8 : 12) {
+                    if !landscape {
+                        Text("garage.hint")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.paintDim)
+                            .frame(height: 30)
+                    }
 
                     ScrollView(.horizontal) {
                         LazyHStack(spacing: 18) {
@@ -49,7 +55,7 @@ struct GarageView: View {
                     .scrollIndicators(.hidden)
 
                     pageDots
-                        .frame(height: 18)
+                        .frame(height: landscape ? 14 : 18)
                 }
                 .frame(width: geo.size.width, height: geo.size.height,
                        alignment: .top)
@@ -122,10 +128,11 @@ struct GarageView: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: vehicle.label)
-                    .font(.title.weight(.bold))
+                    .font(compact ? .title2.weight(.bold)
+                                  : .title.weight(.bold))
                     .foregroundStyle(Theme.paint)
                 Text(verbatim: vehicle.ref)
-                    .font(.subheadline)
+                    .font(compact ? .caption : .subheadline)
                     .foregroundStyle(Theme.paintDim)
             }
             Spacer()
