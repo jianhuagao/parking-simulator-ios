@@ -250,6 +250,14 @@ struct GameView: View {
                     .foregroundStyle(Theme.accent)
             }
 
+            if session.vehicle.id == "lil6" {
+                Text("game.lil6")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(LinearGradient(
+                        colors: [.pink, .orange, .yellow, .green, .cyan, .purple],
+                        startPoint: .leading, endPoint: .trailing))
+            }
+
             HStack(spacing: 26) {
                 resultStat(label: "game.time", value: Format.time(result.time))
                 resultStat(label: "game.crashes", value: String(result.crashes))

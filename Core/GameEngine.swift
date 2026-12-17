@@ -70,6 +70,7 @@ public final class GameEngine {
     private var wheelPrev: [Vec2]?
 
     public static let holdTime = 1.0
+    public static let lil6HoldTime = 3.0
     public static let stopSpeed = 0.05
     public static let sensorRange = 1.5
     public static let predictDist = 1.5
@@ -283,9 +284,18 @@ public final class GameEngine {
                 bestIndex = i; bestOk = ok
             }
         }
+        // lil6: resting against any line of the target frame also counts,
+        // with a longer hold. Applies to every stage's target frame
+        // (bay lines and EXIT frames alike).
+        var eggOk = false
+        if vehicle.id == "lil6", abs(speed) < Self.stopSpeed {
+            eggOk = stageTargets.contains { touchesTargetFrame($0) }
+        }
         let spec = bestIndex >= 0 ? stageTargets[bestIndex] : nil
-        let holdNeeded = (spec?.requireStop == false) ? 0.0 : Self.holdTime
-        if bestOk { hold += dt } else { hold = 0 }
+        var holdNeeded = (spec?.requireStop == false) ? 0.0 : Self.holdTime
+        if eggOk && !bestOk { holdNeeded = Self.lil6HoldTime }
+        if bestOk || eggOk { hold += dt } else { hold = 0 }
+        bestOk = bestOk || eggOk
         holdProgress = holdNeeded > 0 ? min(1, hold / holdNeeded) : (bestOk ? 1 : 0)
         guard bestOk, hold >= holdNeeded else { return [] }
         if stageIndex < scenario.stages.count - 1 {
@@ -303,7 +313,39 @@ public final class GameEngine {
     /// Is the car currently inside any current-stage target (any heading)?
     public var isInTarget: Bool {
         let body = CarBody.rect(pose: pose, vehicle: vehicle)
-        return stageTargets.contains { targetInside(body: body, theta: pose.theta, spec: $0) }
+        if stageTargets.contains(where: { targetInside(body: body, theta: pose.theta, spec: $0) }) {
+            return true
+        }
+        return vehicle.id == "lil6" && stageTargets.contains { touchesTargetFrame($0) }
+    }
+
+    /// Does the precise body silhouette touch any edge line of the target
+    /// frame (within the painted line's width)?
+    private func touchesTargetFrame(_ spec: TargetSpec) -> Bool {
+        let bodyPts = Collision.shapePoints(CarBody.shape(pose: pose, vehicle: vehicle))
+        let frame = Collision.corners(spec.rect)
+        let tol = 0.03
+        func segDist(_ p: Vec2, _ a: Vec2, _ b: Vec2) -> Double {
+            let dx = b.x - a.x, dy = b.y - a.y
+            let len2 = dx * dx + dy * dy
+            let t = len2 == 0 ? 0 : max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
+            return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+        }
+        for i in frame.indices {
+            let a = frame[i], b = frame[(i + 1) % frame.count]
+            for j in bodyPts.indices {
+                let p = bodyPts[j], q = bodyPts[(j + 1) % bodyPts.count]
+                if segDist(p, a, b) <= tol || segDist(a, p, q) <= tol { return true }
+                // Proper crossing of the two segments.
+                func cross(_ o: Vec2, _ u: Vec2, _ v: Vec2) -> Double {
+                    (u.x - o.x) * (v.y - o.y) - (u.y - o.y) * (v.x - o.x)
+                }
+                let d1 = cross(a, b, p), d2 = cross(a, b, q)
+                let d3 = cross(p, q, a), d4 = cross(p, q, b)
+                if ((d1 > 0) != (d2 > 0)) && ((d3 > 0) != (d4 > 0)) { return true }
+            }
+        }
+        return false
     }
 
     // MARK: sensors

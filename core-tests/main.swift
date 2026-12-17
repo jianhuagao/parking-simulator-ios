@@ -54,9 +54,10 @@ let expected: [String: (Int, Int, Int, Double)] = [
     "bmw530li": (5175, 1900, 3105, 34), "maybach": (5469, 1921, 3396, 33),
     "xc60": (4708, 1902, 2865, 35), "bmwx5": (5060, 2004, 3105, 34),
     "gls": (5210, 2030, 3135, 32.5), "lexuslm": (5125, 1890, 3000, 33),
+    "lil6": (4925, 1960, 2920, 34),
 ]
-check(Vehicles.all.count == 10, "10 vehicles")
-check(Set(Vehicles.all.map(\.id)).count == 10, "vehicle ids unique")
+check(Vehicles.all.count == 11, "11 vehicles")
+check(Set(Vehicles.all.map(\.id)).count == 11, "vehicle ids unique")
 for v in Vehicles.all {
     let e = expected[v.id]!
     check(Int((v.length * 1000).rounded()) == e.0, "\(v.id) length")
@@ -722,6 +723,29 @@ do {
         }
     }
     check(!ticks.isEmpty, "sensor ticks emitted \(ticks)")
+
+    // lil6 resting against a bay line for 3 s completes; other cars don't.
+    let lil6 = Vehicles.byId("lil6")
+    check(Silhouettes.has("lil6"), "lil6 silhouette present")
+    let bay = Target(x: 20, y: 20, w: 5, h: 2.6, angle: 0, headings: [0], tol: 10)
+    let touching = fakeLevel(items: [], start: StartPose(x: 20, y: 22.26, angle: 0),
+                             target: bay)
+    let eEgg = GameEngine(scenario: ScenarioBuilder.build(touching, vehicle: lil6),
+                          vehicle: lil6)
+    for _ in 0..<170 { _ = eEgg.step(input: .none, dt: 1.0 / 60) }
+    check(!eEgg.finished, "lil6 line touch needs full 3s")
+    for _ in 0..<30 { _ = eEgg.step(input: .none, dt: 1.0 / 60) }
+    check(eEgg.finished, "lil6 line touch 3s succeeds")
+    let eOther = GameEngine(scenario: ScenarioBuilder.build(touching, vehicle: hatch),
+                            vehicle: hatch)
+    for _ in 0..<240 { _ = eOther.step(input: .none, dt: 1.0 / 60) }
+    check(!eOther.finished, "other cars gain nothing from line touch")
+    let away = fakeLevel(items: [], start: StartPose(x: 20, y: 24, angle: 0),
+                         target: bay)
+    let eAway = GameEngine(scenario: ScenarioBuilder.build(away, vehicle: lil6),
+                           vehicle: lil6)
+    for _ in 0..<240 { _ = eAway.step(input: .none, dt: 1.0 / 60) }
+    check(!eAway.finished, "lil6 away from lines does not succeed")
 }
 
 do {

@@ -3026,6 +3026,23 @@
           }
         }
       }
+    },
+    "game.lil6": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "理他们干嘛~"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "理他们干嘛~"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
