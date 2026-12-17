@@ -117,6 +117,8 @@ public struct SceneryItem: Codable, Equatable, Sendable {
     public var dash: [Double]?
     public var pts: [[Double]]?
     public var layer: String?
+    /// Ground label text (exam course item names), type "label".
+    public var text: String?
 
     public init(type: String) { self.type = type }
 }

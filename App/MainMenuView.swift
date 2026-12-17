@@ -104,6 +104,14 @@ struct MainMenuView: View {
                        systemImage: "flag.checkered", prominent: true) {
                 go(.levels)
             }
+            MenuButton(titleKey: "menu.random", subtitleKey: "menu.randomSubtitle",
+                       systemImage: "dice.fill") {
+                appState.startRandomChallenge()
+            }
+            MenuButton(titleKey: "menu.exam", subtitleKey: "menu.examSubtitle",
+                       systemImage: "checkmark.seal.fill") {
+                appState.startExam()
+            }
             MenuButton(titleKey: "menu.custom", subtitleKey: "menu.customSubtitle",
                        systemImage: "square.and.pencil") {
                 go(.customLevels)

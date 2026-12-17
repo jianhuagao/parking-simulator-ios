@@ -23,7 +23,7 @@ struct GameView: View {
         self.appState = appState
         self.onExit = onExit
         let session = GameSession(level: level, source: source, appState: appState)
-        session.recordsEnabled = onExit == nil
+        session.recordsEnabled = onExit == nil && source != .random && source != .exam
         _session = State(initialValue: session)
     }
 
@@ -39,6 +39,15 @@ struct GameView: View {
                 GameSceneView(session: session, appState: appState,
                               size: geo.size, landscape: landscape,
                               reduceMotion: reduceMotion)
+                // Near view: wheel indicator on the windshield instead
+                // of the top-right corner (follow camera only).
+                if appState.nearViewEnabled, appState.cameraMode == .follow {
+                    NearSteeringWheelIndicator(
+                        session: session,
+                        steeringMode: appState.steeringMode,
+                        indicatorMode: appState.wheelIndicatorMode,
+                        size: geo.size, reduceMotion: reduceMotion)
+                }
                 GameHUDView(session: session, appState: appState, level: level,
                             landscape: landscape, size: geo.size, insets: insets,
                             onPause: { session.setPaused(true) },
@@ -50,11 +59,21 @@ struct GameView: View {
                 if session.stageToastUntil != nil, !session.finished {
                     stageToast
                 }
+                if source == .exam, !session.finished {
+                    examBar
+                }
+                if session.examToastUntil != nil, !session.finished {
+                    examToast
+                }
                 if session.paused {
                     pauseOverlay(landscape: landscape, size: geo.size)
                 }
                 if let result = session.result {
                     resultOverlay(result, landscape: landscape, size: geo.size)
+                }
+                if let examResult = session.examResult {
+                    examResultOverlay(examResult, landscape: landscape,
+                                      size: geo.size)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height,
@@ -86,7 +105,7 @@ struct GameView: View {
             Haptics.shared.enabled = appState.hapticsEnabled
             Haptics.shared.prepare()
             SoundEngine.shared.setEnabled(appState.soundEnabled)
-            SoundEngine.shared.setActive(true)
+            SoundEngine.shared.setActive(true, owner: session.soundOwner)
             try? await Task.sleep(for: .seconds(4.5))
             withAnimation(.easeOut(duration: 0.4)) { showHint = false }
         }
@@ -94,11 +113,18 @@ struct GameView: View {
             loop.stop()
             loop.onTick = nil
             session.clearInputs()
-            SoundEngine.shared.setActive(false)
+            SoundEngine.shared.setActive(false, owner: session.soundOwner)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active, !session.finished, !session.paused {
                 session.setPaused(true)
+            }
+        }
+        .onChange(of: session.examToastUntil) { _, until in
+            guard until != nil else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2.3))
+                session.expireExamToast()
             }
         }
         .onChange(of: session.stageToastUntil) { _, until in
@@ -126,7 +152,7 @@ struct GameView: View {
 
     private var hintBanner: some View {
         VStack {
-            Spacer().frame(height: insets.top + 84)
+            Spacer().frame(height: insets.top + (source == .exam ? 150 : 84))
             HStack(spacing: 10) {
                 Image(systemName: "flag.checkered")
                     .foregroundStyle(Theme.accent)
@@ -166,6 +192,199 @@ struct GameView: View {
         .allowsHitTesting(false)
     }
 
+    // MARK: 科目二 exam HUD / toast / result
+
+    private var examItemKey: LocalizedStringKey {
+        switch session.examPhase.item {
+        case .reverseBay: return "exam.item.reverseBay"
+        case .parallel: return "exam.item.parallel"
+        case .curve: return "exam.item.curve"
+        case .rightAngle: return "exam.item.rightAngle"
+        }
+    }
+
+    private var examPhaseKey: LocalizedStringKey {
+        switch session.examPhase {
+        case .reverseRightIn: return "exam.phase.reverseRightIn"
+        case .exitToControl: return "exam.phase.exitToControl"
+        case .reverseLeftIn: return "exam.phase.reverseLeftIn"
+        case .exitBay: return "exam.phase.exitBay"
+        case .parallelIn: return "exam.phase.parallelIn"
+        case .parallelOut: return "exam.phase.parallelOut"
+        case .curve: return "exam.phase.curve"
+        case .rightAngle: return "exam.phase.rightAngle"
+        }
+    }
+
+    /// Persistent exam bar: current item + phase requirement, live
+    /// score, and remaining time on timed items.
+    private var examBar: some View {
+        VStack {
+            Spacer().frame(height: insets.top + 84)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(examItemKey)
+                        .font(.headline)
+                        .foregroundStyle(Theme.accent)
+                    Text(examPhaseKey)
+                        .font(.caption)
+                        .foregroundStyle(Theme.paint)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(verbatim: String(format: String(localized: "exam.finalScore"),
+                                          session.examScore))
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(session.examScore >= 80
+                                         ? Theme.go : Theme.danger)
+                    if let remaining = session.examTimeRemaining {
+                        Label(Format.time(remaining), systemImage: "timer")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(remaining < 30
+                                             ? Theme.danger : Theme.paintDim)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .glassPanel(cornerRadius: 18)
+            .padding(.horizontal, 24)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
+    }
+
+    private var examToast: some View {
+        VStack {
+            Spacer().frame(height: insets.top + 170)
+            Label(session.examToast ?? "", systemImage: "minus.circle.fill")
+                .font(.headline)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .glassPanel(cornerRadius: 18, tint: Theme.danger)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .allowsHitTesting(false)
+    }
+
+    private func examResultOverlay(
+        _ result: (score: Int, passed: Bool, failReason: ExamFailReason?,
+                   deductions: [ExamDeduction]),
+        landscape: Bool, size: CGSize) -> some View {
+        overlayCard(landscape: landscape, size: size) {
+            if landscape {
+                HStack(alignment: .center, spacing: 28) {
+                    examResultSummary(result, compact: true)
+                    VStack(spacing: 12) { examResultButtons(compact: true) }
+                        .frame(width: 240)
+                }
+            } else {
+                VStack(spacing: 14) {
+                    examResultSummary(result, compact: false)
+                    examResultButtons(compact: false)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func examResultSummary(
+        _ result: (score: Int, passed: Bool, failReason: ExamFailReason?,
+                   deductions: [ExamDeduction]),
+        compact: Bool) -> some View {
+        VStack(spacing: compact ? 8 : 12) {
+            Image(systemName: result.passed
+                  ? "checkmark.seal.fill" : "xmark.seal.fill")
+                .font(.system(size: compact ? 40 : 52))
+                .foregroundStyle(result.passed ? Theme.go : Theme.danger)
+            Text(result.passed ? "exam.pass" : "exam.fail")
+                .font(compact ? .title.weight(.bold) : .largeTitle.weight(.bold))
+                .foregroundStyle(Theme.paint)
+            Text(verbatim: String(format: String(localized: "exam.finalScore"),
+                                  result.score))
+                .font(.title2.weight(.bold).monospacedDigit())
+                .foregroundStyle(Theme.accent)
+            if let reason = result.failReason {
+                Text(examFailKey(reason))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.danger)
+                    .multilineTextAlignment(.center)
+            }
+            if session.examIsNewBest {
+                Label("game.newBest", systemImage: "trophy.fill")
+                    .font(.headline)
+                    .foregroundStyle(Theme.accent)
+            } else if appState.examBestScore > 0 {
+                Text(verbatim: String(format: String(localized: "exam.best"),
+                                      appState.examBestScore))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.paintDim)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("exam.deductions")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.paintDim)
+                if result.deductions.isEmpty {
+                    Text("exam.noDeductions")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.paint)
+                } else {
+                    ForEach(Array(result.deductions.enumerated()), id: \.offset) { _, d in
+                        HStack(spacing: 8) {
+                            Text(examItemKey(for: d.item))
+                                .foregroundStyle(Theme.paintDim)
+                            Text(d.kind == .midStop
+                                 ? "exam.deduct.midStop"
+                                 : "exam.deduct.parallelLine")
+                                .foregroundStyle(Theme.paint)
+                        }
+                        .font(.subheadline)
+                    }
+                }
+            }
+        }
+    }
+
+    private func examItemKey(for item: ExamItem) -> LocalizedStringKey {
+        switch item {
+        case .reverseBay: return "exam.item.reverseBay"
+        case .parallel: return "exam.item.parallel"
+        case .curve: return "exam.item.curve"
+        case .rightAngle: return "exam.item.rightAngle"
+        }
+    }
+
+    private func examFailKey(_ reason: ExamFailReason) -> LocalizedStringKey {
+        switch reason {
+        case .reverseBayOutOfLines: return "exam.fail.reverseBayOutOfLines"
+        case .reverseBayNotIn: return "exam.fail.reverseBayNotIn"
+        case .parallelOutOfLines: return "exam.fail.parallelOutOfLines"
+        case .curveLine: return "exam.fail.curveLine"
+        case .rightAngleLine: return "exam.fail.rightAngleLine"
+        case .wrongRoute: return "exam.fail.wrongRoute"
+        case .reverseBayTimeout: return "exam.fail.reverseBayTimeout"
+        case .parallelTimeout: return "exam.fail.parallelTimeout"
+        }
+    }
+
+    @ViewBuilder
+    private func examResultButtons(compact: Bool) -> some View {
+        overlayButton("exam.retake", systemImage: "arrow.counterclockwise",
+                      prominent: true, compact: compact) {
+            session.restart()
+            starsShown = 0
+        }
+        overlayButton("game.backToMenu", systemImage: "house.fill",
+                      compact: compact) {
+            quitToMenu()
+        }
+    }
+
     private func pauseOverlay(landscape: Bool, size: CGSize) -> some View {
         overlayCard(landscape: landscape, size: size) {
             if landscape {
@@ -197,6 +416,12 @@ struct GameView: View {
                       compact: compact) {
             session.restart()
             starsShown = 0
+        }
+        if source == .random {
+            overlayButton("game.newRandomMap", systemImage: "dice.fill",
+                          compact: compact) {
+                appState.startRandomChallenge(replacing: true)
+            }
         }
         overlayButton("menu.settings", systemImage: "gearshape.fill",
                       compact: compact) {
@@ -247,6 +472,14 @@ struct GameView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(String(format: String(localized: "a11y.stars"), result.stars))
 
+            if source == .random {
+                Label(String(format: String(localized: "game.randomClears"),
+                             appState.randomClears),
+                      systemImage: "dice.fill")
+                    .font(.headline)
+                    .foregroundStyle(Theme.accent)
+            }
+
             if session.isNewBest {
                 Label("game.newBest", systemImage: "trophy.fill")
                     .font(.headline)
@@ -272,6 +505,12 @@ struct GameView: View {
 
     @ViewBuilder
     private func resultButtons(compact: Bool) -> some View {
+        if source == .random {
+            overlayButton("game.newRandomMap", systemImage: "dice.fill",
+                          prominent: true, compact: compact) {
+                appState.startRandomChallenge(replacing: true)
+            }
+        }
         if source == .builtin, let next = appState.nextBuiltin(after: level.id) {
             overlayButton("game.next", systemImage: "forward.fill",
                           prominent: true, compact: compact) {
@@ -354,7 +593,7 @@ struct GameView: View {
 
     private func quitToMenu() {
         session.clearInputs()
-        SoundEngine.shared.setActive(false)
+        SoundEngine.shared.setActive(false, owner: session.soundOwner)
         if let onExit {
             onExit()
         } else {
@@ -457,7 +696,9 @@ private struct GameSceneView: View {
             // centre so more road ahead is visible.
             return SceneCamera(
                 centre: snapshot.carCentre,
-                ppm: SceneCamera.followPPM(size: size),
+                // Near view doubles this (cameraZoom eases 1<->2 in
+                // tick; fit mode below never applies it).
+                ppm: SceneCamera.followPPM(size: size) * session.cameraZoom,
                 rotation: session.cameraRotation,
                 screenCentre: CGPoint(x: size.width / 2,
                                       y: size.height / 2 + size.height * 0.12))
@@ -576,10 +817,13 @@ private struct GameHUDView: View {
             HStack(alignment: .top, spacing: 10) {
                 topCluster
                 Spacer()
-                // Top-right wheel indicator. Hidden only when the top
-                // panel is expanded in portrait (panel + wheel overflow
-                // the width); landscape has room, so it stays.
-                if landscape || !topExpanded {
+                // Top-right wheel indicator. Hidden when the top panel
+                // is expanded in portrait (panel + wheel overflow the
+                // width; landscape has room, so it stays), and in near
+                // view, where it moves onto the car's windshield.
+                if (landscape || !topExpanded),
+                   !(appState.nearViewEnabled
+                     && appState.cameraMode == .follow) {
                     SteeringWheelIndicator(session: session,
                                            steeringMode: appState.steeringMode,
                                            indicatorMode: appState.wheelIndicatorMode)
@@ -771,5 +1015,46 @@ private struct SteerIndicatorBar: View {
 
     var body: some View {
         SteerIndicator(steer: session.displaySteer, maxSteer: session.maxSteer)
+    }
+}
+
+/// Near-view steering-wheel indicator sitting on the car's windshield,
+/// where the real wheel is. Leaf view: it reads `session.frame` (and
+/// the camera state) itself, so per-frame position updates redraw only
+/// this wheel, never the HUD. It is not in the top bar, so the portrait
+/// expanded-panel hiding rule does not apply to it.
+private struct NearSteeringWheelIndicator: View {
+    var session: GameSession
+    var steeringMode: SteeringMode
+    var indicatorMode: WheelIndicatorMode
+    var size: CGSize
+    var reduceMotion: Bool
+
+    var body: some View {
+        _ = session.frame // redraw every tick: the car/camera move
+        // Same follow-camera transform as GameSceneView.makeCamera:
+        // car centre lands below screen centre, nose-up rotation.
+        let ppm = SceneCamera.followPPM(size: size) * session.cameraZoom
+        let shake = reduceMotion ? CGSize.zero : session.shake
+        let centre = CGPoint(x: size.width / 2 + shake.width,
+                             y: size.height / 2 + size.height * 0.12
+                                + shake.height)
+        // Windshield: 20% of the car length ahead of the body centre,
+        // along the car's screen heading.
+        let heading = session.carAngle + session.cameraRotation
+        let offset = session.vehicle.length * 0.20 * ppm
+        let point = CGPoint(x: centre.x + CGFloat(cos(heading) * offset),
+                            y: centre.y + CGFloat(sin(heading) * offset))
+        // ~45% of the car's on-screen width, clamped readable/sane.
+        let diameter = min(110, max(40, CGFloat(session.vehicle.width * ppm)
+                                        * 0.45))
+        return SteeringWheelIndicator(
+            session: session, steeringMode: steeringMode,
+            indicatorMode: indicatorMode, diameter: diameter,
+            // Align the wheel's top marker with the car's nose.
+            baseRotation: heading + .pi / 2)
+            .position(point)
+            .frame(width: size.width, height: size.height)
+            .allowsHitTesting(false)
     }
 }

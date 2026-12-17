@@ -2041,6 +2041,533 @@
         }
       }
     },
+    "exam.best": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最佳成绩 %d 分"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best score: %d"
+          }
+        }
+      }
+    },
+    "exam.brief": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依次完成倒车入库、侧方停车、曲线行驶、直角转弯。满分100，80分合格。中途停车每次扣5分，侧方压线每次扣10分；车身出线、压边线、超时或不按路线直接不合格。游戏无转向灯操作，转向灯项目不扣分。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete reverse bay parking, parallel parking, the S-curve and the right-angle turn in order. 100 points, 80 to pass. Mid-item stops −5, parallel line presses −10; body out of the lines, pressing an edge line, timing out or leaving the route fails the exam. The game has no indicators, so indicator items are not scored."
+          }
+        }
+      }
+    },
+    "exam.deduct.midStop": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中途停车 -5"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mid-item stop −5"
+          }
+        }
+      }
+    },
+    "exam.deduct.parallelLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "侧方压线 -10"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parallel line press −10"
+          }
+        }
+      }
+    },
+    "exam.deductions": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扣分明细"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deductions"
+          }
+        }
+      }
+    },
+    "exam.fail": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "考试不合格"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
+          }
+        }
+      }
+    },
+    "exam.fail.curveLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲线行驶车轮压边线"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pressed the edge line (S-curve)"
+          }
+        }
+      }
+    },
+    "exam.fail.parallelOutOfLines": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "侧方停车车身出线"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Body out of the bay lines (parallel parking)"
+          }
+        }
+      }
+    },
+    "exam.fail.parallelTimeout": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "侧方停车超时"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parallel parking timed out"
+          }
+        }
+      }
+    },
+    "exam.fail.reverseBayNotIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "倒库不入"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not fully in the bay when stopped"
+          }
+        }
+      }
+    },
+    "exam.fail.reverseBayOutOfLines": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "倒车入库车身出线"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Body out of the bay lines (reverse parking)"
+          }
+        }
+      }
+    },
+    "exam.fail.reverseBayTimeout": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "倒车入库超时"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse parking timed out"
+          }
+        }
+      }
+    },
+    "exam.fail.rightAngleLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直角转弯车轮压边线"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pressed the edge line (right-angle turn)"
+          }
+        }
+      }
+    },
+    "exam.fail.wrongRoute": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不按规定路线行驶"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Did not follow the prescribed route"
+          }
+        }
+      }
+    },
+    "exam.finalScore": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d 分"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d pts"
+          }
+        }
+      }
+    },
+    "exam.item.curve": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲线行驶"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S-Curve"
+          }
+        }
+      }
+    },
+    "exam.item.parallel": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "侧方停车"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parallel Parking"
+          }
+        }
+      }
+    },
+    "exam.item.reverseBay": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "倒车入库"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse Bay Parking"
+          }
+        }
+      }
+    },
+    "exam.item.rightAngle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直角转弯"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right-Angle Turn"
+          }
+        }
+      }
+    },
+    "exam.noDeductions": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无扣分，满分通过"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No deductions — a perfect run"
+          }
+        }
+      }
+    },
+    "exam.pass": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "考试合格"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passed"
+          }
+        }
+      }
+    },
+    "exam.phase.curve": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲线行驶：沿S弯行驶，勿压边线"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow the S-curve without pressing the edge lines"
+          }
+        }
+      }
+    },
+    "exam.phase.exitBay": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前进出库，完成倒车入库"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drive out of the bay"
+          }
+        }
+      }
+    },
+    "exam.phase.exitToControl": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前进出库，到另一端控制线停稳"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drive out to the far control line and stop"
+          }
+        }
+      }
+    },
+    "exam.phase.parallelIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "倒车入侧方车位，停稳"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse into the parallel bay and stop"
+          }
+        }
+      }
+    },
+    "exam.phase.parallelOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出库，完成侧方停车"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drive out of the parallel bay"
+          }
+        }
+      }
+    },
+    "exam.phase.reverseLeftIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左倒库：倒车入左库，停稳"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse into the bay from the left and stop"
+          }
+        }
+      }
+    },
+    "exam.phase.reverseRightIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右倒库：倒车入右库，停稳"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse into the bay from the right and stop"
+          }
+        }
+      }
+    },
+    "exam.phase.rightAngle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直角转弯：转弯后驶过终点线，勿压边线"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn the corner and cross the finish line without pressing the edges"
+          }
+        }
+      }
+    },
+    "exam.retake": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再考一次"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retake Exam"
+          }
+        }
+      }
+    },
+    "exam.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科目二考试"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subject 2 Exam"
+          }
+        }
+      }
+    },
     "game.backToMenu": {
       "extractionState": "manual",
       "localizations": {
@@ -2143,6 +2670,23 @@
         }
       }
     },
+    "game.newRandomMap": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再来一张"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New map"
+          }
+        }
+      }
+    },
     "game.next": {
       "extractionState": "manual",
       "localizations": {
@@ -2224,6 +2768,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quit to menu"
+          }
+        }
+      }
+    },
+    "game.randomClears": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已通关随机挑战 %d 次"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d random challenges cleared"
           }
         }
       }
@@ -2738,6 +3299,40 @@
         }
       }
     },
+    "menu.exam": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科目二"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subject 2 Exam"
+          }
+        }
+      }
+    },
+    "menu.examSubtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "倒车入库·侧方·S弯·直角转弯，100分制"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse bay, parallel, S-curve, right angle — scored out of 100"
+          }
+        }
+      }
+    },
     "menu.garage": {
       "extractionState": "manual",
       "localizations": {
@@ -2772,6 +3367,40 @@
         }
       }
     },
+    "menu.random": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随机挑战"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Random Challenge"
+          }
+        }
+      }
+    },
+    "menu.randomSubtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随机生成地图，每次都不一样"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A fresh random map every time"
+          }
+        }
+      }
+    },
     "menu.settings": {
       "extractionState": "manual",
       "localizations": {
@@ -2802,6 +3431,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Steering, haptics and sound"
+          }
+        }
+      }
+    },
+    "random.hint.coneSlalom": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "穿过雪糕筒，停进空车位。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thread the cones, then park in the empty bay."
+          }
+        }
+      }
+    },
+    "random.hint.mixedL": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随机地图：找到空车位，停进去。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Random map: find the empty bay and park in it."
+          }
+        }
+      }
+    },
+    "random.hint.parallelStreet": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随机街道：侧方停进空档。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Random street: parallel-park into the gap."
+          }
+        }
+      }
+    },
+    "random.hint.perpendicularLot": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随机停车场：找到空车位，停进去。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Random lot: find the empty bay and park in it."
           }
         }
       }
@@ -3044,6 +3741,40 @@
         }
       }
     },
+    "settings.nearView": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "近距离"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Near view"
+          }
+        }
+      }
+    },
+    "settings.nearViewHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后跟随视角放大一倍，方向盘指示移到车子前挡处；全图视角不受影响。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zooms the follow camera in 2x and moves the wheel indicator onto the car's windshield. Full-map view is unaffected."
+          }
+        }
+      }
+    },
     "settings.sensors": {
       "extractionState": "manual",
       "localizations": {
@@ -3220,13 +3951,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "右上角方向盘指示：简化为满舵 135°；真实圈数按家用车单边打满 1.35 圈（486°）转动。仅影响指示显示。"
+            "value": "方向盘指示：简化为满舵 135°；真实圈数按家用车单边打满 1.35 圈（486°）转动。仅影响指示显示。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Top-right wheel indicator: Simple turns 135° at full lock; Real turns 1.35 turns (486°) each way like a family car. Display only."
+            "value": "Wheel indicator: Simple turns 135° at full lock; Real turns 1.35 turns (486°) each way like a family car. Display only."
           }
         }
       }

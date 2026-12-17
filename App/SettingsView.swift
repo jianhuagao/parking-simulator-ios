@@ -52,10 +52,16 @@ struct SettingsView: View {
                         .tag(CameraMode.fit)
                 }
                 .pickerStyle(.segmented)
+                Toggle(isOn: $appState.nearViewEnabled) {
+                    Label("settings.nearView", systemImage: "magnifyingglass")
+                }
             } header: {
                 Text("settings.camera")
             } footer: {
-                Text("settings.cameraHint")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("settings.cameraHint")
+                    Text("settings.nearViewHint")
+                }
             }
 
             Section("settings.feedback") {
@@ -164,6 +170,9 @@ struct SettingsView: View {
             Haptics.shared.buttonTap()
         }
         .onChange(of: appState.wheelIndicatorMode) { _, _ in
+            Haptics.shared.buttonTap()
+        }
+        .onChange(of: appState.nearViewEnabled) { _, _ in
             Haptics.shared.buttonTap()
         }
     }

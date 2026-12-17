@@ -35,6 +35,12 @@ enum LevelSource: String, Hashable {
     case builtin
     case sample
     case custom
+    /// Procedurally generated one-off map (RandomLevelGenerator);
+    /// the current map lives in AppState.currentRandomLevel.
+    case random
+    /// 科目二 exam course (ExamCourse), generated per selected vehicle;
+    /// the current course level lives in AppState.currentExamLevel.
+    case exam
 }
 
 enum Route: Hashable {
@@ -94,6 +100,12 @@ final class AppState {
     var wheelIndicatorMode: WheelIndicatorMode {
         didSet { defaults.set(wheelIndicatorMode.rawValue, forKey: Keys.wheelIndicator) }
     }
+    /// Near view: follow camera zoomed 2x and the steering-wheel
+    /// indicator moves onto the car's windshield. Off by default;
+    /// fit (full-map) camera is unaffected.
+    var nearViewEnabled: Bool {
+        didSet { defaults.set(nearViewEnabled, forKey: Keys.nearView) }
+    }
 
     // Catalogues
     private(set) var builtinLevels: [Level] = []
@@ -103,6 +115,19 @@ final class AppState {
 
     // Best records keyed by "<levelId>|<vehicleId>"
     private(set) var records: [String: BestRecord] = [:]
+
+    // Random challenge: the current generated map + lifetime clear
+    // count (random maps have no per-level records).
+    private(set) var currentRandomLevel: Level?
+    private(set) var randomClears: Int {
+        didSet { defaults.set(randomClears, forKey: Keys.randomClears) }
+    }
+
+    // 科目二 exam: current generated course + best completed score.
+    private(set) var currentExamLevel: Level?
+    private(set) var examBestScore: Int {
+        didSet { defaults.set(examBestScore, forKey: Keys.examBest) }
+    }
 
     private let defaults = UserDefaults.standard
 
@@ -117,7 +142,10 @@ final class AppState {
         static let sensors = "parksim.sensors"
         static let camera = "parksim.cameraMode"
         static let wheelIndicator = "parksim.wheelIndicatorMode"
+        static let nearView = "parksim.nearView"
         static let records = "parksim.records.v1"
+        static let randomClears = "parksim.randomClears"
+        static let examBest = "parksim.examBestScore"
     }
 
     init() {
@@ -143,6 +171,9 @@ final class AppState {
         cameraMode = CameraMode(rawValue: d.string(forKey: Keys.camera) ?? "") ?? .follow
         wheelIndicatorMode = WheelIndicatorMode(
             rawValue: d.string(forKey: Keys.wheelIndicator) ?? "") ?? .simple
+        nearViewEnabled = d.object(forKey: Keys.nearView) as? Bool ?? false
+        randomClears = d.integer(forKey: Keys.randomClears)
+        examBestScore = d.integer(forKey: Keys.examBest)
         loadCatalogs()
         loadRecords()
         loadCustomLevels()
@@ -161,7 +192,73 @@ final class AppState {
         case .builtin: return builtinLevels
         case .sample: return sampleLevels
         case .custom: return customLevels
+        case .random: return currentRandomLevel.map { [$0] } ?? []
+        case .exam: return currentExamLevel.map { [$0] } ?? []
         }
+    }
+
+    // MARK: Random challenge
+
+    /// Generate a fresh random map for the current vehicle and open it.
+    /// `replacing` swaps the current game route (result/pause "new map")
+    /// instead of pushing a new one from the menu.
+    func startRandomChallenge(replacing: Bool = false) {
+        var level = RandomLevelGenerator.generate(
+            seed: UInt64.random(in: UInt64.min...UInt64.max),
+            vehicle: vehicle)
+        // Localise name/hint here; Core only tags the template in group.
+        level.name = String(localized: "menu.random")
+        switch level.group {
+        case RandomLevelGenerator.Kind.parallelStreet.groupTag:
+            level.description = String(localized: "random.hint.parallelStreet")
+        case RandomLevelGenerator.Kind.coneSlalom.groupTag:
+            level.description = String(localized: "random.hint.coneSlalom")
+        case RandomLevelGenerator.Kind.mixedL.groupTag:
+            level.description = String(localized: "random.hint.mixedL")
+        default:
+            level.description = String(localized: "random.hint.perpendicularLot")
+        }
+        currentRandomLevel = level
+        let route = Route.game(source: .random, levelId: level.id)
+        if replacing, !path.isEmpty {
+            path[path.count - 1] = route
+        } else {
+            path.append(route)
+        }
+    }
+
+    func recordRandomClear() {
+        randomClears += 1
+    }
+
+    // MARK: 科目二 exam
+
+    /// Generate the exam course for the current vehicle and open it.
+    /// `replacing` swaps the current game route (result "retake").
+    func startExam(replacing: Bool = false) {
+        let labels = [String(localized: "exam.item.reverseBay"),
+                      String(localized: "exam.item.parallel"),
+                      String(localized: "exam.item.curve"),
+                      String(localized: "exam.item.rightAngle")]
+        var level = ExamCourse.generate(vehicle: vehicle, labels: labels).level
+        level.name = String(localized: "exam.title")
+        level.description = String(localized: "exam.brief")
+        currentExamLevel = level
+        let route = Route.game(source: .exam, levelId: level.id)
+        if replacing, !path.isEmpty {
+            path[path.count - 1] = route
+        } else {
+            path.append(route)
+        }
+    }
+
+    /// Store a completed exam score if it beats the best. Returns true
+    /// when it is a new best.
+    @discardableResult
+    func recordExamScore(_ score: Int) -> Bool {
+        guard score > examBestScore else { return false }
+        examBestScore = score
+        return true
     }
 
     func level(source: LevelSource, id: String) -> Level? {

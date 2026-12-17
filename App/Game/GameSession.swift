@@ -8,6 +8,9 @@ import Observation
 @Observable
 final class GameSession {
     let level: Level
+    /// Sound activation token: this session owns its share of the
+    /// shared SoundEngine, so a level swap can't silence the next level.
+    let soundOwner = UUID()
     let source: LevelSource
     let vehicle: Vehicle
     let scenario: Scenario
@@ -19,6 +22,18 @@ final class GameSession {
     private(set) var isNewBest = false
     private(set) var stageToastUntil: Date?
     private(set) var stageHint: String?
+
+    // 科目二 exam (source == .exam): judge + published exam state.
+    private(set) var examJudge: ExamJudge?
+    private(set) var examScore = 100
+    private(set) var examPhase: ExamJudge.Phase = .reverseRightIn
+    private(set) var examTimeRemaining: Double?
+    private(set) var examToast: String?
+    private(set) var examToastUntil: Date?
+    private(set) var examResult: (score: Int, passed: Bool,
+                                   failReason: ExamFailReason?,
+                                   deductions: [ExamDeduction])?
+    private(set) var examIsNewBest = false
     private(set) var crashMarkers: [CrashMarker] = []
     private(set) var shake: CGSize = .zero
 
@@ -31,6 +46,9 @@ final class GameSession {
 
     /// Follow-camera rotation (radians), eased toward nose-up in tick.
     private(set) var cameraRotation: Double = 0
+    /// Follow-camera zoom multiplier (1 = normal, 2 = near view),
+    /// eased in tick so toggling the setting never snaps the scene.
+    private(set) var cameraZoom: Double = 1
 
     // Held inputs (set by HUD controls).
     var gasHeld = false
@@ -57,6 +75,8 @@ final class GameSession {
     @ObservationIgnored private weak var appState: AppState?
     /// Editor playtests do not write best records.
     var recordsEnabled = true
+    /// Random maps count one clear per generated map, not per retry.
+    private var randomClearCounted = false
 
     init(level: Level, source: LevelSource, appState: AppState) {
         self.level = level
@@ -66,7 +86,18 @@ final class GameSession {
         let scenario = ScenarioBuilder.build(level, vehicle: appState.vehicle)
         self.scenario = scenario
         self.engine = GameEngine(scenario: scenario, vehicle: appState.vehicle)
+        if source == .exam {
+            // Same generator + vehicle as AppState.startExam, so the
+            // judge geometry matches the rendered course exactly
+            // (ground labels live only in the level scenery).
+            examJudge = ExamJudge(course: ExamCourse.generate(
+                vehicle: appState.vehicle))
+            examTimeRemaining = examJudge?.timeRemaining
+        }
         self.cameraRotation = -engine.pose.theta - .pi / 2
+        // Start at the target zoom: entering a level is not a transition.
+        self.cameraZoom = appState.nearViewEnabled
+            && appState.cameraMode == .follow ? 2 : 1
     }
 
     /// Jump the follow camera straight to nose-up (start / restart /
@@ -81,9 +112,10 @@ final class GameSession {
     var elapsed: Double { engine.elapsed }
     var crashes: Int { engine.crashes }
     var speedKmh: Double { engine.speed * 3.6 }
-    var finished: Bool { result != nil || engine.finished }
+    var finished: Bool { result != nil || engine.finished || examResult != nil }
 
     var carCentre: Vec2 { engine.bodyCenter }
+    var carAngle: Double { engine.pose.theta }
 
     var braking: Bool { engine.braking }
     var reversing: Bool { engine.speed < -0.05 || (brakeHeld && engine.speed <= 0.05) }
@@ -94,10 +126,25 @@ final class GameSession {
                       braking: braking, reversing: reversing,
                       sensors: engine.sensors, showSensors: sensorsEnabled,
                       predictedPath: finished ? [] : predictedPaths(),
-                      targets: engine.stageTargets,
+                      targets: examGuideTargets() ?? engine.stageTargets,
                       holdProgress: engine.holdProgress,
                       inTarget: engine.isInTarget,
                       crashMarkers: crashMarkers, time: elapsedWall, shake: shake)
+    }
+
+    /// Exam guide target for the current phase (the engine's own stage
+    /// target is a dummy off-map; the judge decides completion).
+    private func examGuideTargets() -> [TargetSpec]? {
+        guard let judge = examJudge, examResult == nil else { return nil }
+        let guide = judge.guide
+        let rect = guide.rect
+        // Target w runs along the heading, h across it.
+        let vertical = abs(sin(guide.heading)) > 0.5
+        return [TargetSpec(Target(
+            x: rect.centre.x, y: rect.centre.y,
+            w: vertical ? rect.height : rect.width,
+            h: vertical ? rect.width : rect.height,
+            angle: guide.heading, headings: [guide.heading], tol: 10))]
     }
 
     private func predictedPaths() -> [[Vec2]] {
@@ -116,11 +163,19 @@ final class GameSession {
         lastTick = nil
         accumulator = 0
         if value { clearInputs() }
-        SoundEngine.shared.setActive(!value && !finished)
+        SoundEngine.shared.setActive(!value && !finished, owner: soundOwner)
     }
 
     func restart() {
         engine.reset()
+        examJudge?.reset()
+        examScore = 100
+        examPhase = .reverseRightIn
+        examTimeRemaining = examJudge?.timeRemaining
+        examToast = nil
+        examToastUntil = nil
+        examResult = nil
+        examIsNewBest = false
         result = nil
         isNewBest = false
         crashMarkers = []
@@ -137,7 +192,7 @@ final class GameSession {
         displaySteer = 0
         predictedKey = nil
         snapCamera()
-        SoundEngine.shared.setActive(true)
+        SoundEngine.shared.setActive(true, owner: soundOwner)
         frame += 1
     }
 
@@ -174,6 +229,12 @@ final class GameSession {
             steps += 1
             let events = engine.step(input: currentInput(mode: steeringMode), dt: Self.step)
             for event in events { handle(event) }
+            if let judge = examJudge {
+                for event in judge.update(pose: engine.pose, speed: engine.speed,
+                                          dt: Self.step) {
+                    handleExam(event)
+                }
+            }
             if finished { break }
         }
         if steps == 6 { accumulator = 0 } // drop backlog after a hitch
@@ -195,6 +256,16 @@ final class GameSession {
         cameraRotation += Geometry.wrapAngle(targetRotation - cameraRotation)
             * min(1, dt * 8)
 
+        // Near-view zoom eases toward its target (2x in follow mode,
+        // 1x otherwise); assigned only while actually moving so views
+        // observing it are not invalidated at rest.
+        let zoomTarget = (appState?.nearViewEnabled == true
+                          && appState?.cameraMode == .follow) ? 2.0 : 1.0
+        if cameraZoom != zoomTarget {
+            cameraZoom += (zoomTarget - cameraZoom) * min(1, dt * 5)
+            if abs(zoomTarget - cameraZoom) < 0.002 { cameraZoom = zoomTarget }
+        }
+
         // Throttled HUD values (only assign on change).
         let elapsed10 = (engine.elapsed * 10).rounded() / 10
         if elapsed10 != displayElapsed { displayElapsed = elapsed10 }
@@ -202,8 +273,21 @@ final class GameSession {
         if kmh != displaySpeedKmh { displaySpeedKmh = kmh }
         if engine.crashes != displayCrashes { displayCrashes = engine.crashes }
         if abs(engine.steer - displaySteer) > 0.001 { displaySteer = engine.steer }
+        if let judge = examJudge {
+            if judge.score != examScore { examScore = judge.score }
+            if judge.phase != examPhase { examPhase = judge.phase }
+            let remaining = judge.timeRemaining.map { ($0 * 10).rounded() / 10 }
+            if remaining != examTimeRemaining { examTimeRemaining = remaining }
+        }
 
         updateAudio(sensorsEnabled: sensorsEnabled)
+    }
+
+    func expireExamToast() {
+        if let until = examToastUntil, until <= Date() {
+            examToastUntil = nil
+            examToast = nil
+        }
     }
 
     func expireStageToast() {
@@ -252,13 +336,56 @@ final class GameSession {
             clearInputs()
             Haptics.shared.success()
             SoundEngine.shared.success()
-            SoundEngine.shared.setActive(false)
-            if let appState, recordsEnabled {
+            SoundEngine.shared.setActive(false, owner: soundOwner)
+            if source == .random {
+                if !randomClearCounted {
+                    randomClearCounted = true
+                    appState?.recordRandomClear()
+                }
+            } else if let appState, recordsEnabled {
                 isNewBest = appState.saveRecord(
                     levelId: level.id, vehicleId: vehicle.id,
                     candidate: BestRecord(time: time, crashes: crashes, stars: stars,
                                           reversals: engine.reversals))
             }
+        }
+    }
+
+    private func handleExam(_ event: ExamEvent) {
+        guard let judge = examJudge else { return }
+        switch event {
+        case .deduction(let deduction):
+            Haptics.shared.crash(intensity: 1.2)
+            examToast = String(localized: deduction.kind == .midStop
+                               ? "exam.deduct.midStop" : "exam.deduct.parallelLine")
+            examToastUntil = Date().addingTimeInterval(2.2)
+        case .phaseComplete:
+            Haptics.shared.stageComplete()
+            examPhase = judge.phase
+        case .failed(let reason, let score):
+            finishExam(score: score, passed: false, failReason: reason)
+        case .finished(let score, let passed):
+            finishExam(score: score, passed: passed, failReason: nil)
+        }
+    }
+
+    private func finishExam(score: Int, passed: Bool,
+                            failReason: ExamFailReason?) {
+        guard let judge = examJudge, examResult == nil else { return }
+        examResult = (score, passed, failReason, judge.deductions)
+        examScore = score
+        clearInputs()
+        SoundEngine.shared.setActive(false, owner: soundOwner)
+        if passed {
+            Haptics.shared.success()
+            SoundEngine.shared.success()
+        } else {
+            Haptics.shared.crash(intensity: 2)
+        }
+        // Best score counts completed exams (pass or below-80 finish);
+        // an immediate fail is not a comparable score.
+        if failReason == nil {
+            examIsNewBest = appState?.recordExamScore(score) ?? false
         }
     }
 

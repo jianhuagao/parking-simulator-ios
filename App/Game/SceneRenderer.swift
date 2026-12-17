@@ -447,6 +447,15 @@ enum SceneRenderer {
                 for p in pts.dropFirst() { arrow.addLine(to: CGPoint(x: p.0 * k, y: p.1 * k)) }
                 arrow.closeSubpath()
                 c.fill(arrow, with: .color(Theme.paint.opacity(0.75)))
+            case "label":
+                // Painted ground text (exam item names).
+                if let text = item.text, !text.isEmpty {
+                    ctx.draw(Text(text).font(.system(size: 1.1, weight: .bold))
+                                .foregroundStyle(
+                                    (Theme.color(hex: item.color) ?? Theme.accent)
+                                        .opacity(0.85)),
+                             at: CGPoint(x: item.x ?? 0, y: item.y ?? 0))
+                }
             default:
                 break
             }

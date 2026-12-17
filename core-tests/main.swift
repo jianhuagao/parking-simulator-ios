@@ -1018,5 +1018,260 @@ do {
           "bay: export/import roundtrip keeps bays")
 }
 
+
+// MARK: Random challenge generator
+
+do {
+    // Many seeds x several vehicles (incl. the biggest): every map must
+    // pass validation with no hard errors, have exactly one empty bay
+    // (the target), and keep the target/start clear of solids.
+    let testVehicles = [hatch, Vehicles.byId("mini"), Vehicles.byId("maybach"),
+                        Vehicles.byId("gls"), Vehicles.byId("lil6")]
+    var kindsSeen = Set<String>()
+    var allValid = true, oneEmpty = true, sizesOK = true, targetAligned = true
+    for vehicle in testVehicles {
+        for seed in UInt64(1)...UInt64(120) {
+            let level = RandomLevelGenerator.generate(seed: seed &* 7919,
+                                                      vehicle: vehicle)
+            kindsSeen.insert(level.group ?? "")
+            let v = LevelCodec.validateDetailed(level: level, vehicle: vehicle)
+            if !v.errors.isEmpty {
+                allValid = false
+                print("random seed \(seed) \(vehicle.id): \(v.errors)")
+            }
+            let bays = level.items.filter { $0.type == "bay" }
+            let cars = level.items.filter { $0.type == "car" }
+            // Every bay but one has a car parked in it (car centre inside
+            // the bay rect); the empty one is the target.
+            let empty = bays.filter { bay in
+                !cars.contains {
+                    Collision.pointInRect(
+                        $0.x, $0.y,
+                        CollisionShape(x: bay.x, y: bay.y, hw: bay.w / 2,
+                                       hh: bay.h / 2, angle: bay.angle))
+                }
+            }
+            if empty.count != 1 { oneEmpty = false }
+            if let e = empty.first,
+               abs(e.x - level.target.x) > 0.01 || abs(e.y - level.target.y) > 0.01 {
+                targetAligned = false
+            }
+            if !(40...68).contains(level.bounds.w)
+                || !(28...44).contains(level.bounds.h) { sizesOK = false }
+        }
+    }
+    check(allValid, "random: 600 maps all validate clean")
+    check(oneEmpty, "random: exactly one empty bay per map")
+    check(targetAligned, "random: empty bay is the target")
+    check(sizesOK, "random: map sizes within 40-68 x 28-44")
+    check(kindsSeen.count >= 3, "random: at least 3 templates appear (\(kindsSeen))")
+
+    // Deterministic per seed; different seeds differ.
+    let a = RandomLevelGenerator.generate(seed: 42, vehicle: hatch)
+    let a2 = RandomLevelGenerator.generate(seed: 42, vehicle: hatch)
+    let b = RandomLevelGenerator.generate(seed: 43, vehicle: hatch)
+    check(a == a2, "random: same seed same map")
+    check(a.items != b.items || a.bounds != b.bounds,
+          "random: different seed different map")
+    check(a.custom && a.id == "random-42", "random: id/custom flags")
+}
+
+
+// MARK: 科目二 exam (Exam.swift)
+
+do {
+    let course = ExamCourse.generate(vehicle: hatch,
+                                     labels: ["倒车入库", "侧方停车", "曲线行驶", "直角转弯"])
+    // Standard relative dimensions.
+    checkClose(course.bayRect.width, hatch.width + 0.6, "exam: bay width = car width + 0.6", tol: 1e-9)
+    checkClose(course.bayRect.height, hatch.length + 0.7, "exam: bay depth = car length + 0.7", tol: 1e-9)
+    checkClose(course.laneRect.height, 1.5 * hatch.length, "exam: lane = 1.5 x car length", tol: 1e-9)
+    checkClose(course.parallelRect.height, 1.5 * hatch.length + 1, "exam: parallel length", tol: 1e-9)
+    checkClose(course.parallelRect.width, hatch.width + 0.8, "exam: parallel width", tol: 1e-9)
+    check(course.level.start.x == course.controlLeftX, "exam: start at control line")
+
+    func pose(_ cx: Double, _ cy: Double, _ theta: Double) -> Pose {
+        Kinematics.centerToRear(x: cx, y: cy, angle: theta, vehicle: hatch)
+    }
+    func feed(_ judge: ExamJudge, _ p: Pose, speed: Double, seconds: Double) -> [ExamEvent] {
+        var all: [ExamEvent] = []
+        var t = 0.0
+        while t < seconds {
+            all += judge.update(pose: p, speed: speed, dt: 1.0 / 60.0)
+            t += 1.0 / 60.0
+        }
+        return all
+    }
+    let bayC = course.bayRect.centre
+    let parC = course.parallelRect.centre
+
+    // Happy path through all four items, no deductions, 100 pass.
+    do {
+        let j = ExamJudge(course: course)
+        // 右倒库: parked nose-up fully in the bay.
+        _ = feed(j, pose(course.controlLeftX, course.laneRect.centre.y, 0), speed: 1, seconds: 0.5)
+        var ev = feed(j, pose(bayC.x, bayC.y, -.pi / 2), speed: 0, seconds: 1)
+        check(ev.contains(.phaseComplete(index: 1)), "exam: right reverse-in completes")
+        check(j.score == 100, "exam: required stop not deducted")
+        // 出库到右控制线停.
+        _ = feed(j, pose(bayC.x, course.laneRect.centre.y, 0), speed: 1, seconds: 0.5)
+        ev = feed(j, pose(course.controlRightX, course.laneRect.centre.y, 0), speed: 0, seconds: 1)
+        check(ev.contains(.phaseComplete(index: 2)), "exam: exit to control line completes")
+        // 左倒库.
+        ev = feed(j, pose(bayC.x, bayC.y, -.pi / 2), speed: 0, seconds: 1)
+        check(ev.contains(.phaseComplete(index: 3)), "exam: left reverse-in completes")
+        // 前进出库.
+        ev = feed(j, pose(bayC.x, course.laneRect.centre.y, -.pi / 2), speed: 1, seconds: 0.2)
+        check(ev.contains(.phaseComplete(index: 4)), "exam: exit bay completes item 1")
+        // 侧方入库 + 出库.
+        ev = feed(j, pose(parC.x, parC.y, .pi / 2), speed: 0, seconds: 1)
+        check(ev.contains(.phaseComplete(index: 5)), "exam: parallel in completes")
+        ev = feed(j, pose(parC.x - 4, parC.y + 4, .pi / 2), speed: 1, seconds: 0.2)
+        check(ev.contains(.phaseComplete(index: 6)), "exam: parallel out completes item 2")
+        // 曲线行驶: follow the centreline (sampled poses, moving).
+        var curveEvents: [ExamEvent] = []
+        var x = course.curveEntryX
+        while x <= course.curveExitX + 0.5 {
+            let y = course.curveZone.centre.y
+                - 4.2 * cos((x - course.curveEntryX)
+                            / (course.curveExitX - course.curveEntryX) * 2 * .pi)
+            curveEvents += j.update(pose: pose(x, y, 0), speed: 1, dt: 1.0 / 60.0)
+            x += 0.5
+        }
+        check(curveEvents.contains(.phaseComplete(index: 7)), "exam: S-curve completes")
+        check(j.failReason == nil, "exam: centreline does not press curve edges")
+        // 直角转弯: east then south past the finish line.
+        let legY = course.rightAngleZone.minY + 4.75
+        _ = feed(j, pose(course.curveExitX + 4, legY, 0), speed: 1, seconds: 0.2)
+        let vertCx = course.rightAngleZone.maxX - 3.75
+        ev = feed(j, pose(vertCx, course.finishY + 1, .pi / 2), speed: 1, seconds: 0.2)
+        check(ev.contains(.finished(score: 100, passed: true)), "exam: clean run scores 100 pass")
+        check(j.finished && j.passed && j.deductions.isEmpty, "exam: clean run state")
+    }
+
+    // Mid-item stop −5 once per episode.
+    do {
+        let j = ExamJudge(course: course)
+        _ = feed(j, pose(10, course.laneRect.centre.y, 0), speed: 1, seconds: 0.5)
+        let ev = feed(j, pose(12, course.laneRect.centre.y, 0), speed: 0, seconds: 2)
+        check(ev.filter { if case .deduction = $0 { return true }; return false }.count == 1,
+              "exam: one mid-stop deduction per episode")
+        check(j.score == 95, "exam: mid-stop -5")
+        _ = feed(j, pose(13, course.laneRect.centre.y, 0), speed: 1, seconds: 0.5)
+        _ = feed(j, pose(14, course.laneRect.centre.y, 0), speed: 0, seconds: 1)
+        check(j.score == 90, "exam: second mid-stop -5 again")
+    }
+
+    // Reverse bay: stopped half-in = 倒库不入 fail; crossing side line = 出线 fail.
+    do {
+        let j = ExamJudge(course: course)
+        _ = feed(j, pose(10, course.laneRect.centre.y, 0), speed: 1, seconds: 0.5)
+        // Centre in bay, tail still out in the lane, no line contact.
+        let ev = feed(j, pose(bayC.x, course.bayRect.minY + 0.4, -.pi / 2),
+                      speed: 0, seconds: 1)
+        check(ev.contains(.failed(reason: .reverseBayNotIn, score: 100)),
+              "exam: stopped not fully in bay fails")
+    }
+    do {
+        let j = ExamJudge(course: course)
+        _ = feed(j, pose(10, course.laneRect.centre.y, 0), speed: 1, seconds: 0.5)
+        // Shifted sideways so the body crosses the bay side line.
+        let ev = feed(j, pose(bayC.x + course.bayRect.width / 2, bayC.y, -.pi / 2),
+                      speed: 0.5, seconds: 0.2)
+        check(ev.contains(.failed(reason: .reverseBayOutOfLines, score: 100)),
+              "exam: body crossing bay side line fails")
+    }
+
+    // Parallel line press −10, re-arms after clearing.
+    do {
+        let j = ExamJudge(course: course)
+        // Fast-forward to parallelIn via parked poses.
+        _ = feed(j, pose(bayC.x, bayC.y, -.pi / 2), speed: 0, seconds: 1)
+        _ = feed(j, pose(course.controlRightX, course.laneRect.centre.y, 0), speed: 0, seconds: 1)
+        _ = feed(j, pose(bayC.x, bayC.y, -.pi / 2), speed: 0, seconds: 1)
+        _ = feed(j, pose(bayC.x, course.laneRect.centre.y, -.pi / 2), speed: 1, seconds: 0.2)
+        check(j.phase == .parallelIn, "exam: reached parallel item")
+        // Body straddling the outer (east) bay line.
+        var ev = feed(j, pose(course.parallelRect.maxX, parC.y, .pi / 2),
+                      speed: 0.5, seconds: 0.5)
+        check(ev.contains(.deduction(ExamDeduction(kind: .parallelLine,
+                                                   item: .parallel, points: 10))),
+              "exam: parallel line press -10")
+        check(j.score == 90, "exam: parallel line score")
+        _ = feed(j, pose(parC.x - 4, parC.y, .pi / 2), speed: 1, seconds: 0.2)
+        ev = feed(j, pose(course.parallelRect.maxX, parC.y, .pi / 2),
+                  speed: 0.5, seconds: 0.2)
+        check(j.score == 80, "exam: parallel line press again -10")
+    }
+
+    // Curve edge press = fail; wrong route = fail; timeouts = fail.
+    do {
+        let j = ExamJudge(course: course)
+        _ = feed(j, pose(bayC.x, bayC.y, -.pi / 2), speed: 0, seconds: 1)
+        _ = feed(j, pose(course.controlRightX, course.laneRect.centre.y, 0), speed: 0, seconds: 1)
+        _ = feed(j, pose(bayC.x, bayC.y, -.pi / 2), speed: 0, seconds: 1)
+        _ = feed(j, pose(bayC.x, course.laneRect.centre.y, -.pi / 2), speed: 1, seconds: 0.2)
+        _ = feed(j, pose(parC.x, parC.y, .pi / 2), speed: 0, seconds: 1)
+        _ = feed(j, pose(parC.x - 4, parC.y + 4, .pi / 2), speed: 1, seconds: 0.2)
+        check(j.phase == .curve, "exam: reached curve item")
+        // Drive into the top edge line at the entry.
+        let topY = course.curveZone.centre.y - 4.2 - 1.75
+        let ev = feed(j, pose(course.curveEntryX + 2, topY, 0), speed: 1, seconds: 0.2)
+        check(ev.contains(.failed(reason: .curveLine, score: 100)),
+              "exam: curve edge press fails")
+    }
+    do {
+        let j = ExamJudge(course: course)
+        let ev = feed(j, pose(parC.x, parC.y, .pi / 2), speed: 1, seconds: 0.2)
+        check(ev.contains(.failed(reason: .wrongRoute, score: 100)),
+              "exam: entering parallel zone during item 1 fails route")
+    }
+    do {
+        let j = ExamJudge(course: course)
+        var ev: [ExamEvent] = []
+        // Keep moving in the lane past the 210 s limit (large dt steps).
+        for _ in 0..<30 {
+            ev += j.update(pose: pose(12, course.laneRect.centre.y, 0),
+                           speed: 1, dt: 10)
+        }
+        check(ev.contains(.failed(reason: .reverseBayTimeout, score: 100)),
+              "exam: reverse bay timeout fails")
+        check(j.timeRemaining == 0, "exam: timer clamps at zero")
+    }
+
+    // Score below 80 at the finish = completed but not passed.
+    do {
+        let j = ExamJudge(course: course)
+        // Five mid-stops in the lane: 100 - 25 = 75.
+        for i in 0..<5 {
+            _ = feed(j, pose(10 + Double(i), course.laneRect.centre.y, 0),
+                     speed: 1, seconds: 0.3)
+            _ = feed(j, pose(10 + Double(i), course.laneRect.centre.y, 0),
+                     speed: 0, seconds: 1)
+        }
+        check(j.score == 75, "exam: five mid-stops = 75")
+        _ = feed(j, pose(bayC.x, bayC.y, -.pi / 2), speed: 0, seconds: 1)
+        _ = feed(j, pose(course.controlRightX, course.laneRect.centre.y, 0), speed: 0, seconds: 1)
+        _ = feed(j, pose(bayC.x, bayC.y, -.pi / 2), speed: 0, seconds: 1)
+        _ = feed(j, pose(bayC.x, course.laneRect.centre.y, -.pi / 2), speed: 1, seconds: 0.2)
+        _ = feed(j, pose(parC.x, parC.y, .pi / 2), speed: 0, seconds: 1)
+        _ = feed(j, pose(parC.x - 4, parC.y + 4, .pi / 2), speed: 1, seconds: 0.2)
+        var x = course.curveEntryX
+        while x <= course.curveExitX + 0.5 {
+            let y = course.curveZone.centre.y
+                - 4.2 * cos((x - course.curveEntryX)
+                            / (course.curveExitX - course.curveEntryX) * 2 * .pi)
+            _ = j.update(pose: pose(x, y, 0), speed: 1, dt: 1.0 / 60.0)
+            x += 0.5
+        }
+        let legY = course.rightAngleZone.minY + 4.75
+        _ = feed(j, pose(course.curveExitX + 4, legY, 0), speed: 1, seconds: 0.2)
+        let vertCx = course.rightAngleZone.maxX - 3.75
+        let ev = feed(j, pose(vertCx, course.finishY + 1, .pi / 2), speed: 1, seconds: 0.2)
+        check(ev.contains(.finished(score: 75, passed: false)),
+              "exam: 75 at finish is not a pass")
+    }
+}
+
 print("passed: \(passed), failed: \(failed)")
 if failed > 0 { exit(1) }

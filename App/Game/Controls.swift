@@ -181,6 +181,9 @@ struct SteeringWheelIndicator: View {
     var steeringMode: SteeringMode
     var indicatorMode: WheelIndicatorMode = .simple
     var diameter: CGFloat = 56
+    /// Extra rotation aligning the wheel with the car body when the
+    /// indicator sits on the windshield (near view); 0 top-right.
+    var baseRotation: Double = 0
 
     /// Real-car travel each way from centre: 486° in radians.
     private static let realLock: Double = 2.7 * .pi
@@ -211,8 +214,10 @@ struct SteeringWheelIndicator: View {
         }
     }
 
+    private var displayAngle: Double { angle + baseRotation }
+
     var body: some View {
-        SteeringWheelVisual(angle: angle, diameter: diameter)
+        SteeringWheelVisual(angle: displayAngle, diameter: diameter)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
