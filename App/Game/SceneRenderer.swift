@@ -31,6 +31,10 @@ struct SceneSnapshot {
     var crashMarkers: [CrashMarker] = []
     /// Night lighting overlay (game only; editor/thumbnails stay day).
     var night: Bool = false
+    /// Distance-falloff night (follow/near camera): darkness deepens
+    /// with distance from the car until near-black. Fit mode keeps the
+    /// uniform dim so the whole map stays readable.
+    var nightFalloff: Bool = false
     var time: Double = 0
     var shake: CGSize = .zero
     // Editor overlays (same pipeline, extra guides).
@@ -187,20 +191,31 @@ enum SceneRenderer {
     }
 
     /// Night overlay, drawn over the whole daytime scene (static +
-    /// dynamic + canopy) in its own Canvas: a deep-blue darkness layer
-    /// with the light sources punched out of it (destinationOut inside
-    /// a transparency layer), so lit ground/markings/obstacles show at
-    /// full brightness and everything else falls to night blue. The
-    /// static-layer raster is untouched — per frame this is a handful
-    /// of gradient fills. Guides (target, prediction, sensors, crash
-    /// markers) are redrawn on top so they stay prominent at night.
+    /// dynamic + canopy) in its own Canvas.
+    ///
+    /// Two flavours:
+    /// - Fit camera: a uniform deep-blue dim (alpha 0.68) with light
+    ///   sources punched out, so the whole map stays readable.
+    /// - Follow/near camera (`nightFalloff`): darkness deepens with
+    ///   distance from the car — roughly full light within ~5 m,
+    ///   fading through 6-15 m to near-black (alpha ~0.97) beyond.
+    ///   Headlight beams punch a longer bright wedge ahead, the
+    ///   reverse lamp widens the lit area behind, and street lamps
+    ///   become isolated pools. Far targets are NOT redrawn at full
+    ///   brightness (that would erase the difficulty): they get only
+    ///   a faint hint that strengthens as you approach. Sensor arcs
+    ///   and the predicted path hug the car, so they stay prominent.
+    ///
+    /// The static-layer raster is untouched — per frame this is a
+    /// handful of gradient fills in a transparency layer
+    /// (destinationOut punches the lights out of the darkness).
     static func drawNight(context: GraphicsContext, size: CGSize,
                           snapshot s: SceneSnapshot, camera: SceneCamera) {
         guard camera.ppm > 0, camera.ppm.isFinite else { return }
+        let falloff = s.nightFalloff
         let v = s.vehicle
         let hl = v.length / 2, hw = v.width / 2
         let lamps = streetLamps(bounds: s.level.bounds)
-        // Lamp anchor points in world space.
         func carPoint(_ along: Double, _ across: Double) -> CGPoint {
             let c = cos(s.carAngle), sn = sin(s.carAngle)
             return CGPoint(x: s.carCentre.x + along * c - across * sn,
@@ -210,66 +225,115 @@ enum SceneRenderer {
                          carPoint(hl - 0.08, hw - 0.30)]
         let tailLamps = [carPoint(-hl + 0.02, -(hw - 0.30)),
                          carPoint(-hl + 0.02, hw - 0.30)]
+        let car = CGPoint(x: s.carCentre.x, y: s.carCentre.y)
 
         context.drawLayer { layer in
+            // Base darkness. In falloff mode this is the far-field
+            // near-black; the radial punch below carves the lit disc.
             layer.fill(Path(CGRect(origin: .zero, size: size)),
-                       with: .color(Color(red: 0.015, green: 0.04, blue: 0.11)
-                           .opacity(0.68)))
+                       with: .color(Color(red: 0.008, green: 0.02, blue: 0.07)
+                           .opacity(falloff ? 0.975 : 0.68)))
             var w = worldContext(layer, snapshot: s, camera: camera)
             w.blendMode = .destinationOut
-            // Street-lamp pools of light.
+
+            if falloff {
+                // Distance falloff disc, radius 19 m. Punch alpha is
+                // chosen so the *remaining* darkness is ~0.05 inside
+                // 4 m, ~0.35 at 8 m, ~0.65 at 11 m, ~0.88 at 14 m
+                // and ~0.97 from 17 m out. Many stops = no banding.
+                let radius = 19.0
+                w.fill(Path(ellipseIn: CGRect(x: car.x - radius, y: car.y - radius,
+                                              width: radius * 2, height: radius * 2)),
+                       with: .radialGradient(
+                           Gradient(stops: [
+                               .init(color: .white.opacity(0.98), location: 0),
+                               .init(color: .white.opacity(0.96), location: 0.16),
+                               .init(color: .white.opacity(0.90), location: 0.27),
+                               .init(color: .white.opacity(0.78), location: 0.36),
+                               .init(color: .white.opacity(0.62), location: 0.44),
+                               .init(color: .white.opacity(0.44), location: 0.52),
+                               .init(color: .white.opacity(0.28), location: 0.60),
+                               .init(color: .white.opacity(0.16), location: 0.68),
+                               .init(color: .white.opacity(0.07), location: 0.77),
+                               .init(color: .white.opacity(0.02), location: 0.88),
+                               .init(color: .white.opacity(0), location: 1)]),
+                           center: car, startRadius: 0,
+                           endRadius: CGFloat(radius)))
+            }
+
+            // Street-lamp pools: isolated islands of light. In
+            // falloff mode they punch less than the car's own disc,
+            // so a distant lamp reads as a lit patch in the black
+            // rather than a second daytime.
+            let lampPunch = falloff ? 0.80 : 0.62
             for lamp in lamps {
                 let centre = CGPoint(x: lamp.x, y: lamp.y)
-                w.fill(Path(ellipseIn: CGRect(x: centre.x - 6, y: centre.y - 6,
-                                              width: 12, height: 12)),
+                let r = falloff ? 5.2 : 6.0
+                w.fill(Path(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r,
+                                              width: r * 2, height: r * 2)),
                        with: .radialGradient(
                            Gradient(stops: [
-                               .init(color: .white.opacity(0.62), location: 0),
-                               .init(color: .white.opacity(0.30), location: 0.55),
+                               .init(color: .white.opacity(lampPunch), location: 0),
+                               .init(color: .white.opacity(lampPunch * 0.55), location: 0.5),
+                               .init(color: .white.opacity(lampPunch * 0.18), location: 0.8),
                                .init(color: .white.opacity(0), location: 1)]),
-                           center: centre, startRadius: 0, endRadius: 6))
+                           center: centre, startRadius: 0, endRadius: CGFloat(r)))
             }
-            // Soft ambient pool around the player car so the body itself
-            // stays readable outside its own beams.
-            let car = CGPoint(x: s.carCentre.x, y: s.carCentre.y)
-            let ambientR = v.length * 0.85
-            w.fill(Path(ellipseIn: CGRect(x: car.x - ambientR, y: car.y - ambientR,
-                                          width: ambientR * 2, height: ambientR * 2)),
-                   with: .radialGradient(
-                       Gradient(stops: [
-                           .init(color: .white.opacity(0.55), location: 0),
-                           .init(color: .white.opacity(0), location: 1)]),
-                       center: car, startRadius: 0,
-                       endRadius: CGFloat(ambientR)))
-            // Headlight beams: two sectors, bright at the lamp, feathered
-            // at the far end and the edges (radial falloff does both).
+            if !falloff {
+                // Soft ambient pool around the player car so the body
+                // itself stays readable outside its own beams. (In
+                // falloff mode the disc already covers this.)
+                let ambientR = v.length * 0.85
+                w.fill(Path(ellipseIn: CGRect(x: car.x - ambientR, y: car.y - ambientR,
+                                              width: ambientR * 2, height: ambientR * 2)),
+                       with: .radialGradient(
+                           Gradient(stops: [
+                               .init(color: .white.opacity(0.55), location: 0),
+                               .init(color: .white.opacity(0), location: 1)]),
+                           center: car, startRadius: 0,
+                           endRadius: CGFloat(ambientR)))
+            }
+            // Headlight beams. In falloff mode they reach well past
+            // the ambient disc (16 m vs ~11 m of useful ambient
+            // light), so the road ahead is visible further than the
+            // sides or rear — like real headlights.
+            let beamRadius = falloff ? 16.0 : 11.5
             for lamp in headLamps {
                 w.fill(sectorPath(apex: lamp, heading: s.carAngle,
-                                  halfAngle: 0.46, radius: 11.5),
+                                  halfAngle: falloff ? 0.42 : 0.46,
+                                  radius: beamRadius),
                        with: .radialGradient(
                            Gradient(stops: [
-                               .init(color: .white.opacity(0.96), location: 0),
-                               .init(color: .white.opacity(0.72), location: 0.35),
-                               .init(color: .white.opacity(0.28), location: 0.7),
+                               .init(color: .white.opacity(0.98), location: 0),
+                               .init(color: .white.opacity(0.90), location: 0.30),
+                               .init(color: .white.opacity(0.68), location: 0.55),
+                               .init(color: .white.opacity(0.38), location: 0.78),
+                               .init(color: .white.opacity(0.12), location: 0.92),
                                .init(color: .white.opacity(0), location: 1)]),
-                           center: lamp, startRadius: 0, endRadius: 11.5))
+                           center: lamp, startRadius: 0,
+                           endRadius: CGFloat(beamRadius)))
             }
-            // Reverse lamp: shorter, wider pool behind the car.
+            // Reverse lamp: in falloff mode a wider, longer pool
+            // behind the car (you are backing into the dark, and the
+            // reverse camera + sensors become the real tools).
             if s.reversing {
                 let apex = carPoint(-hl, 0)
+                let r = falloff ? 8.5 : 5.5
                 w.fill(sectorPath(apex: apex, heading: s.carAngle + .pi,
-                                  halfAngle: 0.72, radius: 5.5),
+                                  halfAngle: falloff ? 0.80 : 0.72, radius: r),
                        with: .radialGradient(
                            Gradient(stops: [
-                               .init(color: .white.opacity(0.88), location: 0),
-                               .init(color: .white.opacity(0.40), location: 0.55),
+                               .init(color: .white.opacity(0.94), location: 0),
+                               .init(color: .white.opacity(0.72), location: 0.45),
+                               .init(color: .white.opacity(0.34), location: 0.75),
                                .init(color: .white.opacity(0), location: 1)]),
-                           center: apex, startRadius: 0, endRadius: 5.5))
+                           center: apex, startRadius: 0, endRadius: CGFloat(r)))
             }
         }
 
-        // Additive lamp glows on top of the darkness: warm street lamps,
-        // headlamp cores, tail lamps (stronger red under braking).
+        // Additive lamp glows on top of the darkness: warm street lamps
+        // (visible as light points even in the far black), headlamp
+        // cores, tail lamps (stronger red under braking).
         var glow = worldContext(context, snapshot: s, camera: camera)
         glow.blendMode = .plusLighter
         for lamp in lamps {
@@ -279,7 +343,7 @@ enum SceneRenderer {
                       with: .radialGradient(
                           Gradient(stops: [
                               .init(color: Color(red: 1, green: 0.72, blue: 0.35)
-                                  .opacity(0.30), location: 0),
+                                  .opacity(falloff ? 0.42 : 0.30), location: 0),
                               .init(color: Color(red: 1, green: 0.72, blue: 0.35)
                                   .opacity(0), location: 1)]),
                           center: centre, startRadius: 0, endRadius: 3.2))
@@ -324,10 +388,23 @@ enum SceneRenderer {
             }
         }
 
-        // Guides redrawn above the darkness: at night the target bay,
-        // predicted path and sensor arcs matter more, not less.
+        // Guides above the darkness. Fit mode: everything prominent.
+        // Falloff mode: predicted path + sensors hug the car and stay
+        // prominent; the target only gets a distance-scaled hint —
+        // a faint pulse far away (you know roughly where to head),
+        // full brightness once it is inside your light.
         let ctx = worldContext(context, snapshot: s, camera: camera)
-        drawTargets(ctx: ctx, snapshot: s)
+        if falloff {
+            let targets = s.targets ?? s.scenario.targets
+            let nearest = targets.map {
+                hypot($0.x - s.carCentre.x, $0.y - s.carCentre.y)
+            }.min() ?? 0
+            // 0.10 beyond 16 m, ramping to 1 inside 7 m.
+            let hint = min(1, max(0.10, (16 - nearest) / 9))
+            drawTargets(ctx: ctx, snapshot: s, alpha: hint)
+        } else {
+            drawTargets(ctx: ctx, snapshot: s)
+        }
         drawPredicted(ctx: ctx, snapshot: s)
         if s.showSensors { drawSensorArcs(ctx: ctx, snapshot: s) }
         drawCrashMarkers(ctx: ctx, snapshot: s)
@@ -651,10 +728,12 @@ enum SceneRenderer {
 
     // MARK: Targets
 
-    private static func drawTargets(ctx: GraphicsContext, snapshot s: SceneSnapshot) {
+    private static func drawTargets(ctx: GraphicsContext, snapshot s: SceneSnapshot,
+                                    alpha: Double = 1) {
         let pulse = 0.10 + 0.05 * (0.5 + 0.5 * sin(s.time * 2.4))
         for target in s.targets ?? s.scenario.targets {
             var c = ctx
+            c.opacity = alpha
             c.translateBy(x: CGFloat(target.x), y: CGFloat(target.y))
             c.rotate(by: .radians(target.angle))
             let rect = CGRect(x: -target.w / 2, y: -target.h / 2, width: target.w, height: target.h)
@@ -674,11 +753,13 @@ enum SceneRenderer {
                             startAngle: .radians(-.pi / 2),
                             endAngle: .radians(-.pi / 2 + 2 * .pi * s.holdProgress),
                             clockwise: false)
-                ctx.stroke(ring, with: .color(Theme.go), lineWidth: 0.22)
+                var rc = ctx; rc.opacity = alpha
+                rc.stroke(ring, with: .color(Theme.go), lineWidth: 0.22)
             }
             if target.label == nil, target.headings.count == 1 {
                 // Required-heading chevrons in the heading frame.
                 var h = ctx
+                h.opacity = alpha
                 h.translateBy(x: CGFloat(target.x), y: CGFloat(target.y))
                 h.rotate(by: .radians(target.headings[0]))
                 var chevrons = Path()

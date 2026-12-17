@@ -676,6 +676,9 @@ private struct GameSceneView: View {
         // Read here so toggling night mode in pause settings applies
         // the moment the sheet closes (this body re-runs on change).
         snapshot.night = appState.nightModeEnabled
+        // Follow/near camera gets distance-falloff darkness; fit
+        // keeps the uniform dim so the whole map stays readable.
+        snapshot.nightFalloff = appState.cameraMode == .follow
         if reduceMotion { snapshot.shake = .zero }
         let camera = makeCamera(snapshot: snapshot)
         let bg = Theme.color(hex: session.level.background)

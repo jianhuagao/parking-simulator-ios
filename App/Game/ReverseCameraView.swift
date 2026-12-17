@@ -92,8 +92,16 @@ struct ReverseCameraView: View {
         .background(Color.black)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .overlay {
+            // Console-screen bezel: bright rim + inner hairline + a
+            // faint top sheen, like glass over an LCD.
             RoundedRectangle(cornerRadius: 18)
-                .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                .strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 17)
+                .strokeBorder(Color.black.opacity(0.55), lineWidth: 1)
+                .padding(1)
+            LinearGradient(colors: [.white.opacity(0.10), .clear],
+                           startPoint: .top, endPoint: .center)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
         }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
     }
@@ -268,10 +276,57 @@ enum ReverseCameraRenderer {
             gy += step
         }
         context.fill(speckles, with: .color(.white.opacity(0.09)))
+        // Darker aggregate flecks mixed in (two-tone asphalt).
+        var darkSpeckles = Path()
+        gy = (camY / step).rounded(.down) * step - 10
+        while gy < camY + 10 {
+            var gx = (camX / step).rounded(.down) * step - 10
+            while gx < camX + 10 {
+                let h = hash(gx * 1.7 + 3.1, gy * 1.7)
+                if h > 0.55 {
+                    let point = carFrame(Vec2(x: gx + (1 - h) * step * 0.6,
+                                              y: gy + h * step * 0.6))
+                    if point.d > 0.25, point.d < 10, abs(point.l) < 8 {
+                        let depth = cam(point.l, point.d, 0).z
+                        let r = max(0.6, 1.5 / depth * width / 340)
+                        let sx = cx + focal * point.l / depth
+                        let sy = cy - focal * cam(point.l, point.d, 0).y / depth
+                        darkSpeckles.addEllipse(
+                            in: CGRect(x: sx - r, y: sy - r * 0.6,
+                                       width: r * 2, height: r * 1.2))
+                    }
+                }
+                gx += step
+            }
+            gy += step
+        }
+        context.fill(darkSpeckles, with: .color(.black.opacity(0.10)))
+        // Concrete expansion joints every 3 m (world-fixed): strong
+        // motion parallax and a real sense of metres passing.
+        let joint = 3.0
+        var jx = (camX / joint).rounded(.down) * joint - 12
+        while jx < camX + 12 {
+            let a = carFrame(Vec2(x: jx, y: camY - 12))
+            let bpt = carFrame(Vec2(x: jx, y: camY + 12))
+            groundLine(a, bpt, width: 0.035, .black.opacity(0.16))
+            jx += joint
+        }
+        var jy = (camY / joint).rounded(.down) * joint - 12
+        while jy < camY + 12 {
+            let a = carFrame(Vec2(x: camX - 12, y: jy))
+            let bpt = carFrame(Vec2(x: camX + 12, y: jy))
+            groundLine(a, bpt, width: 0.035, .black.opacity(0.16))
+            jy += joint
+        }
 
         // MARK: Ground paint (scenery, bays, target, curbs)
 
         for item in s.level.scenery ?? [] where (item.layer ?? "ground") == "ground" {
+            // Cheap cull: scenery centred far behind/ahead never shows.
+            if let ix = item.x, let iy = item.y {
+                let c = carFrame(Vec2(x: ix, y: iy))
+                if c.d < -8 || c.d > 14 || abs(c.l) > 13 { continue }
+            }
             switch item.type {
             case "rect":
                 let w = item.w ?? 0, h = item.h ?? 0
@@ -396,6 +451,28 @@ enum ReverseCameraRenderer {
                           cornerRadius: 2),
                      with: .color(.white.opacity(0.16)))
 
+        // Rear-sensor proximity strip: three segments mirroring the
+        // rear L/C/R sensors, coloured like the top-down arcs.
+        if s.showSensors, s.sensors.count >= 6 {
+            let stripW = width * 0.34
+            let segW = stripW / 3
+            for i in 0..<3 {
+                let rect = CGRect(x: cx - stripW / 2 + Double(i) * segW + 1.5,
+                                  y: height - 24, width: segW - 3, height: 5)
+                let color: Color
+                if let d = s.sensors[3 + i], d < 1.5 {
+                    color = d < 0.3 ? Color(red: 0.96, green: 0.26, blue: 0.21)
+                        : d < 0.6 ? Color(red: 1.0, green: 0.60, blue: 0.0)
+                        : d < 1.0 ? Color(red: 1.0, green: 0.92, blue: 0.23)
+                        : Color(red: 0.55, green: 0.76, blue: 0.29)
+                } else {
+                    color = .white.opacity(0.18)
+                }
+                context.fill(Path(roundedRect: rect, cornerRadius: 2.5),
+                             with: .color(color.opacity(0.95)))
+            }
+        }
+
         // Camera vignette.
         context.fill(Path(CGRect(origin: .zero, size: size)),
                      with: .radialGradient(
@@ -503,16 +580,63 @@ enum ReverseCameraRenderer {
             }
             fill([(a.l, a.d, 0), (b.l, b.d, 0), (b.l, b.d, h), (a.l, a.d, h)],
                  base.color(shade))
+            if o.type == "wall" || o.type == "bound" {
+                // Panel seams + a lighter coping strip along the top.
+                let edgeLen = hypot(b.l - a.l, b.d - a.d)
+                let seams = max(1, Int(edgeLen / 1.6))
+                for seam in 1..<seams {
+                    let t = Double(seam) / Double(seams)
+                    let px = a.l + (b.l - a.l) * t
+                    let py = a.d + (b.d - a.d) * t
+                    fill([(px, py, 0), (px, py, h),
+                          (px + 0.03, py, h), (px + 0.03, py, 0)],
+                         .black.opacity(0.18))
+                }
+                fill([(a.l, a.d, h * 0.92), (b.l, b.d, h * 0.92),
+                      (b.l, b.d, h), (a.l, a.d, h)],
+                     base.color(shade * 1.35))
+            }
+            if o.type == "post" {
+                // Black hazard bands.
+                for band in 0..<2 {
+                    let z0 = h * (0.22 + Double(band) * 0.42)
+                    fill([(a.l, a.d, z0), (b.l, b.d, z0),
+                          (b.l, b.d, z0 + h * 0.20), (a.l, a.d, z0 + h * 0.20)],
+                         Color(red: 0.10, green: 0.10, blue: 0.10))
+                }
+            }
             if o.type == "car" {
+                // Dark lower skirt / wheel-arch shadow line.
+                fill([(a.l, a.d, 0), (b.l, b.d, 0),
+                      (b.l, b.d, h * 0.20), (a.l, a.d, h * 0.20)],
+                     .black.opacity(0.35))
                 // Glass band around the cabin; red tail strip on the
                 // face pointing back at the camera.
                 fill([(a.l, a.d, h * 0.60), (b.l, b.d, h * 0.60),
                       (b.l, b.d, h * 0.86), (a.l, a.d, h * 0.86)],
                      Color(red: 0.07, green: 0.09, blue: 0.13).opacity(0.95))
                 if face.nd < -0.7 {
+                    // Tail-light strip + number-plate hint on the
+                    // face pointing back at the camera.
                     fill([(a.l, a.d, h * 0.44), (b.l, b.d, h * 0.44),
                           (b.l, b.d, h * 0.56), (a.l, a.d, h * 0.56)],
                          Color(red: 0.78, green: 0.16, blue: 0.16))
+                    let midL = (a.l + b.l) / 2, midD = (a.d + b.d) / 2
+                    let plateW = 0.22
+                    let ex = b.l - a.l, ey = b.d - a.d
+                    let el = max(0.001, hypot(ex, ey))
+                    let ux2 = ex / el, uy2 = ey / el
+                    fill([(midL - ux2 * plateW, midD - uy2 * plateW, h * 0.30),
+                          (midL + ux2 * plateW, midD + uy2 * plateW, h * 0.30),
+                          (midL + ux2 * plateW, midD + uy2 * plateW, h * 0.42),
+                          (midL - ux2 * plateW, midD - uy2 * plateW, h * 0.42)],
+                         Color(red: 0.92, green: 0.93, blue: 0.94).opacity(0.9))
+                }
+                if face.nd > 0.7 {
+                    // Headlights on the far-facing end.
+                    fill([(a.l, a.d, h * 0.42), (b.l, b.d, h * 0.42),
+                          (b.l, b.d, h * 0.54), (a.l, a.d, h * 0.54)],
+                         Color(red: 1, green: 0.95, blue: 0.80).opacity(0.9))
                 }
             }
         }
@@ -525,6 +649,35 @@ enum ReverseCameraRenderer {
                  d: centreD + ($0.d - centreD) * 0.55, z: h + 0.01)
             }
             fill(inset, Color(red: 0.09, green: 0.12, blue: 0.17).opacity(0.95))
+            // Wheels: dark blocks at the footprint corners, drawn
+            // last so they read against body and ground alike.
+            for corner in corners {
+                let wl = centreL + (corner.l - centreL) * 0.86
+                let wd = centreD + (corner.d - centreD) * 0.86
+                let half = 0.16
+                fill([(wl - half, wd - half, 0), (wl + half, wd - half, 0),
+                      (wl + half, wd + half, 0), (wl - half, wd + half, 0)],
+                     .black.opacity(0.45))
+                fill([(wl - half, wd - half, 0.34), (wl + half, wd - half, 0.34),
+                      (wl + half, wd + half, 0.34), (wl - half, wd + half, 0.34)],
+                     Color(red: 0.08, green: 0.08, blue: 0.09))
+            }
+        } else if o.type == "hedge" {
+            // Foliage blobs on top so it does not read as a green box.
+            for i in 0..<5 {
+                let t = Double(i) / 4
+                let bl = corners[0].l + (corners[2].l - corners[0].l) * t
+                let bd = corners[0].d + (corners[2].d - corners[0].d) * t
+                let depth = cam(bl, bd, h).z
+                guard depth >= minDepth else { continue }
+                let centre = CGPoint(x: cx + focal * bl / depth,
+                                     y: cy - focal * cam(bl, bd, h).y / depth)
+                let r = focal * 0.42 / depth
+                context.fill(Path(ellipseIn: CGRect(
+                    x: centre.x - r, y: centre.y - r * 0.8,
+                    width: r * 2, height: r * 1.6)),
+                    with: .color(RGB(r: 0.23, g: 0.44, b: 0.19).color()))
+            }
         } else if o.type == "island" {
             let inset = corners.map {
                 (l: centreL + ($0.l - centreL) * 0.82,
@@ -553,12 +706,27 @@ enum ReverseCameraRenderer {
                                             y: base.y - h * 0.10,
                                             width: hw * 3, height: h * 0.2)),
                      with: .color(.black.opacity(0.30)))
+        // Square base plate in perspective (trapezoid).
+        var plate = Path()
+        plate.move(to: CGPoint(x: base.x - hw * 1.45, y: base.y + h * 0.05))
+        plate.addLine(to: CGPoint(x: base.x + hw * 1.45, y: base.y + h * 0.05))
+        plate.addLine(to: CGPoint(x: base.x + hw * 1.05, y: base.y - h * 0.06))
+        plate.addLine(to: CGPoint(x: base.x - hw * 1.05, y: base.y - h * 0.06))
+        plate.closeSubpath()
+        context.fill(plate, with: .color(baseColor(of: o).color(0.72)))
         var body = Path()
         body.move(to: CGPoint(x: base.x - hw, y: base.y))
         body.addLine(to: CGPoint(x: base.x + hw, y: base.y))
         body.addLine(to: CGPoint(x: base.x, y: base.y - h))
         body.closeSubpath()
         context.fill(body, with: .color(baseColor(of: o).color()))
+        // Shaded right flank.
+        var flank = Path()
+        flank.move(to: CGPoint(x: base.x, y: base.y - h))
+        flank.addLine(to: CGPoint(x: base.x + hw, y: base.y))
+        flank.addLine(to: CGPoint(x: base.x, y: base.y))
+        flank.closeSubpath()
+        context.fill(flank, with: .color(.black.opacity(0.16)))
         var band = Path()
         let y0 = base.y - h * 0.38, y1 = base.y - h * 0.58
         let w0 = hw * 0.62, w1 = hw * 0.42
@@ -622,13 +790,15 @@ enum ReverseCameraRenderer {
     ) {
         // Rear-corner trajectories: advance the rear axle backwards at
         // the current steer angle with the shared bicycle model.
+        // Fine steps (0.08 m) keep the curve silky at full lock.
         let vehicle = s.vehicle
         var pose = Kinematics.centerToRear(x: s.carCentre.x, y: s.carCentre.y,
                                            angle: s.carAngle, vehicle: vehicle)
-        let step = 0.12
+        let step = 0.08
+        let samples = 42 // 3.36 m of guide
         var left: [(l: Double, d: Double)] = []
         var right: [(l: Double, d: Double)] = []
-        for _ in 0...28 {
+        for _ in 0...samples {
             let centre = Kinematics.bodyCenter(pose, vehicle: vehicle)
             let ux = cos(pose.theta), uy = sin(pose.theta)
             let rx = -uy, ry = ux
@@ -647,44 +817,84 @@ enum ReverseCameraRenderer {
             .map { (l: $0.l, d: $0.d, z: 0.01) }
         fill(fillPoints, .white.opacity(0.05))
 
-        func guideColor(travelled: Double) -> Color {
-            if travelled <= 0.7 { return Color(red: 0.96, green: 0.26, blue: 0.21) }
-            if travelled <= 1.7 { return Color(red: 1.0, green: 0.76, blue: 0.03) }
-            return Color(red: 0.30, green: 0.80, blue: 0.36)
+        // Distance bands behind the bumper: red < 0.7 m (stop),
+        // yellow 0.7-1.7 m (caution), green beyond.
+        let bands: [(limit: Double, color: Color)] = [
+            (0.7, Color(red: 0.96, green: 0.26, blue: 0.21)),
+            (1.7, Color(red: 1.0, green: 0.76, blue: 0.03)),
+            (.infinity, Color(red: 0.30, green: 0.80, blue: 0.36))]
+        func bandIndex(travelled: Double) -> Int {
+            travelled <= 0.7 ? 0 : (travelled <= 1.7 ? 1 : 2)
         }
-        func strokeSegment(_ a: (l: Double, d: Double),
-                           _ b: (l: Double, d: Double),
-                           travelled: Double) {
-            let screen = project([cam(a.l, a.d, 0.01), cam(b.l, b.d, 0.01)])
-            guard screen.count == 2 else { return }
-            var path = Path()
-            path.move(to: screen[0])
-            path.addLine(to: screen[1])
-            let depth = max(minDepth, cam(b.l, b.d, 0.01).z)
-            let lineWidth = max(2.2, min(6.0, 0.05 * focal / depth))
-            if s.night {
-                context.stroke(path,
-                               with: .color(guideColor(travelled: travelled)
-                                   .opacity(0.28)),
-                               style: StrokeStyle(lineWidth: CGFloat(lineWidth * 2.4),
-                                                  lineCap: .round))
-            }
-            context.stroke(path,
-                           with: .color(guideColor(travelled: travelled)
-                               .opacity(0.95)),
-                           style: StrokeStyle(lineWidth: CGFloat(lineWidth),
-                                              lineCap: .round))
+        func screenPoint(_ p: (l: Double, d: Double)) -> CGPoint? {
+            let pts = project([cam(p.l, p.d, 0.01)])
+            return pts.count == 1 ? pts[0] : nil
         }
+        // One path per band per side: fewer strokes, no segment seams,
+        // and the dark underlay keeps lines readable on pale concrete.
         for points in [left, right] {
-            for i in 0..<(points.count - 1) {
-                strokeSegment(points[i], points[i + 1],
-                              travelled: Double(i + 1) * step)
+            for band in bands.indices {
+                var path = Path()
+                var started = false
+                var midDepth = 1.0
+                for i in 0..<(points.count - 1) {
+                    let travelled = Double(i + 1) * step
+                    guard bandIndex(travelled: travelled) == band,
+                          let a = screenPoint(points[i]),
+                          let b = screenPoint(points[i + 1]) else {
+                        started = false
+                        continue
+                    }
+                    if !started { path.move(to: a); started = true }
+                    path.addLine(to: b)
+                    midDepth = max(minDepth, cam(points[i + 1].l,
+                                                 points[i + 1].d, 0.01).z)
+                }
+                guard started else { continue }
+                let lineWidth = max(2.4, min(6.5, 0.055 * focal / midDepth))
+                context.stroke(path, with: .color(.black.opacity(0.45)),
+                               style: StrokeStyle(
+                                   lineWidth: CGFloat(lineWidth + 2.2),
+                                   lineCap: .round, lineJoin: .round))
+                if s.night {
+                    context.stroke(path,
+                                   with: .color(bands[band].color.opacity(0.30)),
+                                   style: StrokeStyle(
+                                       lineWidth: CGFloat(lineWidth * 2.6),
+                                       lineCap: .round, lineJoin: .round))
+                }
+                context.stroke(path,
+                               with: .color(bands[band].color.opacity(0.97)),
+                               style: StrokeStyle(
+                                   lineWidth: CGFloat(lineWidth),
+                                   lineCap: .round, lineJoin: .round))
             }
         }
-        // Distance bars across the guides at 0.7 / 1.7 / 3.1 m.
-        for index in [6, 14, 26] where index < left.count {
-            strokeSegment(left[index], right[index],
-                          travelled: Double(index) * step)
+        // Distance bars + labels at 0.7 / 1.7 / 3.1 m behind bumper.
+        for (index, label) in [(9, "0.7m"), (21, "1.7m"), (39, "3.1m")]
+        where index < left.count {
+            guard let a = screenPoint(left[index]),
+                  let b = screenPoint(right[index]) else { continue }
+            var bar = Path()
+            bar.move(to: a); bar.addLine(to: b)
+            let color = bands[bandIndex(travelled: Double(index) * step)].color
+            context.stroke(bar, with: .color(.black.opacity(0.45)),
+                           style: StrokeStyle(lineWidth: 5.2, lineCap: .round))
+            context.stroke(bar, with: .color(color.opacity(0.97)),
+                           style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
+            // Label just outside the right guide, dark chip behind.
+            let labelPoint = CGPoint(x: b.x + 16, y: b.y)
+            let text = Text(label).font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.white)
+            let resolved = context.resolve(text)
+            let textSize = resolved.measure(in: CGSize(width: 60, height: 20))
+            let chip = CGRect(x: labelPoint.x - textSize.width / 2 - 4,
+                              y: labelPoint.y - textSize.height / 2 - 2,
+                              width: textSize.width + 8,
+                              height: textSize.height + 4)
+            context.fill(Path(roundedRect: chip, cornerRadius: 5),
+                         with: .color(.black.opacity(0.45)))
+            context.draw(resolved, at: labelPoint)
         }
     }
 
