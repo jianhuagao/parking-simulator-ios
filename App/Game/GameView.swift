@@ -126,7 +126,7 @@ struct GameView: View {
 
     private var hintBanner: some View {
         VStack {
-            Spacer().frame(height: insets.top + 64)
+            Spacer().frame(height: insets.top + 84)
             HStack(spacing: 10) {
                 Image(systemName: "flag.checkered")
                     .foregroundStyle(Theme.accent)
@@ -139,7 +139,10 @@ struct GameView: View {
             .padding(.vertical, 12)
             .glassPanel(cornerRadius: 18)
             .padding(.horizontal, 24)
-            .onTapGesture { withAnimation { showHint = false } }
+            .onTapGesture {
+                Haptics.shared.buttonTap()
+                withAnimation { showHint = false }
+            }
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -148,7 +151,7 @@ struct GameView: View {
 
     private var stageToast: some View {
         VStack {
-            Spacer().frame(height: insets.top + 64)
+            Spacer().frame(height: insets.top + 84)
             Label(session.stageHint ?? String(localized: "game.stageComplete"),
                   systemImage: "checkmark.circle.fill")
                 .font(.headline)
@@ -331,12 +334,13 @@ struct GameView: View {
                                prominent: Bool = false, compact: Bool = false,
                                action: @escaping () -> Void) -> some View {
         Button {
-            Haptics.shared.uiTap()
+            Haptics.shared.buttonTap()
             action()
         } label: {
             Label(titleKey, systemImage: systemImage)
                 .font(.headline)
                 .frame(maxWidth: .infinity, minHeight: compact ? 46 : 52)
+                .contentShape(.rect)
                 .foregroundStyle(prominent ? Theme.asphaltDeep : Theme.paint)
                 .background {
                     if prominent {
@@ -572,6 +576,14 @@ private struct GameHUDView: View {
             HStack(alignment: .top, spacing: 10) {
                 topCluster
                 Spacer()
+                // Top-right wheel indicator. Hidden only when the top
+                // panel is expanded in portrait (panel + wheel overflow
+                // the width); landscape has room, so it stays.
+                if landscape || !topExpanded {
+                    SteeringWheelIndicator(session: session,
+                                           steeringMode: appState.steeringMode)
+                        .transition(.opacity)
+                }
             }
             Spacer()
             HStack(alignment: .bottom, spacing: 12) {
@@ -609,11 +621,16 @@ private struct GameHUDView: View {
                 }
                 .transition(.opacity)
             }
+            // Hidden while expanded: panel + toggle overflow portrait
+            // width and shove the bottom controls sideways.
+            if !topExpanded {
             roundButton(systemImage: appState.cameraMode == .follow
                             ? "scope" : "arrow.up.left.and.arrow.down.right",
                         label: "a11y.cameraMode") {
                 appState.cameraMode = appState.cameraMode == .follow ? .fit : .follow
                 if appState.cameraMode == .follow { session.snapCamera() }
+            }
+            .transition(.opacity)
             }
         }
     }
@@ -632,6 +649,7 @@ private struct GameHUDView: View {
                 }
                 Spacer(minLength: 8)
                 Button {
+                    Haptics.shared.buttonTap()
                     withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
                         topExpanded = false
                     }
@@ -639,6 +657,7 @@ private struct GameHUDView: View {
                     Image(systemName: "chevron.up")
                         .font(.headline)
                         .frame(width: 36, height: 36)
+                        .contentShape(.circle)
                 }
                 .buttonStyle(.glass)
                 .accessibilityLabel("a11y.collapseTopBar")
@@ -672,13 +691,14 @@ private struct GameHUDView: View {
     private func roundButton(systemImage: String, label: LocalizedStringKey,
                              action: @escaping () -> Void) -> some View {
         Button {
-            Haptics.shared.uiTap()
+            Haptics.shared.buttonTap()
             action()
         } label: {
             Image(systemName: systemImage)
                 .font(.headline)
                 .foregroundStyle(Theme.paint)
                 .frame(width: 44, height: 44)
+                .contentShape(.circle)
         }
         .buttonStyle(.glass)
         .accessibilityLabel(label)
@@ -687,12 +707,13 @@ private struct GameHUDView: View {
     private func panelButton(titleKey: LocalizedStringKey, systemImage: String,
                              action: @escaping () -> Void) -> some View {
         Button {
-            Haptics.shared.uiTap()
+            Haptics.shared.buttonTap()
             action()
         } label: {
             Label(titleKey, systemImage: systemImage)
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 40)
+                .contentShape(.rect)
         }
         .buttonStyle(.glass)
     }
@@ -719,7 +740,9 @@ private struct GameHUDView: View {
             case .buttons:
                 SteerButtons(session: session, buttonSize: landscape ? 72 : 62)
             }
-            SteerIndicator(steer: session.displaySteer, maxSteer: session.maxSteer)
+            // Subview reads displaySteer itself so angle changes redraw
+            // only the bar (+ top-right wheel), not the whole HUD body.
+            SteerIndicatorBar(session: session)
                 .frame(width: landscape ? 142 : 124)
         }
     }
@@ -737,5 +760,15 @@ private struct GameHUDView: View {
                 session.gasHeld = $0
             }
         }
+    }
+}
+
+/// Wrapper so `displaySteer` is read in this leaf view, keeping
+/// per-frame steering updates out of the HUD body's observation set.
+private struct SteerIndicatorBar: View {
+    var session: GameSession
+
+    var body: some View {
+        SteerIndicator(steer: session.displaySteer, maxSteer: session.maxSteer)
     }
 }

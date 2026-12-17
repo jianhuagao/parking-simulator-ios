@@ -57,6 +57,7 @@ struct CustomLevelsView: View {
         .confirmationDialog("custom.deleteTitle", isPresented: deleteBinding,
                             titleVisibility: .visible) {
             Button("custom.delete", role: .destructive) {
+                Haptics.shared.buttonTap()
                 if let level = pendingDelete {
                     appState.deleteCustomLevel(id: level.id)
                 }
@@ -95,7 +96,7 @@ struct CustomLevelsView: View {
     private func actionButton(titleKey: LocalizedStringKey, systemImage: String,
                               action: @escaping () -> Void) -> some View {
         Button {
-            Haptics.shared.uiTap()
+            Haptics.shared.buttonTap()
             action()
         } label: {
             Label(titleKey, systemImage: systemImage)
@@ -110,7 +111,7 @@ struct CustomLevelsView: View {
 
     private var createEditorButton: some View {
         Button {
-            Haptics.shared.uiTap()
+            Haptics.shared.buttonTap()
             appState.path.append(.editor(.new))
         } label: {
             HStack(spacing: 14) {
@@ -166,11 +167,13 @@ struct CustomLevelsView: View {
         }
         .contextMenu {
             Button {
+                Haptics.shared.buttonTap()
                 appState.path.append(.game(source: .custom, levelId: level.id))
             } label: {
                 Label("custom.play", systemImage: "play.fill")
             }
             Button {
+                Haptics.shared.buttonTap()
                 appState.path.append(.editor(.custom(levelId: level.id)))
             } label: {
                 Label("editor.edit", systemImage: "hammer.fill")
@@ -182,11 +185,13 @@ struct CustomLevelsView: View {
                 Label("editor.duplicate", systemImage: "plus.square.on.square")
             }
             Button {
+                Haptics.shared.buttonTap()
                 export(level)
             } label: {
                 Label("custom.export", systemImage: "square.and.arrow.up")
             }
             Button(role: .destructive) {
+                Haptics.shared.buttonTap()
                 pendingDelete = level
             } label: {
                 Label("custom.delete", systemImage: "trash.fill")
@@ -195,6 +200,7 @@ struct CustomLevelsView: View {
         .overlay(alignment: .topTrailing) {
             Menu {
                 Button {
+                    Haptics.shared.buttonTap()
                     appState.path.append(.editor(.custom(levelId: level.id)))
                 } label: {
                     Label("editor.edit", systemImage: "hammer.fill")
@@ -206,11 +212,13 @@ struct CustomLevelsView: View {
                     Label("editor.duplicate", systemImage: "plus.square.on.square")
                 }
                 Button {
+                    Haptics.shared.buttonTap()
                     export(level)
                 } label: {
                     Label("custom.export", systemImage: "square.and.arrow.up")
                 }
                 Button(role: .destructive) {
+                    Haptics.shared.buttonTap()
                     pendingDelete = level
                 } label: {
                     Label("custom.delete", systemImage: "trash.fill")
@@ -220,7 +228,11 @@ struct CustomLevelsView: View {
                     .font(.title3)
                     .foregroundStyle(Theme.paint)
                     .frame(width: 44, height: 44)
+                    .contentShape(.rect)
             }
+            .simultaneousGesture(TapGesture().onEnded {
+                Haptics.shared.buttonTap()
+            })
             .accessibilityLabel("a11y.levelActions")
         }
     }
@@ -243,7 +255,10 @@ struct CustomLevelsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("common.cancel") { showPaste = false }
+                    Button("common.cancel") {
+                        Haptics.shared.buttonTap()
+                        showPaste = false
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("custom.import") {

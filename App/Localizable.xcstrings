@@ -1350,13 +1350,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "地图编辑器需要横屏使用。如已横放手机仍显示此页，请关闭方向锁定后重试。"
+            "value": "地图编辑器需要横屏使用，请将手机横过来。如已横放仍显示此页，请关闭方向锁定后重试。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The level editor needs landscape. If the phone is already sideways, turn off rotation lock and try again."
+            "value": "The level editor needs landscape. Please rotate your phone. If it is already sideways, turn off rotation lock and try again."
           }
         }
       }
@@ -1996,13 +1996,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "刹车/倒车"
+            "value": "倒车"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Brake/Rev"
+            "value": "Reverse"
           }
         }
       }
@@ -2037,6 +2037,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gas"
+          }
+        }
+      }
+    },
+    "game.lil6": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "理他们干嘛~"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "理他们干嘛~"
           }
         }
       }
@@ -2738,6 +2755,23 @@
         }
       }
     },
+    "settings.buttonHaptics": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按钮震动"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Button haptics"
+          }
+        }
+      }
+    },
     "settings.camera": {
       "extractionState": "manual",
       "localizations": {
@@ -2836,6 +2870,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Feedback"
+          }
+        }
+      }
+    },
+    "settings.github": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub Repository"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub 仓库"
           }
         }
       }
@@ -3006,40 +3057,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Version"
-          }
-        }
-      }
-    },
-    "settings.github": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GitHub Repository"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GitHub 仓库"
-          }
-        }
-      }
-    },
-    "game.lil6": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "理他们干嘛~"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "理他们干嘛~"
           }
         }
       }

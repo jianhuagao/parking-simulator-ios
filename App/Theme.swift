@@ -151,7 +151,10 @@ struct MenuButton: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.shared.buttonTap()
+            action()
+        } label: {
             HStack(spacing: 14) {
                 Image(systemName: systemImage)
                     .font(.title2.weight(.semibold))

@@ -7,6 +7,8 @@ final class Haptics {
     static let shared = Haptics()
 
     var enabled = true
+    /// Button-tap feedback sub-switch; only matters while `enabled`.
+    var buttonEnabled = true
 
     private let light = UIImpactFeedbackGenerator(style: .light)
     private let medium = UIImpactFeedbackGenerator(style: .medium)
@@ -68,6 +70,15 @@ final class Haptics {
     func editorTick() {
         guard enabled else { return }
         light.impactOccurred(intensity: 0.35)
+        light.prepare()
+    }
+
+    /// Button press feedback: a light impact, distinct from uiTap's
+    /// selection tick. Gated by the master switch and the button
+    /// sub-switch, so either one off silences buttons only / all.
+    func buttonTap() {
+        guard enabled, buttonEnabled else { return }
+        light.impactOccurred(intensity: 0.55)
         light.prepare()
     }
 

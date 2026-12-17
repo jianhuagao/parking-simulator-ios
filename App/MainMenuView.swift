@@ -28,6 +28,24 @@ struct MainMenuView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .task(id: appState.vehicle.id) {
+            // Prewarm level thumbnails while the user sits on the home
+            // screen: first entry into level select used to pay every
+            // visible card's scene draw + tinted-sprite generation +
+            // sprite decode inside the navigation transition. One
+            // thumbnail per frame-ish slice, after a short delay so the
+            // home screen's own first frames stay clean; cancelled when
+            // leaving home or switching vehicle.
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            ThumbnailCache.shared.prewarmSprites(vehicle: appState.vehicle)
+            for level in appState.builtinLevels + appState.sampleLevels
+                + appState.customLevels {
+                guard !Task.isCancelled else { return }
+                ThumbnailCache.shared.render(level: level, vehicle: appState.vehicle)
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        }
     }
 
     private var header: some View {
@@ -49,7 +67,7 @@ struct MainMenuView: View {
 
     private var vehicleChip: some View {
         Button {
-            Haptics.shared.uiTap()
+            Haptics.shared.buttonTap()
             appState.path.append(.garage)
         } label: {
             HStack(spacing: 14) {
@@ -106,8 +124,7 @@ struct MainMenuView: View {
     }
 
     private func go(_ route: Route) {
-        Haptics.shared.enabled = appState.hapticsEnabled
-        Haptics.shared.uiTap()
+        // MenuButton already fired the button haptic.
         appState.path.append(route)
     }
 }

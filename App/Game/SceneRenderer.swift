@@ -808,26 +808,102 @@ enum SceneRenderer {
 
 // MARK: - Level thumbnail (static Canvas, web renderPreview equivalent)
 
-struct LevelThumbnail: View {
+/// Rendered-thumbnail cache. Drawing a thumbnail cold is the expensive
+/// part of first entering level select: full scene Canvas + first-time
+/// tinted parked-car sprites (full-size multiply renders) + first sprite
+/// decode, times every visible card, all inside the navigation
+/// transition. Rendering each thumbnail once to an image (prewarmed from
+/// the home screen, see MainMenuView) makes level select a plain image
+/// grid; re-entry and scrolling never redraw a scene.
+@MainActor
+final class ThumbnailCache {
+    static let shared = ThumbnailCache()
+    private let cache = NSCache<NSString, UIImage>()
+
+    private init() {
+        cache.countLimit = 64
+    }
+
+    private func key(level: Level, vehicle: Vehicle) -> NSString {
+        // updatedAt changes on every custom-level save; item count guards
+        // same-timestamp edits. Built-ins are immutable.
+        "\(level.id)|\(level.updatedAt ?? "")|\(level.items.count)|\(vehicle.id)" as NSString
+    }
+
+    func cached(level: Level, vehicle: Vehicle) -> UIImage? {
+        cache.object(forKey: key(level: level, vehicle: vehicle))
+    }
+
+    /// Render (or fetch) the thumbnail image. 512×384 px matches the
+    /// largest card at retina-ish density without paying full 3×.
+    @discardableResult
+    func render(level: Level, vehicle: Vehicle) -> UIImage? {
+        let key = key(level: level, vehicle: vehicle)
+        if let hit = cache.object(forKey: key) { return hit }
+        let renderer = ImageRenderer(content:
+            LevelThumbnailCanvas(level: level, vehicle: vehicle)
+                .frame(width: 512, height: 384))
+        renderer.scale = 1
+        guard let image = renderer.uiImage else { return nil }
+        cache.setObject(image, forKey: key)
+        return image
+    }
+
+    /// Warm the sprite/tint caches a thumbnail (and the game) will need,
+    /// so first decode + shadow silhouette don't land on a transition.
+    func prewarmSprites(vehicle: Vehicle) {
+        _ = SpriteCache.shared.image(vehicleId: vehicle.id, tintHex: nil)
+        _ = SpriteCache.shared.image(vehicleId: vehicle.id, tintHex: "#000000")
+    }
+}
+
+/// The raw scene Canvas; only built when a thumbnail actually renders,
+/// so cached cards never pay ScenarioBuilder either.
+private struct LevelThumbnailCanvas: View {
     let level: Level
     let vehicle: Vehicle
-    private let scenario: Scenario
-
-    init(level: Level, vehicle: Vehicle) {
-        self.level = level
-        self.vehicle = vehicle
-        self.scenario = ScenarioBuilder.build(level, vehicle: vehicle)
-    }
 
     var body: some View {
         Canvas { context, size in
             let snapshot = SceneSnapshot(
-                level: level, scenario: scenario, vehicle: vehicle,
+                level: level,
+                scenario: ScenarioBuilder.build(level, vehicle: vehicle),
+                vehicle: vehicle,
                 carCentre: Vec2(x: level.start.x, y: level.start.y),
                 carAngle: level.start.angle)
             SceneRenderer.draw(context: context, size: size, snapshot: snapshot,
                                viewport: CGRect(origin: .zero, size: size))
         }
+    }
+}
+
+struct LevelThumbnail: View {
+    let level: Level
+    let vehicle: Vehicle
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                // Not prewarmed (e.g. custom level): asphalt placeholder
+                // for a frame, render off the transition, then swap in.
+                Theme.asphaltDeep
+            }
+        }
+        .clipped()
         .accessibilityHidden(true)
+        .task(id: "\(level.id)|\(level.updatedAt ?? "")|\(vehicle.id)") {
+            if let hit = ThumbnailCache.shared.cached(level: level, vehicle: vehicle) {
+                image = hit
+                return
+            }
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            image = ThumbnailCache.shared.render(level: level, vehicle: vehicle)
+        }
     }
 }

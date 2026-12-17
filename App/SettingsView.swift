@@ -49,6 +49,9 @@ struct SettingsView: View {
                 Toggle(isOn: $appState.hapticsEnabled) {
                     Label("settings.haptics", systemImage: "waveform.path")
                 }
+                Toggle(isOn: $appState.buttonHapticsEnabled) {
+                    Label("settings.buttonHaptics", systemImage: "hand.tap.fill")
+                }
                 Toggle(isOn: $appState.soundEnabled) {
                     Label("settings.sound", systemImage: "speaker.wave.2.fill")
                 }
@@ -64,6 +67,7 @@ struct SettingsView: View {
                     }
                 } else {
                     Button {
+                        Haptics.shared.buttonTap()
                         appState.path.append(.garage)
                     } label: {
                         HStack {
@@ -75,6 +79,7 @@ struct SettingsView: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.tertiary)
                         }
+                        .contentShape(.rect)
                     }
                     .foregroundStyle(.primary)
                 }
@@ -89,7 +94,11 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
+                    .contentShape(.rect)
                 }
+                .simultaneousGesture(TapGesture().onEnded {
+                    Haptics.shared.buttonTap()
+                })
                 LabeledContent("settings.version") {
                     Text(verbatim: Bundle.main.infoDictionary?["CFBundleShortVersionString"]
                          as? String ?? "1.0")
@@ -104,7 +113,10 @@ struct SettingsView: View {
         .toolbar {
             if embedded {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("common.done") { dismiss() }
+                    Button("common.done") {
+                        Haptics.shared.buttonTap()
+                        dismiss()
+                    }
                 }
             }
         }
@@ -112,8 +124,22 @@ struct SettingsView: View {
             Haptics.shared.enabled = enabled
             if enabled { Haptics.shared.uiTap() }
         }
+        .onChange(of: appState.buttonHapticsEnabled) { _, enabled in
+            Haptics.shared.buttonEnabled = enabled
+            if enabled { Haptics.shared.buttonTap() }
+        }
         .onChange(of: appState.soundEnabled) { _, enabled in
             SoundEngine.shared.setEnabled(enabled)
+            Haptics.shared.buttonTap()
+        }
+        .onChange(of: appState.sensorsEnabled) { _, _ in
+            Haptics.shared.buttonTap()
+        }
+        .onChange(of: appState.steeringMode) { _, _ in
+            Haptics.shared.buttonTap()
+        }
+        .onChange(of: appState.cameraMode) { _, _ in
+            Haptics.shared.buttonTap()
         }
     }
 }

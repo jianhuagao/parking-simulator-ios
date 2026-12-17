@@ -29,6 +29,7 @@ struct LevelSelectView: View {
 
     private var vehicleBanner: some View {
         Button {
+            Haptics.shared.buttonTap()
             appState.path.append(.garage)
         } label: {
             HStack(spacing: 10) {
@@ -66,16 +67,17 @@ struct LevelSelectView: View {
                         LevelCard(level: level, vehicle: appState.vehicle,
                                   record: appState.record(levelId: level.id,
                                                           vehicleId: appState.vehicle.id)) {
-                            Haptics.shared.uiTap()
                             appState.path.append(.game(source: source, levelId: level.id))
                         }
                         .contextMenu {
                             Button {
+                                Haptics.shared.buttonTap()
                                 appState.path.append(.game(source: source, levelId: level.id))
                             } label: {
                                 Label("custom.play", systemImage: "play.fill")
                             }
                             Button {
+                                Haptics.shared.buttonTap()
                                 appState.path.append(
                                     .editor(.copy(source: source, levelId: level.id)))
                             } label: {
@@ -104,7 +106,10 @@ struct LevelCard: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.shared.buttonTap()
+            action()
+        } label: {
             VStack(alignment: .leading, spacing: 10) {
                 LevelThumbnail(level: level, vehicle: vehicle)
                     .aspectRatio(4 / 3, contentMode: .fit)

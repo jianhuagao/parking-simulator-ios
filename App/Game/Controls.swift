@@ -124,13 +124,12 @@ struct HoldButton<Content: View>: View {
     }
 }
 
-/// Draggable steering wheel. Rotation is accumulated from touch angle around
-/// the hub and clamped to ±GameSession.wheelLock; the session springs it
-/// back to centre on release.
-struct SteeringWheel: View {
-    @Bindable var session: GameSession
-    var diameter: CGFloat = 148
-    @State private var lastTouchAngle: Double?
+/// Pure steering-wheel visual (rim, spokes, top marker, hub) shared by the
+/// draggable control and the small top-right indicator, so both always
+/// look identical. `angle` is the wheel rotation in radians.
+struct SteeringWheelVisual: View {
+    var angle: Double
+    var diameter: CGFloat
 
     var body: some View {
         ZStack {
@@ -151,7 +150,7 @@ struct SteeringWheel: View {
                     .frame(width: diameter * 0.09, height: diameter * 0.09)
                     .offset(y: -diameter * 0.44)
             }
-            .rotationEffect(.radians(session.wheelAngle))
+            .rotationEffect(.radians(angle))
             Circle()
                 .fill(Theme.paint.opacity(0.92))
                 .frame(width: diameter * 0.30, height: diameter * 0.30)
@@ -161,6 +160,47 @@ struct SteeringWheel: View {
         }
         .frame(width: diameter, height: diameter)
         .glassPanel(cornerRadius: diameter / 2)
+    }
+}
+
+/// Small non-interactive steering-wheel indicator for the HUD top-right.
+/// Its own view so per-frame angle changes redraw only this 56pt wheel,
+/// not the whole HUD: the angle is read here, never in the parent body.
+/// Wheel mode mirrors the control wheel exactly; buttons mode maps the
+/// front-wheel angle onto the same ±wheelLock travel.
+struct SteeringWheelIndicator: View {
+    var session: GameSession
+    var steeringMode: SteeringMode
+    var diameter: CGFloat = 56
+
+    private var angle: Double {
+        switch steeringMode {
+        case .wheel:
+            return session.wheelAngle
+        case .buttons:
+            let frac = session.maxSteer > 0
+                ? min(1, max(-1, session.displaySteer / session.maxSteer)) : 0
+            return frac * GameSession.wheelLock
+        }
+    }
+
+    var body: some View {
+        SteeringWheelVisual(angle: angle, diameter: diameter)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Draggable steering wheel. Rotation is accumulated from touch angle around
+/// the hub and clamped to ±GameSession.wheelLock; the session springs it
+/// back to centre on release.
+struct SteeringWheel: View {
+    @Bindable var session: GameSession
+    var diameter: CGFloat = 148
+    @State private var lastTouchAngle: Double?
+
+    var body: some View {
+        SteeringWheelVisual(angle: session.wheelAngle, diameter: diameter)
         .overlay {
             // Touch layer covers the whole wheel square, above the visual.
             TouchCapture { point in

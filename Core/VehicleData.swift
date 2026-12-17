@@ -2,16 +2,16 @@
 
 extension Vehicles {
     static let table: [Vehicle] = [
-        Vehicle(id: "hatchback", label: "紧凑两厢", ref: "默认车型", bodyType: "hatch", length: 4.38, width: 1.83, wheelbase: 2.7, rearOverhang: 0.78, track: 1.56, maxSteerDeg: 35, tireLen: 0.64, tireWid: 0.22, spriteBodyFrac: 0.92),
-        Vehicle(id: "mini", label: "小型车", ref: "MINI Cooper 三门", bodyType: "hatch", length: 3.876, width: 1.744, wheelbase: 2.495, rearOverhang: 0.62, track: 1.5, maxSteerDeg: 38, tireLen: 0.6, tireWid: 0.205, spriteBodyFrac: 0.85),
-        Vehicle(id: "sylphy", label: "A级车", ref: "日产轩逸", bodyType: "sedan", length: 4.652, width: 1.815, wheelbase: 2.712, rearOverhang: 1.02, track: 1.55, maxSteerDeg: 35, tireLen: 0.65, tireWid: 0.215, spriteBodyFrac: 0.87),
-        Vehicle(id: "s60", label: "B级车", ref: "沃尔沃 S60", bodyType: "sedan", length: 4.778, width: 1.85, wheelbase: 2.872, rearOverhang: 1.03, track: 1.6, maxSteerDeg: 35, tireLen: 0.66, tireWid: 0.225, spriteBodyFrac: 0.88),
-        Vehicle(id: "bmw530li", label: "C级车", ref: "宝马 530Li", bodyType: "sedan", length: 5.175, width: 1.9, wheelbase: 3.105, rearOverhang: 1.1, track: 1.64, maxSteerDeg: 34, tireLen: 0.69, tireWid: 0.245, spriteBodyFrac: 0.86),
-        Vehicle(id: "maybach", label: "D级车", ref: "迈巴赫 S 级", bodyType: "sedan", length: 5.469, width: 1.921, wheelbase: 3.396, rearOverhang: 1.2, track: 1.67, maxSteerDeg: 33, tireLen: 0.71, tireWid: 0.255, spriteBodyFrac: 0.88),
-        Vehicle(id: "xc60", label: "中型SUV", ref: "沃尔沃 XC60", bodyType: "suv", length: 4.708, width: 1.902, wheelbase: 2.865, rearOverhang: 1, track: 1.65, maxSteerDeg: 35, tireLen: 0.7, tireWid: 0.255, spriteBodyFrac: 0.85),
-        Vehicle(id: "bmwx5", label: "中大型SUV", ref: "宝马 X5 长轴", bodyType: "suv", length: 5.06, width: 2.004, wheelbase: 3.105, rearOverhang: 1.02, track: 1.69, maxSteerDeg: 34, tireLen: 0.73, tireWid: 0.275, spriteBodyFrac: 0.88),
-        Vehicle(id: "gls", label: "大型SUV", ref: "奔驰 GLS", bodyType: "suv", length: 5.21, width: 2.03, wheelbase: 3.135, rearOverhang: 1.08, track: 1.72, maxSteerDeg: 32.5, tireLen: 0.75, tireWid: 0.275, spriteBodyFrac: 0.9),
-        Vehicle(id: "lexuslm", label: "MPV", ref: "雷克萨斯 LM", bodyType: "mpv", length: 5.125, width: 1.89, wheelbase: 3, rearOverhang: 1.1, track: 1.62, maxSteerDeg: 33, tireLen: 0.68, tireWid: 0.235, spriteBodyFrac: 0.82),
+        Vehicle(id: "hatchback", label: "城市两厢", ref: "默认车型", bodyType: "hatch", length: 4.38, width: 1.83, wheelbase: 2.7, rearOverhang: 0.78, track: 1.56, maxSteerDeg: 35, tireLen: 0.64, tireWid: 0.22, spriteBodyFrac: 0.92),
+        Vehicle(id: "mini", label: "小钢炮", ref: "小型三门车", bodyType: "hatch", length: 3.876, width: 1.744, wheelbase: 2.495, rearOverhang: 0.62, track: 1.5, maxSteerDeg: 38, tireLen: 0.6, tireWid: 0.205, spriteBodyFrac: 0.85),
+        Vehicle(id: "sylphy", label: "家用轿车", ref: "紧凑级轿车", bodyType: "sedan", length: 4.652, width: 1.815, wheelbase: 2.712, rearOverhang: 1.02, track: 1.55, maxSteerDeg: 35, tireLen: 0.65, tireWid: 0.215, spriteBodyFrac: 0.87),
+        Vehicle(id: "s60", label: "运动中型车", ref: "中型轿车", bodyType: "sedan", length: 4.778, width: 1.85, wheelbase: 2.872, rearOverhang: 1.03, track: 1.6, maxSteerDeg: 35, tireLen: 0.66, tireWid: 0.225, spriteBodyFrac: 0.88),
+        Vehicle(id: "bmw530li", label: "行政长轴", ref: "中大型长轴轿车", bodyType: "sedan", length: 5.175, width: 1.9, wheelbase: 3.105, rearOverhang: 1.1, track: 1.64, maxSteerDeg: 34, tireLen: 0.69, tireWid: 0.245, spriteBodyFrac: 0.86),
+        Vehicle(id: "maybach", label: "旗舰豪华", ref: "大型豪华轿车", bodyType: "sedan", length: 5.469, width: 1.921, wheelbase: 3.396, rearOverhang: 1.2, track: 1.67, maxSteerDeg: 33, tireLen: 0.71, tireWid: 0.255, spriteBodyFrac: 0.88),
+        Vehicle(id: "xc60", label: "中型 SUV", ref: "中型 SUV", bodyType: "suv", length: 4.708, width: 1.902, wheelbase: 2.865, rearOverhang: 1, track: 1.65, maxSteerDeg: 35, tireLen: 0.7, tireWid: 0.255, spriteBodyFrac: 0.85),
+        Vehicle(id: "bmwx5", label: "豪华长轴 SUV", ref: "中大型长轴 SUV", bodyType: "suv", length: 5.06, width: 2.004, wheelbase: 3.105, rearOverhang: 1.02, track: 1.69, maxSteerDeg: 34, tireLen: 0.73, tireWid: 0.275, spriteBodyFrac: 0.88),
+        Vehicle(id: "gls", label: "全尺寸 SUV", ref: "大型 SUV", bodyType: "suv", length: 5.21, width: 2.03, wheelbase: 3.135, rearOverhang: 1.08, track: 1.72, maxSteerDeg: 32.5, tireLen: 0.75, tireWid: 0.275, spriteBodyFrac: 0.9),
+        Vehicle(id: "lexuslm", label: "豪华 MPV", ref: "大型 MPV", bodyType: "mpv", length: 5.125, width: 1.89, wheelbase: 3, rearOverhang: 1.1, track: 1.62, maxSteerDeg: 33, tireLen: 0.68, tireWid: 0.235, spriteBodyFrac: 0.82),
         Vehicle(id: "lil6", label: "理貌 L6", ref: "中大型 SUV", bodyType: "suv", length: 4.925, width: 1.96, wheelbase: 2.92, rearOverhang: 1.05, track: 1.66, maxSteerDeg: 34, tireLen: 0.72, tireWid: 0.255, spriteBodyFrac: 0.91),
     ]
 }

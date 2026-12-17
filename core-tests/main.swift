@@ -459,8 +459,8 @@ do {
 
 do { // default level playable + scenario conversion
     let level = LevelCodec.newCustomLevel()
-    check(level.name == "My custom level" && level.par == 1, "default level meta")
-    check(level.bounds == Bounds(x: 0, y: 0, w: 34, h: 22), "default map")
+    check(level.name == "我的自定义关卡" && level.par == 1, "default level meta")
+    check(level.bounds == Bounds(x: 0, y: 0, w: 68, h: 44), "default map")
     check(level.background == "#474b52" && level.custom, "default bg/custom")
     check(level.target.w == 5 && level.target.h == 2.6, "default target size")
     check(level.target.angle == level.target.headings[0], "default target heading")
@@ -497,9 +497,9 @@ do { // default level playable + scenario conversion
 do { // clone
     let level = LevelCodec.newCustomLevel()
     var copy = LevelCodec.cloneLevel(level)
-    check(copy.id != level.id && copy.name == "My custom level copy", "clone new id + suffix")
+    check(copy.id != level.id && copy.name == "我的自定义关卡 copy", "clone new id + suffix")
     copy.items[0].x = 999; copy.bounds.w = 12
-    check(level.items[0].x != 999 && level.bounds.w == 34, "clone deep copy")
+    check(level.items[0].x != 999 && level.bounds.w == 68, "clone deep copy")
     let same = LevelCodec.cloneLevel(level, newId: false, nameSuffix: "")
     check(same.id == level.id && same.name == level.name, "clone same identity")
 }
@@ -621,7 +621,7 @@ do { // validate catches / warns
         .errors.joined().contains("target space overlaps a wall"), "validate walled target")
     check(errors { $0.start = StartPose(x: 1, y: 11, angle: 0) }
         .errors.joined().contains("starting position extends outside"), "validate start outside")
-    check(errors { $0.target.x = 33.5 }.errors.joined().contains("target space extends outside"),
+    check(errors { $0.target.x = 67.5 }.errors.joined().contains("target space extends outside"),
           "validate target outside")
     check(errors { $0.par = 99 }.errors.joined().contains("Par"), "validate par")
     check(errors { $0.items = [LevelCodec.makeItem(type: "tree", x: $0.target.x + 1.7, y: $0.target.y)!] }
@@ -854,10 +854,10 @@ do {
           && editor.level.bounds.h == 10
           && editor.level.background == "#aabbcc",
           "editor: level properties clamped")
-    editor.updateLevelProperties(mapWidth: 34, mapHeight: 22)
+    editor.updateLevelProperties(mapWidth: 68, mapHeight: 44)
 
     // Validation linkage: dragging a wall onto the start blocks play.
-    editor.updateTarget { $0.x = 29; $0.y = 4.5; $0.w = 5; $0.h = 2.6
+    editor.updateTarget { $0.x = 58; $0.y = 9; $0.w = 5; $0.h = 2.6
                           $0.angle = -90 * Geometry.deg2rad
                           $0.headings = [-90 * Geometry.deg2rad] }
     editor.selection = .none

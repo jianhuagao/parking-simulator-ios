@@ -103,9 +103,9 @@ struct EditorView: View {
     var body: some View {
         GeometryReader { geo in
             let landscape = geo.size.width > geo.size.height
-            // iPhone editor is landscape-only: entering rotates the
-            // interface (OrientationLock); if rotation lock refuses,
-            // portrait shows a rotate prompt instead of squeezed UI.
+            // iPhone editor is landscape-only, but entering does not
+            // force rotation: portrait shows a prompt asking the user
+            // to rotate the phone themselves.
             // iPad portrait is roomy enough to keep the stacked layout.
             let needsRotate = !landscape && geo.size.width < 700
             ZStack {
@@ -134,8 +134,9 @@ struct EditorView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .statusBarHidden(true)
-        .onAppear { OrientationLock.lockLandscape() }
         .onChange(of: editor.level) { _, _ in scheduleAutosave() }
+        .onChange(of: editor.snapToGrid) { _, _ in Haptics.shared.buttonTap() }
+        .onChange(of: editor.snapAngle) { _, _ in Haptics.shared.buttonTap() }
         .onDisappear {
             OrientationLock.unlock()
             autosaveTask?.cancel()
@@ -442,12 +443,13 @@ struct EditorView: View {
                     .foregroundStyle(Theme.paintDim)
                     .multilineTextAlignment(.center)
                 Button {
-                    Haptics.shared.uiTap()
+                    Haptics.shared.buttonTap()
                     dismiss()
                 } label: {
                     Label("editor.back", systemImage: "chevron.backward")
                         .font(.headline)
                         .frame(minWidth: 160, minHeight: 50)
+                        .contentShape(.rect)
                         .foregroundStyle(Theme.asphaltDeep)
                         .background(RoundedRectangle(cornerRadius: 16)
                             .fill(Theme.accent))
@@ -474,6 +476,7 @@ struct EditorView: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
         } else {
             Button {
+                Haptics.shared.buttonTap()
                 withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
                     topExpanded = true
                 }
@@ -496,7 +499,7 @@ struct EditorView: View {
         GlassEffectContainer(spacing: 10) {
             HStack(spacing: 2) {
                 Button {
-                    Haptics.shared.uiTap()
+                    Haptics.shared.buttonTap()
                     dismiss()
                 } label: {
                     Image(systemName: "chevron.backward")
@@ -527,6 +530,7 @@ struct EditorView: View {
                 iconButton("checkmark", label: "editor.save") { saveTapped() }
                 overflowMenu
                 Button {
+                    Haptics.shared.buttonTap()
                     withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
                         topExpanded = false
                     }
@@ -560,7 +564,7 @@ struct EditorView: View {
                             disabled: Bool = false, prominent: Bool = false,
                             action: @escaping () -> Void) -> some View {
         Button {
-            Haptics.shared.uiTap()
+            Haptics.shared.buttonTap()
             action()
         } label: {
             Image(systemName: systemImage)
@@ -581,6 +585,7 @@ struct EditorView: View {
 
     private var validationBadge: some View {
         Button {
+            Haptics.shared.buttonTap()
             showValidation = true
         } label: {
             HStack(spacing: 4) {
@@ -602,10 +607,16 @@ struct EditorView: View {
 
     private var overflowMenu: some View {
         Menu {
-            Button { showLevelSettings = true } label: {
+            Button {
+                Haptics.shared.buttonTap()
+                showLevelSettings = true
+            } label: {
                 Label("editor.levelSettings", systemImage: "slider.horizontal.3")
             }
-            Button { export() } label: {
+            Button {
+                Haptics.shared.buttonTap()
+                export()
+            } label: {
                 Label("custom.export", systemImage: "square.and.arrow.up")
             }
             Divider()
@@ -615,21 +626,36 @@ struct EditorView: View {
             Toggle(isOn: $editor.snapAngle) {
                 Label("editor.snapAngle", systemImage: "angle")
             }
-            Button { fit(size: fittedSize, force: true) } label: {
+            Button {
+                Haptics.shared.buttonTap()
+                fit(size: fittedSize, force: true)
+            } label: {
                 Label("editor.fit", systemImage: "arrow.up.left.and.arrow.down.right")
             }
-            Button { zoom(by: 1.25) } label: {
+            Button {
+                Haptics.shared.buttonTap()
+                zoom(by: 1.25)
+            } label: {
                 Label("editor.zoomIn", systemImage: "plus.magnifyingglass")
             }
-            Button { zoom(by: 0.8) } label: {
+            Button {
+                Haptics.shared.buttonTap()
+                zoom(by: 0.8)
+            } label: {
                 Label("editor.zoomOut", systemImage: "minus.magnifyingglass")
             }
             Divider()
-            Button(role: .destructive) { showClearConfirm = true } label: {
+            Button(role: .destructive) {
+                Haptics.shared.buttonTap()
+                showClearConfirm = true
+            } label: {
                 Label("editor.clear", systemImage: "trash.fill")
             }
             if restoredDraft {
-                Button(role: .destructive) { showDiscardConfirm = true } label: {
+                Button(role: .destructive) {
+                    Haptics.shared.buttonTap()
+                    showDiscardConfirm = true
+                } label: {
                     Label("editor.discardDraft", systemImage: "doc.badge.ellipsis")
                 }
             }
@@ -642,6 +668,9 @@ struct EditorView: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .simultaneousGesture(TapGesture().onEnded {
+            Haptics.shared.buttonTap()
+        })
         .accessibilityLabel("editor.more")
     }
 
@@ -653,17 +682,23 @@ struct EditorView: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Theme.paint)
             Spacer()
-            Button("editor.discardDraft", role: .destructive) {
+            Button(role: .destructive) {
+                Haptics.shared.buttonTap()
                 showDiscardConfirm = true
+            } label: {
+                Text("editor.discardDraft")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
             }
-            .font(.subheadline.weight(.semibold))
-            .frame(minHeight: 44)
             Button {
+                Haptics.shared.buttonTap()
                 restoredDraft = false
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(.title3)
                     .frame(width: 44, height: 44)
+                    .contentShape(.rect)
                     .foregroundStyle(Theme.paintDim)
             }
             .accessibilityLabel("editor.dismissBanner")
@@ -696,7 +731,7 @@ struct EditorView: View {
         ForEach(EditorTool.allCases) { candidate in
             Button {
                 tool = candidate
-                Haptics.shared.uiTap()
+                Haptics.shared.buttonTap()
             } label: {
                 VStack(spacing: 3) {
                     Image(systemName: candidate.systemImage)
@@ -734,11 +769,13 @@ struct EditorView: View {
                         .foregroundStyle(Theme.paint)
                     Spacer()
                     Button {
+                        Haptics.shared.buttonTap()
                         showInspector = false
                     } label: {
                         Image(systemName: "chevron.down.circle.fill")
                             .font(.title3)
                             .frame(width: 44, height: 44)
+                            .contentShape(.rect)
                             .foregroundStyle(Theme.paintDim)
                     }
                     .accessibilityLabel("editor.hideInspector")
@@ -836,12 +873,10 @@ struct EditorView: View {
                 HStack(spacing: 10) {
                     inspectorButton("editor.duplicate", systemImage: "plus.square.on.square") {
                         _ = editor.duplicateSelection()
-                        Haptics.shared.editorTick()
                     }
                     inspectorButton("editor.delete", systemImage: "trash.fill",
                                     destructive: true) {
                         _ = editor.deleteSelection()
-                        Haptics.shared.editorTick()
                     }
                 }
                 rotateButtons
@@ -858,12 +893,13 @@ struct EditorView: View {
                     if let frame = editor.selectionFrame(vehicle: appState.vehicle) {
                         editor.rotateSelection(
                             to: frame.angle + delta * Geometry.deg2rad)
-                        Haptics.shared.editorTick()
+                        Haptics.shared.buttonTap()
                     }
                 } label: {
                     Text(verbatim: delta > 0 ? "+\(Int(delta))°" : "\(Int(delta))°")
                         .font(.subheadline.weight(.semibold).monospacedDigit())
                         .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(.rect)
                         .foregroundStyle(Theme.paint)
                 }
                 .buttonStyle(.plain)
@@ -876,10 +912,14 @@ struct EditorView: View {
                                  systemImage: String,
                                  destructive: Bool = false,
                                  action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            Haptics.shared.buttonTap()
+            action()
+        } label: {
             Label(titleKey, systemImage: systemImage)
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(.rect)
                 .foregroundStyle(destructive ? Theme.danger : Theme.paint)
         }
         .buttonStyle(.plain)
@@ -995,16 +1035,29 @@ struct EditorView: View {
                 }
                 Section {
                     Button("editor.fit") {
+                        Haptics.shared.buttonTap()
                         showLevelSettings = false
                         fit(size: fittedSize, force: true)
                     }
                 }
             }
+            .onChange(of: editor.level.par) { _, _ in
+                Haptics.shared.buttonTap()
+            }
+            .onChange(of: editor.level.bounds.w) { _, _ in
+                Haptics.shared.buttonTap()
+            }
+            .onChange(of: editor.level.bounds.h) { _, _ in
+                Haptics.shared.buttonTap()
+            }
             .navigationTitle("editor.levelSettings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("common.done") { showLevelSettings = false }
+                    Button("common.done") {
+                        Haptics.shared.buttonTap()
+                        showLevelSettings = false
+                    }
                 }
             }
         }
@@ -1048,7 +1101,10 @@ struct EditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("common.done") { showValidation = false }
+                    Button("common.done") {
+                        Haptics.shared.buttonTap()
+                        showValidation = false
+                    }
                 }
             }
         }

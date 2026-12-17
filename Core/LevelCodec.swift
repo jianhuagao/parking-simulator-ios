@@ -349,19 +349,19 @@ public enum LevelCodec {
             makeItem(type: type, x: x, y: y, angleDeg: angleDeg, color: color)!
         }
         return Level(
-            id: makeId(), name: "My custom level",
-            description: "Park in the marked space.", par: 1,
-            bounds: Bounds(x: 0, y: 0, w: 34, h: 22),
-            start: StartPose(x: 4, y: 11, angle: 0),
-            target: Target(x: 29, y: 4.5, w: 5, h: 2.6,
+            id: makeId(), name: "我的自定义关卡",
+            description: "停进标记的车位。", par: 1,
+            bounds: Bounds(x: 0, y: 0, w: 68, h: 44),
+            start: StartPose(x: 8, y: 22, angle: 0),
+            target: Target(x: 58, y: 9, w: 5, h: 2.6,
                            angle: -90 * Geometry.deg2rad,
                            headings: [-90 * Geometry.deg2rad], tol: 10,
                            requireStop: true, parkDeep: 90 * Geometry.deg2rad),
             items: [
-                item("car", 26.5, 4.5, angleDeg: -90),
-                item("car", 31.7, 4.5, angleDeg: -90, color: "#c62828"),
-                item("cone", 12, 6), item("cone", 14, 6), item("cone", 16, 6),
-                item("barrier", 18, 16), item("tree", 8, 4), item("wall", 10, 18),
+                item("car", 53, 9, angleDeg: -90),
+                item("car", 63.4, 9, angleDeg: -90, color: "#c62828"),
+                item("cone", 24, 12), item("cone", 28, 12), item("cone", 32, 12),
+                item("barrier", 36, 32), item("tree", 16, 8), item("wall", 20, 36),
             ],
             background: "#474b52", custom: true,
             difficulty: "Custom", group: "custom",

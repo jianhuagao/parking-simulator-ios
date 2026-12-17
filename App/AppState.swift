@@ -62,7 +62,18 @@ final class AppState {
     // Settings (persisted)
     var selectedVehicleId: String { didSet { defaults.set(selectedVehicleId, forKey: Keys.vehicle) } }
     var steeringMode: SteeringMode { didSet { defaults.set(steeringMode.rawValue, forKey: Keys.steering) } }
-    var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Keys.haptics) } }
+    var hapticsEnabled: Bool {
+        didSet {
+            defaults.set(hapticsEnabled, forKey: Keys.haptics)
+            Haptics.shared.enabled = hapticsEnabled
+        }
+    }
+    var buttonHapticsEnabled: Bool {
+        didSet {
+            defaults.set(buttonHapticsEnabled, forKey: Keys.buttonHaptics)
+            Haptics.shared.buttonEnabled = buttonHapticsEnabled
+        }
+    }
     var soundEnabled: Bool {
         didSet {
             defaults.set(soundEnabled, forKey: Keys.sound)
@@ -87,6 +98,7 @@ final class AppState {
         static let vehicle = "parksim.vehicleId"
         static let steering = "parksim.steeringMode"
         static let haptics = "parksim.haptics"
+        static let buttonHaptics = "parksim.buttonHaptics"
         static let sound = "parksim.sound"
         static let sensors = "parksim.sensors"
         static let camera = "parksim.cameraMode"
@@ -98,6 +110,7 @@ final class AppState {
         selectedVehicleId = d.string(forKey: Keys.vehicle) ?? Vehicles.defaultId
         steeringMode = SteeringMode(rawValue: d.string(forKey: Keys.steering) ?? "") ?? .wheel
         hapticsEnabled = d.object(forKey: Keys.haptics) as? Bool ?? true
+        buttonHapticsEnabled = d.object(forKey: Keys.buttonHaptics) as? Bool ?? true
         soundEnabled = d.object(forKey: Keys.sound) as? Bool ?? true
         sensorsEnabled = d.object(forKey: Keys.sensors) as? Bool ?? true
         cameraMode = CameraMode(rawValue: d.string(forKey: Keys.camera) ?? "") ?? .follow
@@ -107,6 +120,7 @@ final class AppState {
         loadEditorDrafts()
         SoundEngine.shared.setEnabled(soundEnabled)
         Haptics.shared.enabled = hapticsEnabled
+        Haptics.shared.buttonEnabled = buttonHapticsEnabled
     }
 
     var vehicle: Vehicle {

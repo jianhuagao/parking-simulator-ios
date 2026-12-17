@@ -118,6 +118,7 @@ struct GarageView: View {
                 )
         )
         .glassPanel(cornerRadius: 28, tint: selected ? Theme.accent : nil)
+        .contentShape(.rect)
         .onTapGesture { if !selected { select(vehicle) } }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: "\(vehicle.label), \(vehicle.ref)"))
@@ -155,6 +156,7 @@ struct GarageView: View {
             Text(selected ? "garage.current" : "garage.select")
                 .font(.headline)
                 .frame(maxWidth: .infinity, minHeight: compact ? 44 : 52)
+                .contentShape(.rect)
                 .foregroundStyle(selected ? Theme.paintDim : Theme.asphaltDeep)
                 .background {
                     if !selected {
@@ -201,7 +203,6 @@ struct GarageView: View {
     private func select(_ vehicle: Vehicle) {
         appState.selectedVehicleId = vehicle.id
         focusedId = vehicle.id
-        Haptics.shared.enabled = appState.hapticsEnabled
-        Haptics.shared.success()
+        Haptics.shared.buttonTap()
     }
 }
