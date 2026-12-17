@@ -703,7 +703,8 @@ enum SceneRenderer {
                                           width: r1 * 2, height: r1 * 2)),
                    with: .color(Color(red: 0.96, green: 0.26, blue: 0.21).opacity(0.28)))
             for (r, w) in [(0.55 + pulse * 0.2, 0.12), (0.85 + pulse * 0.3, 0.05)] {
-                c.stroke(Path(ellipseIn: CGRect(x: x - r, y: y - r,
+                c.stroke(Path(ellipseIn: CGRect(x: marker.position.x - r,
+                                                y: marker.position.y - r,
                                                 width: r * 2, height: r * 2)),
                          with: .color(Color(red: 0.96, green: 0.26, blue: 0.21)), lineWidth: CGFloat(w))
             }
