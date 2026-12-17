@@ -81,6 +81,15 @@ struct SettingsView: View {
             }
 
             Section {
+                Link(destination: URL(string: "https://github.com/jianhuagao/parking-simulator-ios")!) {
+                    HStack {
+                        Label("settings.github", systemImage: "chevron.left.forwardslash.chevron.right")
+                        Spacer()
+                        Text(verbatim: "jianhuagao/parking-simulator-ios")
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
                 LabeledContent("settings.version") {
                     Text(verbatim: Bundle.main.infoDictionary?["CFBundleShortVersionString"]
                          as? String ?? "1.0")
