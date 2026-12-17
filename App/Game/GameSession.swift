@@ -40,7 +40,7 @@ final class GameSession {
     private var accumulator: Double = 0
     private var elapsedWall: Double = 0
     private var shakeMagnitude: Double = 0
-    private weak var appState: AppState?
+    @ObservationIgnored private weak var appState: AppState?
     /// Editor playtests do not write best records.
     var recordsEnabled = true
 

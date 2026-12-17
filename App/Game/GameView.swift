@@ -94,8 +94,12 @@ struct GameView: View {
         return TimelineView(.animation(minimumInterval: 1.0 / 60.0,
                                        paused: session.paused || session.finished)) { timeline in
             Canvas(opaque: true) { context, canvasSize in
-                _ = session.frame // redraw every tick
-                var snapshot = session.snapshot(sensorsEnabled: appState.sensorsEnabled)
+                // Canvas renderer is nonisolated; drawing happens on the
+                // main thread, so assume MainActor isolation explicitly.
+                var snapshot = MainActor.assumeIsolated {
+                    _ = session.frame // redraw every tick
+                    return session.snapshot(sensorsEnabled: appState.sensorsEnabled)
+                }
                 if reduceMotion { snapshot.shake = .zero }
                 SceneRenderer.draw(context: context, size: canvasSize,
                                    snapshot: snapshot, viewport: viewport)
@@ -111,7 +115,8 @@ struct GameView: View {
     // MARK: HUD
 
     private func hud(landscape: Bool) -> some View {
-        VStack(spacing: 0) {
+        _ = session.frame // refresh HUD values every tick
+        return VStack(spacing: 0) {
             topBar
             Spacer()
             HStack(alignment: .bottom, spacing: 16) {

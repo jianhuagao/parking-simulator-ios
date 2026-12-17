@@ -92,8 +92,8 @@ enum SceneRenderer {
                      snapshot s: SceneSnapshot, viewport: CGRect) {
         let b = s.level.bounds
         let margin = 0.55
-        let ppm = min(viewport.width / (b.w + 2 * margin),
-                      viewport.height / (b.h + 2 * margin))
+        let ppm = min(Double(viewport.width) / (b.w + 2 * margin),
+                      Double(viewport.height) / (b.h + 2 * margin))
         draw(context: context, size: size, snapshot: s,
              centre: Vec2(x: b.x + b.w / 2, y: b.y + b.h / 2), ppm: ppm,
              screenCentre: CGPoint(x: viewport.midX, y: viewport.midY))
@@ -116,8 +116,8 @@ enum SceneRenderer {
         guard ppm > 0, ppm.isFinite else { return }
         ctx.translateBy(x: screenCentre.x + s.shake.width,
                         y: screenCentre.y + s.shake.height)
-        ctx.scaleBy(x: ppm, y: ppm)
-        ctx.translateBy(x: -centre.x, y: -centre.y)
+        ctx.scaleBy(x: CGFloat(ppm), y: CGFloat(ppm))
+        ctx.translateBy(x: CGFloat(-centre.x), y: CGFloat(-centre.y))
 
         drawGround(ctx: ctx, snapshot: s)
         if s.editorMode { drawEditorGrid(ctx: ctx, bounds: b, ppm: ppm) }
@@ -167,17 +167,17 @@ enum SceneRenderer {
             }
             y += 1
         }
-        ctx.stroke(minor, with: .color(.white.opacity(0.06)), lineWidth: 1 / ppm)
-        ctx.stroke(major, with: .color(.white.opacity(0.16)), lineWidth: 1.2 / ppm)
+        ctx.stroke(minor, with: .color(.white.opacity(0.06)), lineWidth: CGFloat(1 / ppm))
+        ctx.stroke(major, with: .color(.white.opacity(0.16)), lineWidth: CGFloat(1.2 / ppm))
         ctx.stroke(Path(CGRect(x: b.x, y: b.y, width: b.w, height: b.h)),
-                   with: .color(.white.opacity(0.45)), lineWidth: 1.6 / ppm)
+                   with: .color(.white.opacity(0.45)), lineWidth: CGFloat(1.6 / ppm))
     }
 
     private static func drawEditorOverlays(ctx: GraphicsContext,
                                            snapshot s: SceneSnapshot, ppm: Double) {
         // Start direction arrow + label.
         var start = ctx
-        start.translateBy(x: s.level.start.x, y: s.level.start.y)
+        start.translateBy(x: CGFloat(s.level.start.x), y: CGFloat(s.level.start.y))
         start.rotate(by: .radians(s.level.start.angle))
         let nose = s.vehicle.length / 2
         var arrow = Path()
@@ -187,21 +187,21 @@ enum SceneRenderer {
         arrow.closeSubpath()
         start.fill(arrow, with: .color(Theme.go))
         start.draw(Text("START").font(.system(size: 0.55, weight: .bold))
-                    .foregroundColor(Theme.go),
+                    .foregroundStyle(Theme.go),
                    at: CGPoint(x: 0, y: -s.vehicle.width / 2 - 0.55))
         // Target label.
         var target = ctx
-        target.translateBy(x: s.level.target.x, y: s.level.target.y)
+        target.translateBy(x: CGFloat(s.level.target.x), y: CGFloat(s.level.target.y))
         target.rotate(by: .radians(s.level.target.angle))
         target.draw(Text("TARGET").font(.system(size: 0.5, weight: .bold))
-                        .foregroundColor(Theme.accent),
+                        .foregroundStyle(Theme.accent),
                     at: CGPoint(x: 0, y: -s.level.target.h / 2 - 0.5))
 
         // Selection outline + rotate handle (web editor geometry).
         let state = EditorState(level: s.level, selection: s.editorSelection)
         guard let frame = state.selectionFrame(vehicle: s.vehicle) else { return }
         var c = ctx
-        c.translateBy(x: frame.centre.x, y: frame.centre.y)
+        c.translateBy(x: CGFloat(frame.centre.x), y: CGFloat(frame.centre.y))
         c.rotate(by: .radians(frame.angle))
         let pad = 0.18
         let rect = CGRect(x: -frame.width / 2 - pad, y: -frame.height / 2 - pad,
@@ -209,19 +209,19 @@ enum SceneRenderer {
                           height: frame.height + 2 * pad)
         let sky = Color(red: 0.31, green: 0.76, blue: 0.97)
         c.stroke(Path(rect), with: .color(sky),
-                 style: StrokeStyle(lineWidth: 2.5 / ppm, dash: [0.35, 0.22]))
+                 style: StrokeStyle(lineWidth: CGFloat(2.5 / ppm), dash: [0.35, 0.22]))
         let handleY = -(frame.height / 2 + 1.0)
         var stem = Path()
         stem.move(to: CGPoint(x: 0, y: -frame.height / 2 - pad))
         stem.addLine(to: CGPoint(x: 0, y: handleY))
-        c.stroke(stem, with: .color(sky), lineWidth: 2 / ppm)
+        c.stroke(stem, with: .color(sky), lineWidth: CGFloat(2 / ppm))
         let r = max(0.28, 11 / ppm)
         c.fill(Path(ellipseIn: CGRect(x: -r, y: handleY - r, width: 2 * r, height: 2 * r)),
                with: .color(Theme.asphaltDeep))
         c.stroke(Path(ellipseIn: CGRect(x: -r, y: handleY - r, width: 2 * r, height: 2 * r)),
-                 with: .color(sky), lineWidth: 2.5 / ppm)
-        c.draw(Text("⟳").font(.system(size: r * 1.25, weight: .bold))
-                .foregroundColor(sky), at: CGPoint(x: 0, y: handleY))
+                 with: .color(sky), lineWidth: CGFloat(2.5 / ppm))
+        c.draw(Text("⟳").font(.system(size: CGFloat(r * 1.25), weight: .bold))
+                .foregroundStyle(sky), at: CGPoint(x: 0, y: handleY))
     }
 
     // MARK: Ground
@@ -287,14 +287,14 @@ enum SceneRenderer {
                                   (0.31, 0.09, Color(red: 0.34, green: 0.37, blue: 0.40)),
                                   (0.31, 0.055, Color(red: 0.73, green: 0.76, blue: 0.80))] {
             ctx.stroke(Path(CGRect(x: b.x - off, y: b.y - off, width: b.w + 2 * off, height: b.h + 2 * off)),
-                       with: .color(color), lineWidth: wdt)
+                       with: .color(color), lineWidth: CGFloat(wdt))
         }
         let mid = t / 2
         func post(_ x: Double, _ y: Double, _ size: Double) {
             let rect = CGRect(x: x - size / 2, y: y - size / 2, width: size, height: size)
             ctx.fill(Path(rect), with: .color(Color(red: 0.36, green: 0.39, blue: 0.42)))
             ctx.stroke(Path(rect), with: .color(Color(red: 0.18, green: 0.21, blue: 0.23)), lineWidth: 0.035)
-            ctx.fill(Path(CGRect(x: rect.minX, y: rect.minY, width: size, height: size * 0.32)),
+            ctx.fill(Path(CGRect(x: rect.minX, y: rect.minY, width: CGFloat(size), height: CGFloat(size * 0.32))),
                      with: .color(Color(red: 0.60, green: 0.64, blue: 0.67)))
         }
         let nx = max(1, Int((b.w / 2).rounded())), ny = max(1, Int((b.h / 2).rounded()))
@@ -320,7 +320,7 @@ enum SceneRenderer {
             switch item.type {
             case "rect":
                 var c = ctx
-                c.translateBy(x: item.x ?? 0, y: item.y ?? 0)
+                c.translateBy(x: CGFloat(item.x ?? 0), y: CGFloat(item.y ?? 0))
                 c.rotate(by: .radians(item.angle ?? 0))
                 let w = item.w ?? 0, h = item.h ?? 0
                 c.fill(Path(CGRect(x: -w / 2, y: -h / 2, width: w, height: h)),
@@ -334,14 +334,14 @@ enum SceneRenderer {
                 }
                 ctx.stroke(path,
                            with: .color(Theme.color(hex: item.color) ?? Theme.paint),
-                           style: StrokeStyle(lineWidth: item.width ?? 0.12,
+                           style: StrokeStyle(lineWidth: CGFloat(item.width ?? 0.12),
                                               lineCap: .butt,
                                               dash: (item.dash ?? []).map { CGFloat($0) }))
             case "tree":
                 drawTree(ctx: ctx, x: item.x ?? 0, y: item.y ?? 0, r: item.r ?? 1.1)
             case "arrow":
                 var c = ctx
-                c.translateBy(x: item.x ?? 0, y: item.y ?? 0)
+                c.translateBy(x: CGFloat(item.x ?? 0), y: CGFloat(item.y ?? 0))
                 c.rotate(by: .radians(item.angle ?? 0))
                 let k = (item.len ?? 2.4) / 2.4
                 let pts: [(Double, Double)] = [(-1.2, -0.12), (0.35, -0.12), (0.35, -0.4),
@@ -363,7 +363,7 @@ enum SceneRenderer {
         let pulse = 0.10 + 0.05 * (0.5 + 0.5 * sin(s.time * 2.4))
         for target in s.targets ?? s.scenario.targets {
             var c = ctx
-            c.translateBy(x: target.x, y: target.y)
+            c.translateBy(x: CGFloat(target.x), y: CGFloat(target.y))
             c.rotate(by: .radians(target.angle))
             let rect = CGRect(x: -target.w / 2, y: -target.h / 2, width: target.w, height: target.h)
             let tint = s.inTarget ? Theme.go : Theme.accent
@@ -371,10 +371,10 @@ enum SceneRenderer {
             let inset = rect.insetBy(dx: 0.06, dy: 0.06)
             c.stroke(Path(inset), with: .color(tint),
                      style: StrokeStyle(lineWidth: 0.12, dash: [0.5, 0.3],
-                                        dashPhase: -s.time * 0.6))
+                                        dashPhase: CGFloat(-s.time * 0.6)))
             if let label = target.label, !label.isEmpty {
                 c.draw(Text(label).font(.system(size: 0.9, weight: .bold))
-                        .foregroundColor(Theme.accent.opacity(0.85)), at: .zero)
+                        .foregroundStyle(Theme.accent.opacity(0.85)), at: .zero)
             }
             if s.holdProgress > 0 {
                 var ring = Path()
@@ -387,7 +387,7 @@ enum SceneRenderer {
             if target.label == nil, target.headings.count == 1 {
                 // Required-heading chevrons in the heading frame.
                 var h = ctx
-                h.translateBy(x: target.x, y: target.y)
+                h.translateBy(x: CGFloat(target.x), y: CGFloat(target.y))
                 h.rotate(by: .radians(target.headings[0]))
                 var chevrons = Path()
                 for dx in [-0.35, 0.25] {
@@ -405,7 +405,7 @@ enum SceneRenderer {
 
     private static func localContext(_ ctx: GraphicsContext, _ o: Obstacle) -> GraphicsContext {
         var c = ctx
-        c.translateBy(x: o.x, y: o.y)
+        c.translateBy(x: CGFloat(o.x), y: CGFloat(o.y))
         c.rotate(by: .radians(o.angle))
         return c
     }
@@ -478,7 +478,7 @@ enum SceneRenderer {
             line.move(to: CGPoint(x: -hw, y: 0))
             line.addLine(to: CGPoint(x: hw, y: 0))
             c.stroke(line, with: .color(Theme.color(hex: o.color) ?? Theme.paint),
-                     style: StrokeStyle(lineWidth: max(0.05, hh * 2), dash: [0.5, 0.4]))
+                     style: StrokeStyle(lineWidth: CGFloat(max(0.05, hh * 2)), dash: [0.5, 0.4]))
         case "arrow":
             let c = localContext(ctx, o)
             let k = max(hw, 0.1) / 1.2
@@ -498,9 +498,9 @@ enum SceneRenderer {
         let hw = o.hw, hh = o.hh, r = min(hw, hh)
         let color = Theme.color(hex: o.color) ?? Color(red: 0.90, green: 0.32, blue: 0.0)
         let rect = CGRect(x: -hw, y: -hh, width: hw * 2, height: hh * 2)
-        c.fill(Path(roundedRect: rect.offsetBy(dx: 0.03, dy: 0.04), cornerRadius: r * 0.25),
+        c.fill(Path(roundedRect: rect.offsetBy(dx: 0.03, dy: 0.04), cornerRadius: CGFloat(r * 0.25)),
                with: .color(.black.opacity(0.22)))
-        c.fill(Path(roundedRect: rect, cornerRadius: r * 0.25),
+        c.fill(Path(roundedRect: rect, cornerRadius: CGFloat(r * 0.25)),
                with: .color(Theme.shade(hex: o.color, -0.32, fallback: color)))
         func disc(_ radius: Double, _ fill: Color) {
             c.fill(Path(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2)),
@@ -546,21 +546,20 @@ enum SceneRenderer {
     }
 
     private static func drawTree(ctx: GraphicsContext, x: Double, y: Double, r: Double) {
-        let centre = CGPoint(x: x, y: y)
-        ctx.fill(Path(ellipseIn: CGRect(x: centre.x + r * 0.25 - r, y: centre.y + r * 0.3 - r,
+        ctx.fill(Path(ellipseIn: CGRect(x: x + r * 0.25 - r, y: y + r * 0.3 - r,
                                         width: r * 2, height: r * 2)),
                  with: .color(.black.opacity(0.22)))
-        ctx.fill(Path(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2)),
+        ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
                  with: .color(Color(red: 0.18, green: 0.36, blue: 0.15)))
         let seed = abs(sin(x * 12.9898 + y * 78.233)) * 1000
         for i in 0..<5 {
             let a = seed + Double(i) * 1.3
-            let cx = centre.x + cos(a) * r * 0.45, cy = centre.y + sin(a) * r * 0.45
+            let cx = x + cos(a) * r * 0.45, cy = y + sin(a) * r * 0.45
             ctx.fill(Path(ellipseIn: CGRect(x: cx - r * 0.45, y: cy - r * 0.45,
                                             width: r * 0.9, height: r * 0.9)),
                      with: .color(Color(red: 0.25, green: 0.48, blue: 0.20)))
         }
-        ctx.fill(Path(ellipseIn: CGRect(x: centre.x - r * 0.65, y: centre.y - r * 0.65,
+        ctx.fill(Path(ellipseIn: CGRect(x: x - r * 0.65, y: y - r * 0.65,
                                         width: r * 0.7, height: r * 0.7)),
                  with: .color(Color(red: 0.63, green: 0.82, blue: 0.47).opacity(0.35)))
     }
@@ -576,7 +575,7 @@ enum SceneRenderer {
         let frac = Vehicles.byId(vehicleId).spriteBodyFrac
         let drawW = width / max(0.5, frac)
         var c = ctx
-        c.translateBy(x: centre.x, y: centre.y)
+        c.translateBy(x: CGFloat(centre.x), y: CGFloat(centre.y))
         c.rotate(by: .radians(angle + .pi / 2))
         let rect = CGRect(x: -drawW / 2, y: -length / 2, width: drawW, height: length)
         if shadow, let silhouette = SpriteCache.shared.image(vehicleId: vehicleId, tintHex: "#000000") {
@@ -597,11 +596,11 @@ enum SceneRenderer {
         // Local frame here: x across, y along (nose at -y).
         let body = Theme.color(hex: tintHex) ?? Color(red: 0.96, green: 0.96, blue: 0.97)
         let rect = CGRect(x: -width / 2, y: -length / 2, width: width, height: length)
-        c.fill(Path(roundedRect: rect, cornerRadius: width * 0.22), with: .color(body))
-        c.stroke(Path(roundedRect: rect, cornerRadius: width * 0.22),
+        c.fill(Path(roundedRect: rect, cornerRadius: CGFloat(width * 0.22)), with: .color(body))
+        c.stroke(Path(roundedRect: rect, cornerRadius: CGFloat(width * 0.22)),
                  with: .color(.black.opacity(0.35)), lineWidth: 0.04)
         let cabin = CGRect(x: -width * 0.38, y: -length * 0.18, width: width * 0.76, height: length * 0.42)
-        c.fill(Path(roundedRect: cabin, cornerRadius: width * 0.16),
+        c.fill(Path(roundedRect: cabin, cornerRadius: CGFloat(width * 0.16)),
                with: .color(Color(red: 0.10, green: 0.13, blue: 0.18)))
         for sign in [-1.0, 1.0] {
             c.fill(Path(ellipseIn: CGRect(x: sign * (width / 2 - 0.30) - 0.11,
@@ -619,7 +618,7 @@ enum SceneRenderer {
         // Brake / reverse light glow behind the car (web lamp cues).
         if s.braking || s.reversing {
             var c = ctx
-            c.translateBy(x: s.carCentre.x, y: s.carCentre.y)
+            c.translateBy(x: CGFloat(s.carCentre.x), y: CGFloat(s.carCentre.y))
             c.rotate(by: .radians(s.carAngle))
             let hl = v.length / 2, hw = v.width / 2
             for sign in [-1.0, 1.0] {
@@ -668,7 +667,7 @@ enum SceneRenderer {
     private static func drawSensorArcs(ctx: GraphicsContext, snapshot s: SceneSnapshot) {
         guard s.sensors.count >= 6 else { return }
         var c = ctx
-        c.translateBy(x: s.carCentre.x, y: s.carCentre.y)
+        c.translateBy(x: CGFloat(s.carCentre.x), y: CGFloat(s.carCentre.y))
         c.rotate(by: .radians(s.carAngle))
         let hl = s.vehicle.length / 2
         let spans: [(Double, Double)] = [(-62, -22), (-19, 19), (22, 62)]
@@ -682,7 +681,7 @@ enum SceneRenderer {
                 let bars = SoundEngine.sensorLevel(d)
                 for bar in 0..<bars {
                     var arc = Path()
-                    arc.addArc(center: CGPoint(x: cx, y: 0), radius: 1.55 + Double(bar) * 0.18,
+                    arc.addArc(center: CGPoint(x: cx, y: 0), radius: CGFloat(1.55 + Double(bar) * 0.18),
                                startAngle: .radians(a0), endAngle: .radians(a1), clockwise: false)
                     var cc = c
                     cc.opacity = 0.85
@@ -697,17 +696,16 @@ enum SceneRenderer {
             let life = max(0, 1 - marker.age / 1.2)
             guard life > 0 else { continue }
             let pulse = 0.5 + 0.5 * sin((s.time - marker.age) * 8 + marker.age * 8)
-            let centre = CGPoint(x: marker.position.x, y: marker.position.y)
             var c = ctx
             c.opacity = life
             let r1 = 0.45 + pulse * 0.15
-            c.fill(Path(ellipseIn: CGRect(x: centre.x - r1, y: centre.y - r1,
+            c.fill(Path(ellipseIn: CGRect(x: marker.position.x - r1, y: marker.position.y - r1,
                                           width: r1 * 2, height: r1 * 2)),
                    with: .color(Color(red: 0.96, green: 0.26, blue: 0.21).opacity(0.28)))
             for (r, w) in [(0.55 + pulse * 0.2, 0.12), (0.85 + pulse * 0.3, 0.05)] {
-                c.stroke(Path(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r,
+                c.stroke(Path(ellipseIn: CGRect(x: x - r, y: y - r,
                                                 width: r * 2, height: r * 2)),
-                         with: .color(Color(red: 0.96, green: 0.26, blue: 0.21)), lineWidth: w)
+                         with: .color(Color(red: 0.96, green: 0.26, blue: 0.21)), lineWidth: CGFloat(w))
             }
         }
     }

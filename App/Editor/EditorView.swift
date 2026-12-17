@@ -809,8 +809,8 @@ struct EditorView: View {
         guard UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
         else { return nil }
         return String(format: "#%02x%02x%02x",
-                      Int((r * 255).rounded()), Int((g * 255).rounded()),
-                      Int((b * 255).rounded()))
+                      UInt32((r * 255).rounded()), UInt32((g * 255).rounded()),
+                      UInt32((b * 255).rounded()))
     }
 
     // MARK: Sheets

@@ -51,17 +51,14 @@ struct GlassPanel: ViewModifier {
     var tint: Color? = nil
 
     func body(content: Content) -> some View {
-        if #available(iOS 27, *) {
-            content.glassEffect(glass(tinted: true), in: .rect(cornerRadius: cornerRadius))
-        } else {
-            content.glassEffect(glass(tinted: false), in: .rect(cornerRadius: cornerRadius))
-        }
+        // Glass tint/interactive are iOS 26 APIs; no availability gate needed.
+        content.glassEffect(glass, in: .rect(cornerRadius: cornerRadius))
     }
 
-    private func glass(tinted: Bool) -> Glass {
+    private var glass: Glass {
         var g = Glass.regular
         if interactive { g = g.interactive() }
-        if tinted, let tint { g = g.tint(tint.opacity(0.35)) }
+        if let tint { g = g.tint(tint.opacity(0.35)) }
         return g
     }
 }
