@@ -335,7 +335,8 @@ enum SceneRenderer {
                 ctx.stroke(path,
                            with: .color(Theme.color(hex: item.color) ?? Theme.paint),
                            style: StrokeStyle(lineWidth: item.width ?? 0.12,
-                                              lineCap: .butt, dash: item.dash ?? []))
+                                              lineCap: .butt,
+                                              dash: (item.dash ?? []).map { CGFloat($0) }))
             case "tree":
                 drawTree(ctx: ctx, x: item.x ?? 0, y: item.y ?? 0, r: item.r ?? 1.1)
             case "arrow":

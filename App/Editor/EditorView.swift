@@ -148,9 +148,8 @@ struct EditorView: View {
         .sheet(isPresented: $showValidation) { validationSheet }
         .sheet(item: $exportItem) { item in ShareSheet(items: [item.url]) }
         .fullScreenCover(item: $playLevel) { level in
-            GameView(level: level, source: .custom, appState: appState) {
-                playLevel = nil
-            }
+            GameView(level: level, source: .custom, appState: appState,
+                     onExit: { playLevel = nil })
         }
         .confirmationDialog("editor.saveAnywayTitle", isPresented: $showSaveConfirm,
                             titleVisibility: .visible) {
