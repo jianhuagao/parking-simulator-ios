@@ -22,6 +22,15 @@ enum CameraMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// Top-right steering-wheel indicator travel: simplified ±135° at full
+/// lock, or a real car's 1.35 turns (486°) each way. Display only — the
+/// draggable control wheel keeps its own ±wheelLock mapping either way.
+enum WheelIndicatorMode: String, CaseIterable, Identifiable {
+    case simple
+    case real
+    var id: String { rawValue }
+}
+
 enum LevelSource: String, Hashable {
     case builtin
     case sample
@@ -68,10 +77,10 @@ final class AppState {
             Haptics.shared.enabled = hapticsEnabled
         }
     }
-    var buttonHapticsEnabled: Bool {
+    var buttonHapticsLevel: ButtonHapticsLevel {
         didSet {
-            defaults.set(buttonHapticsEnabled, forKey: Keys.buttonHaptics)
-            Haptics.shared.buttonEnabled = buttonHapticsEnabled
+            defaults.set(buttonHapticsLevel.rawValue, forKey: Keys.buttonHapticsLevel)
+            Haptics.shared.buttonLevel = buttonHapticsLevel
         }
     }
     var soundEnabled: Bool {
@@ -82,6 +91,9 @@ final class AppState {
     }
     var sensorsEnabled: Bool { didSet { defaults.set(sensorsEnabled, forKey: Keys.sensors) } }
     var cameraMode: CameraMode { didSet { defaults.set(cameraMode.rawValue, forKey: Keys.camera) } }
+    var wheelIndicatorMode: WheelIndicatorMode {
+        didSet { defaults.set(wheelIndicatorMode.rawValue, forKey: Keys.wheelIndicator) }
+    }
 
     // Catalogues
     private(set) var builtinLevels: [Level] = []
@@ -98,10 +110,13 @@ final class AppState {
         static let vehicle = "parksim.vehicleId"
         static let steering = "parksim.steeringMode"
         static let haptics = "parksim.haptics"
+        /// Legacy on/off button-haptics switch, read once for migration.
         static let buttonHaptics = "parksim.buttonHaptics"
+        static let buttonHapticsLevel = "parksim.buttonHapticsLevel"
         static let sound = "parksim.sound"
         static let sensors = "parksim.sensors"
         static let camera = "parksim.cameraMode"
+        static let wheelIndicator = "parksim.wheelIndicatorMode"
         static let records = "parksim.records.v1"
     }
 
@@ -110,17 +125,31 @@ final class AppState {
         selectedVehicleId = d.string(forKey: Keys.vehicle) ?? Vehicles.defaultId
         steeringMode = SteeringMode(rawValue: d.string(forKey: Keys.steering) ?? "") ?? .wheel
         hapticsEnabled = d.object(forKey: Keys.haptics) as? Bool ?? true
-        buttonHapticsEnabled = d.object(forKey: Keys.buttonHaptics) as? Bool ?? true
+        // Button haptics used to be an on/off switch: migrate off -> .off,
+        // on (or never set) -> .medium, then persist the level.
+        let migratedButtonLevel: ButtonHapticsLevel
+        if let raw = d.string(forKey: Keys.buttonHapticsLevel),
+           let level = ButtonHapticsLevel(rawValue: raw) {
+            migratedButtonLevel = level
+        } else if let legacyOn = d.object(forKey: Keys.buttonHaptics) as? Bool {
+            migratedButtonLevel = legacyOn ? .medium : .off
+        } else {
+            migratedButtonLevel = .medium
+        }
+        buttonHapticsLevel = migratedButtonLevel
+        d.set(migratedButtonLevel.rawValue, forKey: Keys.buttonHapticsLevel)
         soundEnabled = d.object(forKey: Keys.sound) as? Bool ?? true
         sensorsEnabled = d.object(forKey: Keys.sensors) as? Bool ?? true
         cameraMode = CameraMode(rawValue: d.string(forKey: Keys.camera) ?? "") ?? .follow
+        wheelIndicatorMode = WheelIndicatorMode(
+            rawValue: d.string(forKey: Keys.wheelIndicator) ?? "") ?? .simple
         loadCatalogs()
         loadRecords()
         loadCustomLevels()
         loadEditorDrafts()
         SoundEngine.shared.setEnabled(soundEnabled)
         Haptics.shared.enabled = hapticsEnabled
-        Haptics.shared.buttonEnabled = buttonHapticsEnabled
+        Haptics.shared.buttonLevel = buttonHapticsLevel
     }
 
     var vehicle: Vehicle {

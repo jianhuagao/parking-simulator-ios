@@ -120,6 +120,10 @@ struct HoldButton<Content: View>: View {
     private func setHeld(_ value: Bool) {
         guard held != value else { return }
         held = value
+        // One buzz on press (gas / reverse / steer buttons); holding
+        // does not repeat, and release stays silent so a quick
+        // press-release is a single tap, not a double buzz.
+        if value { Haptics.shared.buttonTap() }
         onHeldChange(value)
     }
 }
@@ -166,21 +170,44 @@ struct SteeringWheelVisual: View {
 /// Small non-interactive steering-wheel indicator for the HUD top-right.
 /// Its own view so per-frame angle changes redraw only this 56pt wheel,
 /// not the whole HUD: the angle is read here, never in the parent body.
-/// Wheel mode mirrors the control wheel exactly; buttons mode maps the
-/// front-wheel angle onto the same ±wheelLock travel.
+/// Simple mode: wheel input mirrors the control wheel exactly, buttons
+/// map the front-wheel angle onto the same ±wheelLock (±135°) travel.
+/// Real mode: both inputs map the steer fraction onto ±486° (1.35 turns
+/// each way, 2.7 turns lock-to-lock like a typical family car), so the
+/// top marker laps the wheel — display only, the control wheel's own
+/// angle mapping is untouched.
 struct SteeringWheelIndicator: View {
     var session: GameSession
     var steeringMode: SteeringMode
+    var indicatorMode: WheelIndicatorMode = .simple
     var diameter: CGFloat = 56
 
-    private var angle: Double {
+    /// Real-car travel each way from centre: 486° in radians.
+    private static let realLock: Double = 2.7 * .pi
+
+    /// Steer as a fraction of full lock, -1...1. Wheel input reads the
+    /// control wheel directly (immediate, no steer-rate lag); buttons
+    /// read the actual front-wheel angle.
+    private var steerFraction: Double {
         switch steeringMode {
         case .wheel:
-            return session.wheelAngle
+            return min(1, max(-1, session.wheelAngle / GameSession.wheelLock))
         case .buttons:
-            let frac = session.maxSteer > 0
+            return session.maxSteer > 0
                 ? min(1, max(-1, session.displaySteer / session.maxSteer)) : 0
-            return frac * GameSession.wheelLock
+        }
+    }
+
+    private var angle: Double {
+        switch indicatorMode {
+        case .simple:
+            // Keep the exact pre-existing behaviour: wheel input shows
+            // the control wheel's own angle verbatim.
+            return steeringMode == .wheel
+                ? session.wheelAngle
+                : steerFraction * GameSession.wheelLock
+        case .real:
+            return steerFraction * Self.realLock
         }
     }
 
@@ -205,6 +232,9 @@ struct SteeringWheel: View {
             // Touch layer covers the whole wheel square, above the visual.
             TouchCapture { point in
                 guard let point else { endDrag(); return }
+                // Same press feedback as the driving buttons, once at
+                // drag start (extra fingers find lastTouchAngle set).
+                if lastTouchAngle == nil { Haptics.shared.buttonTap() }
                 let centre = CGPoint(x: diameter / 2, y: diameter / 2)
                 let angle = atan2(point.y - centre.y, point.x - centre.x)
                 session.wheelDragging = true

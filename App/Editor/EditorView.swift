@@ -9,6 +9,7 @@ import UIKit
 enum EditorTool: String, CaseIterable, Identifiable {
     case select, pan, start, target
     case car, wall, cone, barrier, tree, hedge, post, curb, island
+    case bayRow, bayColumn
     case eraser
 
     var id: String { rawValue }
@@ -36,6 +37,8 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .post: return "mappin.circle.fill"
         case .curb: return "rectangle.split.3x1.fill"
         case .island: return "mountain.2.fill"
+        case .bayRow: return "car.2.fill"
+        case .bayColumn: return "rectangle.split.1x2.fill"
         case .eraser: return "eraser.fill"
         }
     }
@@ -293,6 +296,18 @@ struct EditorView: View {
         }
         if let type = tool.itemType {
             if editor.addItem(type: type, at: point) != nil {
+                showInspector = true
+                Haptics.shared.editorTick()
+                statusMessage = nil
+            } else {
+                statusMessage = String(localized: "editor.itemLimit")
+            }
+            dragMode = .done // tool stays active for repeat placement
+            return
+        }
+        if tool == .bayRow || tool == .bayColumn {
+            let kind: EditorState.BayRowKind = tool == .bayRow ? .perpendicular : .parallel
+            if editor.addBayRow(kind, at: point) != nil {
                 showInspector = true
                 Haptics.shared.editorTick()
                 statusMessage = nil
@@ -862,12 +877,13 @@ struct EditorView: View {
                 numberRow("editor.height", value: binding(
                     get: { editor.selectedItem?.h ?? item.h },
                     set: { v in editor.updateSelectedItem { $0.h = v } }), range: 0.1...40)
-                if ["car", "wall", "cone", "barrier", "hedge"].contains(item.type) {
+                if ["car", "wall", "cone", "barrier", "hedge", "bay"].contains(item.type) {
                     colorRow(hex: binding(
                         get: { editor.selectedItem?.color ?? item.color ?? "#1565c0" },
                         set: { v in editor.updateSelectedItem { $0.color = v } }))
                 }
-                Text(ItemDefs.isSolid(item.type) ? "editor.solid" : "editor.drivable")
+                Text(item.type == "bay" ? "editor.painted"
+                     : ItemDefs.isSolid(item.type) ? "editor.solid" : "editor.drivable")
                     .font(.caption)
                     .foregroundStyle(Theme.paintDim)
                 HStack(spacing: 10) {

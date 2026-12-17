@@ -415,7 +415,9 @@ public enum LevelCodec {
             }
         }
         let solid = usable.filter { ItemDefs.isSolid($0.type) }
-        let drivable = usable.filter { !ItemDefs.isSolid($0.type) }
+        // Only curb/island warn when start/target sits on them; painted
+        // bay lines are meant to sit under cars and the target.
+        let drivable = usable.filter { ItemDefs.isDrivable($0.type) }
 
         func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ angle: Double)
             -> CollisionShape {

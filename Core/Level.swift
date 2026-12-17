@@ -70,7 +70,7 @@ public struct Target: Codable, Equatable, Sendable {
 
 public struct LevelItem: Codable, Equatable, Identifiable, Sendable {
     public var id: String
-    public var type: String // car|wall|cone|barrier|tree|hedge|post|curb|island
+    public var type: String // car|wall|cone|barrier|tree|hedge|post|curb|island|bay
     public var x: Double
     public var y: Double
     public var w: Double
@@ -217,7 +217,7 @@ public struct ItemDef: Equatable, Sendable {
 }
 
 public enum ItemDefs {
-    public static let types = ["car", "wall", "cone", "barrier", "tree", "hedge", "post", "curb", "island"]
+    public static let types = ["car", "wall", "cone", "barrier", "tree", "hedge", "post", "curb", "island", "bay"]
     public static let all: [String: ItemDef] = [
         "car": ItemDef(label: "Parked car", w: 4.38, h: 1.83, color: "#1565c0", solid: true),
         "wall": ItemDef(label: "Wall", w: 4, h: 0.4, color: "#7a7d82", solid: true),
@@ -228,6 +228,11 @@ public enum ItemDefs {
         "post": ItemDef(label: "Post", w: 0.35, h: 0.35, color: "#ffca28", solid: true),
         "curb": ItemDef(label: "Curb", w: 4, h: 0.25, color: "#cfcac0", solid: false),
         "island": ItemDef(label: "Island", w: 4, h: 2, color: "#5f8a43", solid: false),
+        // Painted parking-bay lines (iOS-only type; the web editor does not
+        // know it and rejects imports containing it). w = depth along the
+        // parked car's heading, h = bay width. Not solid, never collides
+        // or shows on sensors — pure ground paint.
+        "bay": ItemDef(label: "Parking bay", w: 5, h: 2.6, color: "#f2efe6", solid: false),
     ]
     public static func isSolid(_ type: String) -> Bool { all[type]?.solid ?? false }
     /// Drivable obstacle types (web game.js DRIVABLE).

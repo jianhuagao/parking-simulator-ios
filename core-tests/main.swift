@@ -429,8 +429,10 @@ for level in builtin { // scenario consistency (geometry.test.js)
 // MARK: Custom levels (custom.test.js)
 
 do {
-    check(ItemDefs.types == ["car", "wall", "cone", "barrier", "tree", "hedge", "post", "curb", "island"],
+    check(ItemDefs.types == ["car", "wall", "cone", "barrier", "tree", "hedge", "post", "curb", "island", "bay"],
           "item types")
+    check(ItemDefs.all["bay"]!.w == 5 && ItemDefs.all["bay"]!.h == 2.6
+          && !ItemDefs.all["bay"]!.solid, "bay def")
     check(ItemDefs.all["car"] == ItemDef(label: "Parked car", w: 4.38, h: 1.83, color: "#1565c0", solid: true),
           "car item def")
     check(ItemDefs.all["wall"]!.w == 4 && ItemDefs.all["wall"]!.color == "#7a7d82", "wall def")
@@ -439,7 +441,7 @@ do {
     check(ItemDefs.all["post"]!.w == 0.35 && ItemDefs.all["curb"]!.h == 0.25
           && ItemDefs.all["island"]!.h == 2, "post/curb/island def")
     for type in ItemDefs.types {
-        check(ItemDefs.isSolid(type) == (type != "curb" && type != "island"), "\(type) solidity")
+        check(ItemDefs.isSolid(type) == (type != "curb" && type != "island" && type != "bay"), "\(type) solidity")
     }
     check(LevelCodec.schemaVersion == 1 && LevelCodec.maxItems == 300, "codec constants")
 
@@ -922,6 +924,98 @@ do {
     let diagonal = LevelCodec.cloneForEditing(builtin[0], nameSuffix: " copy")
     check(diagonal.items.contains { $0.type == "tree" },
           "editor: scenery trees preserved as items")
+}
+
+// MARK: Bay rows (横排 / 竖排车位 batch tools)
+
+do {
+    var editor = EditorState(level: LevelCodec.newCustomLevel())
+    let base = editor.level.items.count
+
+    // Perpendicular row: 6 bays (5 deep × 2.6 wide) + 6 cars, centred
+    // on the snapped tap point, one undo step for the whole group.
+    let row = editor.addBayRow(.perpendicular, at: Vec2(x: 34.1, y: 30.1))!
+    check(row.count == 12 && editor.level.items.count == base + 12,
+          "bay row: 6 bays + 6 cars placed")
+    let bays = row.filter { $0.type == "bay" }
+    let cars = row.filter { $0.type == "car" }
+    check(bays.count == 6 && cars.count == 6, "bay row: composition")
+    check(bays.allSatisfy { $0.w == 5 && $0.h == 2.6 }, "bay row: bay size 5x2.6")
+    checkClose(bays[0].angle, -90 * Geometry.deg2rad, "bay row: nose-up")
+    check(bays.map(\.x) == [27.5, 30.1, 32.7, 35.3, 37.9, 40.5]
+          && bays.allSatisfy { $0.y == 30 },
+          "bay row: centred on snapped point, 2.6 spacing")
+    check(zip(bays, cars).allSatisfy { $0.x == $1.x && $0.y == $1.y
+          && $0.angle == $1.angle }, "bay row: car centred in each bay")
+    check(Set(cars.map { $0.color ?? "" }).count == 6, "bay row: car colours varied")
+    check(editor.selection == .item(cars[0].id), "bay row: first car selected")
+    check(editor.undo() && editor.level.items.count == base,
+          "bay row: one undo removes whole row")
+    check(editor.redo() && editor.level.items.count == base + 12,
+          "bay row: redo restores row")
+
+    // Each item stays independently editable: delete a car to leave a
+    // free bay, and the empty bay is then hit-testable.
+    _ = editor.deleteItem(id: cars[2].id)
+    check(editor.level.items.count == base + 11
+          && editor.level.items.contains { $0.id == bays[2].id },
+          "bay row: car deletable, bay stays")
+    check(editor.selection(at: Vec2(x: bays[2].x, y: bays[2].y), vehicle: hatch)
+            == .item(bays[2].id), "bay row: empty bay selectable")
+    check(editor.selection(at: Vec2(x: cars[0].x, y: cars[0].y), vehicle: hatch)
+            == .item(cars[0].id), "bay row: car wins hit test over its bay")
+
+    // Parallel column: 6 bays (6 long × 2.4 wide) stacked vertically.
+    var column = EditorState(level: LevelCodec.newCustomLevel())
+    let col = column.addBayRow(.parallel, at: Vec2(x: 10, y: 22))!
+    let colBays = col.filter { $0.type == "bay" }
+    check(colBays.count == 6 && col.filter { $0.type == "car" }.count == 6,
+          "bay column: 6 bays + 6 cars")
+    check(colBays.allSatisfy { $0.w == 6 && $0.h == 2.4 && $0.x == 10 },
+          "bay column: bay size 6x2.4 in one column")
+    check(colBays.map(\.y) == [7, 13, 19, 25, 31, 37],
+          "bay column: centred, 6 m spacing")
+
+    // Placement clamps the whole group inside the map.
+    var edge = EditorState(level: LevelCodec.newCustomLevel())
+    let clamped = edge.addBayRow(.perpendicular, at: Vec2(x: 1, y: 1))!
+    let clampedBays = clamped.filter { $0.type == "bay" }
+    check(clampedBays.map(\.x).min()! - 1.3 >= 0
+          && clampedBays.allSatisfy { $0.y - 2.5 >= 0 },
+          "bay row: clamped inside map at corner tap")
+    let clampedCol = edge.addBayRow(.parallel, at: Vec2(x: 67, y: 43))!
+    check(clampedCol.filter { $0.type == "bay" }
+            .allSatisfy { $0.x + 1.2 <= 68 && $0.y + 3 <= 44 },
+          "bay column: clamped inside map at corner tap")
+
+    // Item limit: a row needs 12 free slots.
+    var full = EditorState(level: LevelCodec.newCustomLevel())
+    while full.level.items.count < LevelCodec.maxItems - 11 {
+        _ = full.addItem(type: "cone", at: Vec2(x: 1, y: 1))
+    }
+    check(full.addBayRow(.perpendicular, at: Vec2(x: 34, y: 22)) == nil,
+          "bay row: rejected when fewer than 12 slots free")
+
+    // Bays never collide or reach sensors: scenario separates them, and
+    // validation ignores cars/target/start sitting on painted lines.
+    var painted = EditorState(level: LevelCodec.newCustomLevel())
+    _ = painted.addBayRow(.perpendicular, at: Vec2(x: 34, y: 30))
+    let scenario = ScenarioBuilder.build(painted.level, vehicle: hatch)
+    check(scenario.bays.count == 6
+          && !scenario.obstacles.contains { $0.type == "bay" }
+          && !scenario.curbZones.contains { $0.type == "bay" },
+          "bay: scenario keeps paint out of obstacles/curb zones")
+    let v = LevelCodec.validateDetailed(level: painted.level, vehicle: hatch)
+    check(v.errors.isEmpty
+          && !v.warnings.contains { $0.contains("parking bay") },
+          "bay: validation clean with cars on painted bays")
+
+    // iOS round-trip: export carries bay items and re-imports intact.
+    let exported = try! LevelCodec.encodeExport(painted.level)
+    let reimported = try! LevelCodec.decodeImported(exported)
+    check(reimported.items.filter { $0.type == "bay" }.count == 6
+          && reimported.items.count == painted.level.items.count,
+          "bay: export/import roundtrip keeps bays")
 }
 
 print("passed: \(passed), failed: \(failed)")

@@ -581,7 +581,8 @@ private struct GameHUDView: View {
                 // the width); landscape has room, so it stays.
                 if landscape || !topExpanded {
                     SteeringWheelIndicator(session: session,
-                                           steeringMode: appState.steeringMode)
+                                           steeringMode: appState.steeringMode,
+                                           indicatorMode: appState.wheelIndicatorMode)
                         .transition(.opacity)
                 }
             }

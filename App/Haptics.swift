@@ -1,5 +1,16 @@
 import UIKit
 
+/// Button-press haptic strength, chosen in Settings. `off` silences
+/// button feedback only; collision/sensor/success stay under the
+/// master haptics switch.
+enum ButtonHapticsLevel: String, CaseIterable, Identifiable {
+    case off
+    case light
+    case medium
+    case strong
+    var id: String { rawValue }
+}
+
 /// Collision / sensor / success feedback. Intensity tiers mirror impact speed:
 /// a gentle kerb kiss should not feel like a wall slam.
 @MainActor
@@ -7,8 +18,8 @@ final class Haptics {
     static let shared = Haptics()
 
     var enabled = true
-    /// Button-tap feedback sub-switch; only matters while `enabled`.
-    var buttonEnabled = true
+    /// Button-tap feedback strength; only matters while `enabled`.
+    var buttonLevel: ButtonHapticsLevel = .medium
 
     private let light = UIImpactFeedbackGenerator(style: .light)
     private let medium = UIImpactFeedbackGenerator(style: .medium)
@@ -73,13 +84,26 @@ final class Haptics {
         light.prepare()
     }
 
-    /// Button press feedback: a light impact, distinct from uiTap's
-    /// selection tick. Gated by the master switch and the button
-    /// sub-switch, so either one off silences buttons only / all.
+    /// Button press feedback, distinct from uiTap's selection tick.
+    /// Gated by the master switch; the level picks both generator
+    /// style and intensity so the four settings feel clearly apart:
+    /// light = .light @ 0.35, medium = .medium @ 0.65,
+    /// strong = .heavy @ 1.0.
     func buttonTap() {
-        guard enabled, buttonEnabled else { return }
-        light.impactOccurred(intensity: 0.55)
-        light.prepare()
+        guard enabled else { return }
+        switch buttonLevel {
+        case .off:
+            return
+        case .light:
+            light.impactOccurred(intensity: 0.35)
+            light.prepare()
+        case .medium:
+            medium.impactOccurred(intensity: 0.65)
+            medium.prepare()
+        case .strong:
+            heavy.impactOccurred(intensity: 1.0)
+            heavy.prepare()
+        }
     }
 
     func uiTap() {

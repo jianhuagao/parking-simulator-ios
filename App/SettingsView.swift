@@ -24,11 +24,24 @@ struct SettingsView: View {
                         .tag(SteeringMode.buttons)
                 }
                 .pickerStyle(.segmented)
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("settings.wheelIndicator", systemImage: "steeringwheel")
+                    Picker("settings.wheelIndicator",
+                           selection: $appState.wheelIndicatorMode) {
+                        Text("settings.wheelSimple").tag(WheelIndicatorMode.simple)
+                        Text("settings.wheelReal").tag(WheelIndicatorMode.real)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
             } header: {
                 Text("settings.controls")
             } footer: {
-                Text(appState.steeringMode == .wheel
-                     ? "settings.steeringWheelHint" : "settings.steeringButtonsHint")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(appState.steeringMode == .wheel
+                         ? "settings.steeringWheelHint" : "settings.steeringButtonsHint")
+                    Text("settings.wheelIndicatorHint")
+                }
             }
 
             Section {
@@ -49,8 +62,17 @@ struct SettingsView: View {
                 Toggle(isOn: $appState.hapticsEnabled) {
                     Label("settings.haptics", systemImage: "waveform.path")
                 }
-                Toggle(isOn: $appState.buttonHapticsEnabled) {
+                VStack(alignment: .leading, spacing: 8) {
                     Label("settings.buttonHaptics", systemImage: "hand.tap.fill")
+                    Picker("settings.buttonHaptics",
+                           selection: $appState.buttonHapticsLevel) {
+                        Text("settings.buttonHapticsOff").tag(ButtonHapticsLevel.off)
+                        Text("settings.buttonHapticsLight").tag(ButtonHapticsLevel.light)
+                        Text("settings.buttonHapticsMedium").tag(ButtonHapticsLevel.medium)
+                        Text("settings.buttonHapticsStrong").tag(ButtonHapticsLevel.strong)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                 }
                 Toggle(isOn: $appState.soundEnabled) {
                     Label("settings.sound", systemImage: "speaker.wave.2.fill")
@@ -124,9 +146,9 @@ struct SettingsView: View {
             Haptics.shared.enabled = enabled
             if enabled { Haptics.shared.uiTap() }
         }
-        .onChange(of: appState.buttonHapticsEnabled) { _, enabled in
-            Haptics.shared.buttonEnabled = enabled
-            if enabled { Haptics.shared.buttonTap() }
+        .onChange(of: appState.buttonHapticsLevel) { _, level in
+            // AppState's didSet already synced the level; preview it.
+            if level != .off { Haptics.shared.buttonTap() }
         }
         .onChange(of: appState.soundEnabled) { _, enabled in
             SoundEngine.shared.setEnabled(enabled)
@@ -139,6 +161,9 @@ struct SettingsView: View {
             Haptics.shared.buttonTap()
         }
         .onChange(of: appState.cameraMode) { _, _ in
+            Haptics.shared.buttonTap()
+        }
+        .onChange(of: appState.wheelIndicatorMode) { _, _ in
             Haptics.shared.buttonTap()
         }
     }

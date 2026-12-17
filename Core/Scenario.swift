@@ -66,6 +66,9 @@ public struct Scenario: Sendable {
     /// trunks; curbs/islands are in curbZones, they can be driven over).
     public var obstacles: [Obstacle]
     public var curbZones: [Obstacle]
+    /// Painted bay lines: drawn on the ground only, excluded from
+    /// collision and sensors.
+    public var bays: [Obstacle]
     /// First-stage targets; all stages in `stages`.
     public var targets: [TargetSpec]
     public var stages: [[TargetSpec]]
@@ -107,7 +110,8 @@ public enum ScenarioBuilder {
         }
         for i in raw.indices { raw[i].index = i }
 
-        let obstacles = raw.filter { !ItemDefs.isDrivable($0.type) }
+        let obstacles = raw.filter { !ItemDefs.isDrivable($0.type) && $0.type != "bay" }
+        let bays = raw.filter { $0.type == "bay" }
         // Each curb stone's raised side faces away from the map centre.
         let cy = b.y + b.h / 2
         let curbZones = raw.filter { ItemDefs.isDrivable($0.type) }.map { o -> Obstacle in
@@ -136,7 +140,7 @@ public enum ScenarioBuilder {
         }
 
         return Scenario(
-            level: level, obstacles: obstacles, curbZones: curbZones,
+            level: level, obstacles: obstacles, curbZones: curbZones, bays: bays,
             targets: stages.first ?? [], stages: stages,
             stageHints: level.stageHints ?? [], startPose: pose)
     }

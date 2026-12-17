@@ -183,6 +183,7 @@ enum SceneRenderer {
             drawGround(ctx: ctx, snapshot: s)
             drawScenery(ctx: ctx, snapshot: s, layer: "ground")
             if s.level.custom { drawBoundaryWall(ctx: ctx, bounds: b) }
+            for bay in s.scenario.bays { drawObstacle(ctx: ctx, obstacle: bay) }
             for zone in s.scenario.curbZones { drawObstacle(ctx: ctx, obstacle: zone) }
             for obstacle in s.scenario.obstacles where obstacle.type != "tree" {
                 drawObstacle(ctx: ctx, obstacle: obstacle)
@@ -201,6 +202,7 @@ enum SceneRenderer {
         if s.editorMode { drawEditorGrid(ctx: ctx, bounds: b, ppm: camera.ppm) }
         drawScenery(ctx: ctx, snapshot: s, layer: "ground")
         if s.level.custom || s.editorMode { drawBoundaryWall(ctx: ctx, bounds: b) }
+        for bay in s.scenario.bays { drawObstacle(ctx: ctx, obstacle: bay) }
         drawTargets(ctx: ctx, snapshot: s)
         for zone in s.scenario.curbZones { drawObstacle(ctx: ctx, obstacle: zone) }
         for obstacle in s.scenario.obstacles where obstacle.type != "tree" {
@@ -523,6 +525,8 @@ enum SceneRenderer {
                           vehicleId: o.vehicleId
                               ?? SpriteCache.nearestVehicleId(length: hw * 2, width: hh * 2),
                           tintHex: o.color, shadow: true)
+        case "bay":
+            drawBay(ctx: localContext(ctx, o), obstacle: o)
         case "curb":
             let c = localContext(ctx, o)
             c.fill(Path(rect), with: .color(Color(red: 0.81, green: 0.79, blue: 0.75)))
@@ -586,6 +590,24 @@ enum SceneRenderer {
         default:
             break // "bound" and unknown types stay invisible
         }
+    }
+
+    /// Painted bay lines: a U open at the aisle end (-x local, the car's
+    /// tail side) with the back line at the deep end (+x). Adjacent bays
+    /// share side lines, and a parallel column's back lines close the
+    /// bay above, so rows read as one painted grid. Solid off-white,
+    /// quieter than the dashed amber target.
+    private static func drawBay(ctx c: GraphicsContext, obstacle o: Obstacle) {
+        let hw = o.hw, hh = o.hh
+        var path = Path()
+        path.move(to: CGPoint(x: -hw, y: -hh))
+        path.addLine(to: CGPoint(x: hw, y: -hh))
+        path.addLine(to: CGPoint(x: hw, y: hh))
+        path.addLine(to: CGPoint(x: -hw, y: hh))
+        let color = Theme.color(hex: o.color) ?? Theme.paint
+        c.stroke(path, with: .color(color.opacity(0.8)),
+                 style: StrokeStyle(lineWidth: 0.12, lineCap: .square,
+                                    lineJoin: .miter))
     }
 
     private static func drawCone(ctx c: GraphicsContext, obstacle o: Obstacle) {

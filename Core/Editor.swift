@@ -237,6 +237,79 @@ public struct EditorState: Equatable, Sendable {
         return item
     }
 
+    /// Batch bay layouts for the two row tools.
+    public enum BayRowKind: Sendable {
+        /// 横排车位: six perpendicular bays side by side (reverse-in
+        /// style), each 2.6 m wide × 5 m deep, cars nose-up.
+        case perpendicular
+        /// 竖排车位: six parallel bays stacked vertically, each
+        /// 6 m long × 2.4 m wide, cars nose-up.
+        case parallel
+    }
+
+    public static let bayRowCount = 6
+    static let bayCarColors = ["#1565c0", "#c62828", "#eceff1",
+                               "#37474f", "#2e7d32", "#6a1b9a"]
+
+    /// Place a row of six painted bays, each with a parked car, centred
+    /// (grid-snapped) on `point`. The whole group is clamped inside the
+    /// map when it fits; on a map smaller than the row it is centred on
+    /// the map and validation warns about the overhanging centres.
+    /// Bays and cars are independent items afterwards (move / rotate /
+    /// recolour / delete each one, e.g. delete a car to leave a free
+    /// bay); the placement itself is a single undo step. Returns the
+    /// placed items (bays first, then cars), or nil at the item limit.
+    @discardableResult
+    public mutating func addBayRow(_ kind: BayRowKind, at point: Vec2) -> [LevelItem]? {
+        guard level.items.count + 2 * Self.bayRowCount <= LevelCodec.maxItems
+        else { return nil }
+        // Bay depth (along car heading) × width, and centre-to-centre
+        // spacing along the row.
+        let depth: Double, width: Double, spacing: Double
+        switch kind {
+        case .perpendicular: depth = 5; width = 2.6; spacing = 2.6
+        case .parallel: depth = 6; width = 2.4; spacing = 6
+        }
+        let rowSpan = spacing * Double(Self.bayRowCount)
+        let groupW = kind == .perpendicular ? rowSpan : width
+        let groupH = kind == .perpendicular ? depth : rowSpan
+        let b = level.bounds
+        func clampedCentre(_ value: Double, lo: Double, hi: Double) -> Double {
+            lo <= hi ? min(hi, max(lo, value)) : (lo + hi) / 2
+        }
+        let centre = Vec2(
+            x: clampedCentre(snapped(point.x),
+                             lo: b.x + groupW / 2, hi: b.x + b.w - groupW / 2),
+            y: clampedCentre(snapped(point.y),
+                             lo: b.y + groupH / 2, hi: b.y + b.h - groupH / 2))
+        var placed: [LevelItem] = []
+        for i in 0..<Self.bayRowCount {
+            let offset = (Double(i) - Double(Self.bayRowCount - 1) / 2) * spacing
+            let pos = kind == .perpendicular
+                ? Vec2(x: centre.x + offset, y: centre.y)
+                : Vec2(x: centre.x, y: centre.y + offset)
+            // Nose-up (-90°) for both layouts; bay w runs along heading.
+            guard let bay = LevelCodec.makeItem(
+                type: "bay", x: pos.x, y: pos.y, angleDeg: -90,
+                w: depth, h: width) else { return nil }
+            placed.append(bay)
+        }
+        for i in 0..<Self.bayRowCount {
+            let bay = placed[i]
+            guard let car = LevelCodec.makeItem(
+                type: "car", x: bay.x, y: bay.y, angleDeg: -90,
+                color: Self.bayCarColors[i % Self.bayCarColors.count])
+            else { return nil }
+            placed.append(car)
+        }
+        let items = placed
+        mutate { $0.items.append(contentsOf: items) }
+        // Select the first car so the inspector opens on something the
+        // user can immediately adjust or delete.
+        selection = .item(items[Self.bayRowCount].id)
+        return items
+    }
+
     @discardableResult
     public mutating func deleteSelection() -> Bool {
         guard case .item(let id) = selection else { return false }
