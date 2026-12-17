@@ -20,6 +20,8 @@ struct SceneSnapshot {
     var carAngle: Double
     var braking: Bool = false
     var reversing: Bool = false
+    /// Front-wheel angle (rad, + = right); reverse-camera guide lines.
+    var steer: Double = 0
     var sensors: [Double?] = []
     var showSensors: Bool = false
     var predictedPath: [[Vec2]] = []
@@ -27,6 +29,8 @@ struct SceneSnapshot {
     var holdProgress: Double = 0
     var inTarget: Bool = false
     var crashMarkers: [CrashMarker] = []
+    /// Night lighting overlay (game only; editor/thumbnails stay day).
+    var night: Bool = false
     var time: Double = 0
     var shake: CGSize = .zero
     // Editor overlays (same pipeline, extra guides).
@@ -157,6 +161,189 @@ enum SceneRenderer {
         drawPlayerCar(ctx: ctx, snapshot: s)
         if s.showSensors { drawSensorArcs(ctx: ctx, snapshot: s) }
         drawCrashMarkers(ctx: ctx, snapshot: s)
+    }
+
+    // MARK: Night lighting
+
+    /// Deterministic street-lamp positions for a level: a jittered grid
+    /// (~18 m spacing) inside the bounds, so lamps never move between
+    /// frames or sessions. Glow only — no gameplay effect.
+    static func streetLamps(bounds b: Bounds) -> [Vec2] {
+        let cols = max(1, Int((b.w / 18).rounded()))
+        let rows = max(1, Int((b.h / 18).rounded()))
+        var lamps: [Vec2] = []
+        for row in 0..<rows {
+            for col in 0..<cols {
+                let cx = b.x + b.w * (Double(col) + 0.5) / Double(cols)
+                let cy = b.y + b.h * (Double(row) + 0.5) / Double(rows)
+                let jx = (hash(cx, cy) - 0.5) * 6
+                let jy = (hash(cy, cx) - 0.5) * 6
+                lamps.append(Vec2(
+                    x: min(max(cx + jx, b.x + 1.5), b.x + b.w - 1.5),
+                    y: min(max(cy + jy, b.y + 1.5), b.y + b.h - 1.5)))
+            }
+        }
+        return lamps
+    }
+
+    /// Night overlay, drawn over the whole daytime scene (static +
+    /// dynamic + canopy) in its own Canvas: a deep-blue darkness layer
+    /// with the light sources punched out of it (destinationOut inside
+    /// a transparency layer), so lit ground/markings/obstacles show at
+    /// full brightness and everything else falls to night blue. The
+    /// static-layer raster is untouched — per frame this is a handful
+    /// of gradient fills. Guides (target, prediction, sensors, crash
+    /// markers) are redrawn on top so they stay prominent at night.
+    static func drawNight(context: GraphicsContext, size: CGSize,
+                          snapshot s: SceneSnapshot, camera: SceneCamera) {
+        guard camera.ppm > 0, camera.ppm.isFinite else { return }
+        let v = s.vehicle
+        let hl = v.length / 2, hw = v.width / 2
+        let lamps = streetLamps(bounds: s.level.bounds)
+        // Lamp anchor points in world space.
+        func carPoint(_ along: Double, _ across: Double) -> CGPoint {
+            let c = cos(s.carAngle), sn = sin(s.carAngle)
+            return CGPoint(x: s.carCentre.x + along * c - across * sn,
+                           y: s.carCentre.y + along * sn + across * c)
+        }
+        let headLamps = [carPoint(hl - 0.08, -(hw - 0.30)),
+                         carPoint(hl - 0.08, hw - 0.30)]
+        let tailLamps = [carPoint(-hl + 0.02, -(hw - 0.30)),
+                         carPoint(-hl + 0.02, hw - 0.30)]
+
+        context.drawLayer { layer in
+            layer.fill(Path(CGRect(origin: .zero, size: size)),
+                       with: .color(Color(red: 0.015, green: 0.04, blue: 0.11)
+                           .opacity(0.68)))
+            var w = worldContext(layer, snapshot: s, camera: camera)
+            w.blendMode = .destinationOut
+            // Street-lamp pools of light.
+            for lamp in lamps {
+                let centre = CGPoint(x: lamp.x, y: lamp.y)
+                w.fill(Path(ellipseIn: CGRect(x: centre.x - 6, y: centre.y - 6,
+                                              width: 12, height: 12)),
+                       with: .radialGradient(
+                           Gradient(stops: [
+                               .init(color: .white.opacity(0.62), location: 0),
+                               .init(color: .white.opacity(0.30), location: 0.55),
+                               .init(color: .white.opacity(0), location: 1)]),
+                           center: centre, startRadius: 0, endRadius: 6))
+            }
+            // Soft ambient pool around the player car so the body itself
+            // stays readable outside its own beams.
+            let car = CGPoint(x: s.carCentre.x, y: s.carCentre.y)
+            let ambientR = v.length * 0.85
+            w.fill(Path(ellipseIn: CGRect(x: car.x - ambientR, y: car.y - ambientR,
+                                          width: ambientR * 2, height: ambientR * 2)),
+                   with: .radialGradient(
+                       Gradient(stops: [
+                           .init(color: .white.opacity(0.55), location: 0),
+                           .init(color: .white.opacity(0), location: 1)]),
+                       center: car, startRadius: 0,
+                       endRadius: CGFloat(ambientR)))
+            // Headlight beams: two sectors, bright at the lamp, feathered
+            // at the far end and the edges (radial falloff does both).
+            for lamp in headLamps {
+                w.fill(sectorPath(apex: lamp, heading: s.carAngle,
+                                  halfAngle: 0.46, radius: 11.5),
+                       with: .radialGradient(
+                           Gradient(stops: [
+                               .init(color: .white.opacity(0.96), location: 0),
+                               .init(color: .white.opacity(0.72), location: 0.35),
+                               .init(color: .white.opacity(0.28), location: 0.7),
+                               .init(color: .white.opacity(0), location: 1)]),
+                           center: lamp, startRadius: 0, endRadius: 11.5))
+            }
+            // Reverse lamp: shorter, wider pool behind the car.
+            if s.reversing {
+                let apex = carPoint(-hl, 0)
+                w.fill(sectorPath(apex: apex, heading: s.carAngle + .pi,
+                                  halfAngle: 0.72, radius: 5.5),
+                       with: .radialGradient(
+                           Gradient(stops: [
+                               .init(color: .white.opacity(0.88), location: 0),
+                               .init(color: .white.opacity(0.40), location: 0.55),
+                               .init(color: .white.opacity(0), location: 1)]),
+                           center: apex, startRadius: 0, endRadius: 5.5))
+            }
+        }
+
+        // Additive lamp glows on top of the darkness: warm street lamps,
+        // headlamp cores, tail lamps (stronger red under braking).
+        var glow = worldContext(context, snapshot: s, camera: camera)
+        glow.blendMode = .plusLighter
+        for lamp in lamps {
+            let centre = CGPoint(x: lamp.x, y: lamp.y)
+            glow.fill(Path(ellipseIn: CGRect(x: centre.x - 3.2, y: centre.y - 3.2,
+                                             width: 6.4, height: 6.4)),
+                      with: .radialGradient(
+                          Gradient(stops: [
+                              .init(color: Color(red: 1, green: 0.72, blue: 0.35)
+                                  .opacity(0.30), location: 0),
+                              .init(color: Color(red: 1, green: 0.72, blue: 0.35)
+                                  .opacity(0), location: 1)]),
+                          center: centre, startRadius: 0, endRadius: 3.2))
+            glow.fill(Path(ellipseIn: CGRect(x: centre.x - 0.14, y: centre.y - 0.14,
+                                             width: 0.28, height: 0.28)),
+                      with: .color(Color(red: 1, green: 0.85, blue: 0.55)
+                          .opacity(0.95)))
+        }
+        for lamp in headLamps {
+            glow.fill(Path(ellipseIn: CGRect(x: lamp.x - 0.55, y: lamp.y - 0.55,
+                                             width: 1.1, height: 1.1)),
+                      with: .radialGradient(
+                          Gradient(stops: [
+                              .init(color: Color(red: 1, green: 0.96, blue: 0.85)
+                                  .opacity(0.85), location: 0),
+                              .init(color: Color(red: 1, green: 0.96, blue: 0.85)
+                                  .opacity(0), location: 1)]),
+                          center: lamp, startRadius: 0, endRadius: 0.55))
+        }
+        let tailAlpha = s.braking ? 0.85 : 0.38
+        for lamp in tailLamps {
+            let r = s.braking ? 1.5 : 0.9
+            glow.fill(Path(ellipseIn: CGRect(x: lamp.x - r, y: lamp.y - r,
+                                             width: r * 2, height: r * 2)),
+                      with: .radialGradient(
+                          Gradient(stops: [
+                              .init(color: Color(red: 1, green: 0.12, blue: 0.12)
+                                  .opacity(tailAlpha), location: 0),
+                              .init(color: Color(red: 1, green: 0.12, blue: 0.12)
+                                  .opacity(0), location: 1)]),
+                          center: lamp, startRadius: 0, endRadius: CGFloat(r)))
+        }
+        if s.reversing {
+            for lamp in tailLamps {
+                glow.fill(Path(ellipseIn: CGRect(x: lamp.x - 0.3, y: lamp.y - 0.3,
+                                                 width: 0.6, height: 0.6)),
+                          with: .radialGradient(
+                              Gradient(stops: [
+                                  .init(color: .white.opacity(0.9), location: 0),
+                                  .init(color: .white.opacity(0), location: 1)]),
+                              center: lamp, startRadius: 0, endRadius: 0.3))
+            }
+        }
+
+        // Guides redrawn above the darkness: at night the target bay,
+        // predicted path and sensor arcs matter more, not less.
+        let ctx = worldContext(context, snapshot: s, camera: camera)
+        drawTargets(ctx: ctx, snapshot: s)
+        drawPredicted(ctx: ctx, snapshot: s)
+        if s.showSensors { drawSensorArcs(ctx: ctx, snapshot: s) }
+        drawCrashMarkers(ctx: ctx, snapshot: s)
+    }
+
+    /// Fan/sector path from `apex` toward `heading` (world radians).
+    private static func sectorPath(apex: CGPoint, heading: Double,
+                                   halfAngle: Double, radius: Double) -> Path {
+        var path = Path()
+        path.move(to: apex)
+        path.addArc(center: apex, radius: CGFloat(radius),
+                    startAngle: .radians(heading - halfAngle),
+                    endAngle: .radians(heading + halfAngle),
+                    clockwise: false)
+        path.closeSubpath()
+        return path
     }
 
     /// Static layer content in its own canvas: bounds + staticMargin,

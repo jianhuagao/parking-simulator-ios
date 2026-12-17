@@ -106,6 +106,17 @@ final class AppState {
     var nearViewEnabled: Bool {
         didSet { defaults.set(nearViewEnabled, forKey: Keys.nearView) }
     }
+    /// Night mode: dark blue scene lit by headlights, reverse lamp and
+    /// street lights (SceneRenderer.drawNight). Off by default; the
+    /// editor and thumbnails always stay daytime.
+    var nightModeEnabled: Bool {
+        didSet { defaults.set(nightModeEnabled, forKey: Keys.nightMode) }
+    }
+    /// Reverse camera: perspective rear-view window with dynamic guide
+    /// lines while reversing. On by default.
+    var reverseCameraEnabled: Bool {
+        didSet { defaults.set(reverseCameraEnabled, forKey: Keys.reverseCamera) }
+    }
 
     // Catalogues
     private(set) var builtinLevels: [Level] = []
@@ -143,6 +154,8 @@ final class AppState {
         static let camera = "parksim.cameraMode"
         static let wheelIndicator = "parksim.wheelIndicatorMode"
         static let nearView = "parksim.nearView"
+        static let nightMode = "parksim.nightMode"
+        static let reverseCamera = "parksim.reverseCamera"
         static let records = "parksim.records.v1"
         static let randomClears = "parksim.randomClears"
         static let examBest = "parksim.examBestScore"
@@ -172,6 +185,8 @@ final class AppState {
         wheelIndicatorMode = WheelIndicatorMode(
             rawValue: d.string(forKey: Keys.wheelIndicator) ?? "") ?? .simple
         nearViewEnabled = d.object(forKey: Keys.nearView) as? Bool ?? false
+        nightModeEnabled = d.object(forKey: Keys.nightMode) as? Bool ?? false
+        reverseCameraEnabled = d.object(forKey: Keys.reverseCamera) as? Bool ?? true
         randomClears = d.integer(forKey: Keys.randomClears)
         examBestScore = d.integer(forKey: Keys.examBest)
         loadCatalogs()

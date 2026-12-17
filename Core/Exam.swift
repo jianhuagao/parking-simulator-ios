@@ -13,10 +13,12 @@ import Foundation
 //   reverse bay   width = car width + 0.6 m, depth = car length + 0.7 m,
 //                 approach lane = 1.5 × car length
 //   parallel bay  length = 1.5 × car length + 1 m, width = car width + 0.8 m
-//   S-curve / right-angle road width = 3.5 m
+//   S-curve road width = 3.5 m, outer radius 7.5 m, two reverse arcs
+//                 of 3/8 of a circle (135°) each
+//   right-angle road width = wheelbase + 1 m
 //
-// Scoring: 100 points, 80 to pass. Mid-item stop −5 each, parallel-bay
-// line press −10 each. Immediate fail: reverse-bay body out of the lines
+// Scoring: 100 points, 80 to pass. Parallel-bay line press −10 each;
+// stopping mid-item is not deducted. Immediate fail: reverse-bay body out of the lines
 // / not fully in when stopped, parallel body out of the lines when
 // parked, curve or right-angle body pressing an edge line, wrong route,
 // reverse bay over 210 s, parallel over 90 s.
@@ -34,7 +36,6 @@ public enum ExamItem: Int, CaseIterable, Sendable {
 }
 
 public enum ExamDeductionKind: String, Sendable {
-    case midStop        // 中途停车 −5
     case parallelLine   // 侧方压线 −10
 }
 
@@ -93,6 +94,15 @@ public struct ExamSegment: Equatable, Sendable {
     }
 }
 
+/// One sampled point on the S-curve centreline, with its tangent heading.
+public struct ExamPathPoint: Equatable, Sendable {
+    public var point: Vec2
+    public var heading: Double
+    public init(point: Vec2, heading: Double) {
+        self.point = point; self.heading = heading
+    }
+}
+
 /// Generated exam course: the renderable Level plus the geometry the
 /// judge needs. `labels` are the four item names painted on the ground
 /// (localised by the app; Core stays language-free).
@@ -109,20 +119,30 @@ public struct ExamCourse: Sendable {
     // Parallel bay (item 2)
     public var parallelRect: ExamRect
     public var parallelLines: [ExamSegment] // outer + end lines (not the mouth)
-    // S-curve (item 3)
+    // S-curve (item 3): entry heading south, exit heading south,
+    // offset east by the two reverse arcs.
     public var curveEdges: [ExamSegment]
-    public var curveEntryX: Double
-    public var curveExitX: Double
+    public var curveEntry: Vec2
+    public var curveExit: Vec2
+    public var curvePath: [ExamPathPoint]
     public var curveZone: ExamRect
-    // Right-angle (item 4)
+    // Right-angle (item 4): continue south, turn east past finishX.
     public var rightAngleEdges: [ExamSegment]
-    public var rightAngleEntryX: Double
-    public var finishY: Double
+    public var rightAngleRoadWidth: Double
+    public var finishX: Double
     public var rightAngleZone: ExamRect
     // Route zones (entering a later item's zone early = wrong route)
     public var parallelZone: ExamRect
 
-    public static let roadWidth = 3.5
+    /// S-curve standard: road width 3.5 m, outer radius 7.5 m (so the
+    /// centreline radius is 5.75 m, inner radius 4.0 m), each of the
+    /// two reverse arcs sweeps 3/8 of a circle (135°).
+    public static let curveRoadWidth = 3.5
+    public static let curveOuterRadius = 7.5
+    public static let curveArcAngle = 3 * Double.pi / 4
+    public static var curveCentreRadius: Double {
+        curveOuterRadius - curveRoadWidth / 2
+    }
     public static let reverseBayTimeLimit = 210.0
     public static let parallelTimeLimit = 90.0
 
@@ -154,60 +174,89 @@ public struct ExamCourse: Sendable {
         let parallelZone = ExamRect(roadLeft - 1, 1,
                                     parLeft + parW + 2, parTop + parLen + 5)
 
-        // Item 3: S-curve along the bottom, left → right. Centreline is
-        // one sine period (two bends), lane width 3.5 m.
-        let curveTop = max(bayRect.maxY, parallelRect.maxY) + 8
-        let amp = 4.2
-        let curveCy = curveTop + amp + 2
-        let curveEntryX = 8.0
-        let curveExitX = 56.0
-        func centreY(_ x: Double) -> Double {
-            curveCy - amp * cos((x - curveEntryX) / (curveExitX - curveEntryX) * 2 * .pi)
-        }
-        func centreSlope(_ x: Double) -> Double {
-            amp * (2 * .pi / (curveExitX - curveEntryX))
-                * sin((x - curveEntryX) / (curveExitX - curveEntryX) * 2 * .pi)
-        }
-        var edgeTop: [Vec2] = []
-        var edgeBottom: [Vec2] = []
-        let samples = 48
-        for i in 0...samples {
-            let x = curveEntryX + (curveExitX - curveEntryX) * Double(i) / Double(samples)
-            let y = centreY(x)
-            let slope = centreSlope(x)
-            let inv = 1 / hypot(1, slope)
-            // Normal to the centreline, half the road width each side.
-            let nx = -slope * inv * (roadWidth / 2)
-            let ny = inv * (roadWidth / 2)
-            edgeTop.append(Vec2(x: x - nx, y: y - ny))
-            edgeBottom.append(Vec2(x: x + nx, y: y + ny))
+        // Item 3: S-curve (曲线行驶) to the real standard geometry:
+        // road width 3.5 m, outer radius 7.5 m, two reverse arcs of
+        // 3/8 circle (135°) each. Entry heading south at the west end,
+        // exit heading south, offset east by 2·Rc·(1−cos135°) ≈ 19.6 m
+        // and south by 2·Rc·sin135° ≈ 8.1 m (Rc = 5.75 m centreline).
+        let rc = curveCentreRadius
+        let arc = curveArcAngle
+        let curveEntry = Vec2(x: 10, y: max(bayRect.maxY, parallelRect.maxY) + 7)
+        // Arc 1 turns left (centre east of entry): alpha pi -> pi/4.
+        let c1 = Vec2(x: curveEntry.x + rc, y: curveEntry.y)
+        // Arc 2 turns right (centre south-east of the junction):
+        // alpha -3pi/4 -> 0.
+        let junction = Vec2(x: c1.x + rc * cos(Double.pi - arc),
+                            y: c1.y + rc * sin(Double.pi - arc))
+        let c2 = Vec2(x: junction.x + rc * cos(Double.pi - arc),
+                      y: junction.y + rc * sin(Double.pi - arc))
+        let curveExit = Vec2(x: c2.x + rc, y: c2.y)
+        var curvePath: [ExamPathPoint] = []
+        var edgeLeft: [Vec2] = []
+        var edgeRight: [Vec2] = []
+        let arcSamples = 36
+        for i in 0...(2 * arcSamples) {
+            let point: Vec2
+            let heading: Double
+            if i <= arcSamples {
+                let alpha = Double.pi - arc * Double(i) / Double(arcSamples)
+                point = Vec2(x: c1.x + rc * cos(alpha),
+                             y: c1.y + rc * sin(alpha))
+                heading = atan2(-cos(alpha), sin(alpha))
+            } else {
+                let alpha = -arc + arc * Double(i - arcSamples)
+                    / Double(arcSamples)
+                point = Vec2(x: c2.x + rc * cos(alpha),
+                             y: c2.y + rc * sin(alpha))
+                heading = atan2(cos(alpha), -sin(alpha))
+            }
+            curvePath.append(ExamPathPoint(point: point, heading: heading))
+            // Left of the heading (screen coords, y down).
+            let nx = sin(heading), ny = -cos(heading)
+            edgeLeft.append(Vec2(x: point.x + nx * curveRoadWidth / 2,
+                                 y: point.y + ny * curveRoadWidth / 2))
+            edgeRight.append(Vec2(x: point.x - nx * curveRoadWidth / 2,
+                                  y: point.y - ny * curveRoadWidth / 2))
         }
         var curveEdges: [ExamSegment] = []
-        for pts in [edgeTop, edgeBottom] {
+        for pts in [edgeLeft, edgeRight] {
             for i in 0..<(pts.count - 1) {
-                curveEdges.append(ExamSegment(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y))
+                curveEdges.append(ExamSegment(pts[i].x, pts[i].y,
+                                              pts[i + 1].x, pts[i + 1].y))
             }
         }
-        let curveZone = ExamRect(curveEntryX - 3, curveCy - amp - 3,
-                                 curveExitX + 1, curveCy + amp + 3)
+        let allEdgePts = edgeLeft + edgeRight
+        let curveZone = ExamRect(
+            (allEdgePts.map(\.x).min() ?? curveEntry.x) - 1.5,
+            (allEdgePts.map(\.y).min() ?? curveEntry.y) - 1.5,
+            (allEdgePts.map(\.x).max() ?? curveExit.x) + 1.5,
+            (allEdgePts.map(\.y).max() ?? curveExit.y) + 1.5)
 
-        // Item 4: continue east from the S exit, then turn south (L).
-        let legCy = centreY(curveExitX) // = curveCy - amp, heading +x
-        let legTop = legCy - roadWidth / 2
-        let legBottom = legCy + roadWidth / 2
-        let vertRight = curveExitX + 12
-        let vertLeft = vertRight - roadWidth
-        let finishY = curveCy + 11
+        // Item 4: right-angle turn (直角转弯), road width = wheelbase
+        // + 1 m (standard). Continue south from the S exit, then turn
+        // east and cross the finish line.
+        let rightAngleRoadWidth = vehicle.wheelbase + 1
+        let turnCy = curveExit.y + 7
+        let legLeft = curveExit.x - rightAngleRoadWidth / 2
+        let legRight = curveExit.x + rightAngleRoadWidth / 2
+        let legTop = turnCy - rightAngleRoadWidth / 2
+        let legBottom = turnCy + rightAngleRoadWidth / 2
+        let finishX = curveExit.x + 13
+        // L union: vertical leg x legLeft...legRight down to legBottom,
+        // horizontal leg y legTop...legBottom east to the finish. The
+        // inner corner is north-east, the outer corner south-west.
         let rightAngleEdges = [
-            ExamSegment(curveExitX, legTop, vertRight, legTop),
-            ExamSegment(vertRight, legTop, vertRight, finishY + 3),
-            ExamSegment(curveExitX, legBottom, vertLeft, legBottom),
-            ExamSegment(vertLeft, legBottom, vertLeft, finishY + 3),
+            ExamSegment(legLeft, curveExit.y, legLeft, legBottom),
+            ExamSegment(legLeft, legBottom, finishX + 3, legBottom),
+            ExamSegment(legRight, curveExit.y, legRight, legTop),
+            ExamSegment(legRight, legTop, finishX + 3, legTop),
         ]
-        let rightAngleZone = ExamRect(curveExitX + 1.5, legTop - 3,
-                                      vertRight + 2, finishY + 4)
+        let rightAngleZone = ExamRect(legLeft - 2, curveExit.y + 2,
+                                      finishX + 4, legBottom + 2)
 
-        let bounds = Bounds(x: 0, y: 0, w: vertRight + 3, h: finishY + 5)
+        let bounds = Bounds(x: 0, y: 0,
+                            w: max(parallelZone.maxX, finishX + 5),
+                            h: legBottom + 4)
 
         // MARK: Painted markings (scenery lines) + ground labels
         var scenery: [SceneryItem] = []
@@ -256,22 +305,23 @@ public struct ExamCourse: Sendable {
         label(1, roadLeft + roadW / 2, 1.8)
 
         // Item 3 markings: both S edges + entry/exit lines.
-        line(edgeTop.map { ($0.x, $0.y) })
-        line(edgeBottom.map { ($0.x, $0.y) })
-        line([(curveEntryX, centreY(curveEntryX) - roadWidth / 2),
-              (curveEntryX, centreY(curveEntryX) + roadWidth / 2)],
+        line(edgeLeft.map { ($0.x, $0.y) })
+        line(edgeRight.map { ($0.x, $0.y) })
+        line([(curveEntry.x - curveRoadWidth / 2, curveEntry.y),
+              (curveEntry.x + curveRoadWidth / 2, curveEntry.y)],
              color: "#f5b83d", dash: [0.6, 0.4])
-        line([(curveExitX, legTop), (curveExitX, legBottom)],
+        line([(curveExit.x - curveRoadWidth / 2, curveExit.y),
+              (curveExit.x + curveRoadWidth / 2, curveExit.y)],
              color: "#f5b83d", dash: [0.6, 0.4])
-        label(2, (curveEntryX + curveExitX) / 2, curveCy + amp + 2.2)
+        label(2, (curveEntry.x + curveExit.x) / 2, curveZone.maxY + 1.6)
 
         // Item 4 markings: L edges + finish line.
         for seg in rightAngleEdges {
             line([(seg.a.x, seg.a.y), (seg.b.x, seg.b.y)])
         }
-        line([(vertLeft, finishY), (vertRight, finishY)],
+        line([(finishX, legTop), (finishX, legBottom)],
              color: "#7bc47f", dash: [0.6, 0.4])
-        label(3, vertLeft - 2.5, legCy)
+        label(3, legLeft - 2.5, turnCy)
 
         // A few cones marking item entries (outside the driving line).
         var items: [LevelItem] = []
@@ -283,8 +333,8 @@ public struct ExamCourse: Sendable {
         cone(controlLeft, laneTop - 0.8)
         cone(controlRight, laneTop - 0.8)
         cone(roadLeft - 0.8, parTop)
-        cone(curveEntryX - 1, centreY(curveEntryX) - roadWidth / 2 - 0.8)
-        cone(vertRight + 0.8, legTop - 0.8)
+        cone(curveEntry.x - curveRoadWidth / 2 - 0.8, curveEntry.y - 0.8)
+        cone(finishX + 0.8, legTop - 0.8)
 
         let level = Level(
             id: "exam-subject2", name: "Subject 2", description: "", par: 0,
@@ -317,10 +367,10 @@ public struct ExamCourse: Sendable {
                             parallelRect.maxX, parallelRect.maxY),
             ],
             curveEdges: curveEdges,
-            curveEntryX: curveEntryX, curveExitX: curveExitX,
-            curveZone: curveZone,
+            curveEntry: curveEntry, curveExit: curveExit,
+            curvePath: curvePath, curveZone: curveZone,
             rightAngleEdges: rightAngleEdges,
-            rightAngleEntryX: curveExitX, finishY: finishY,
+            rightAngleRoadWidth: rightAngleRoadWidth, finishX: finishX,
             rightAngleZone: rightAngleZone,
             parallelZone: parallelZone)
     }
@@ -364,16 +414,13 @@ public final class ExamJudge {
     /// Seconds spent in the current timed item (reverse bay / parallel).
     public private(set) var itemElapsed = 0.0
 
-    private var hasMoved = false
     private var stopDuration = 0.0
-    private var stopCounted = false
     private var parallelLineTouching = false
     private var curveEntered = false
     private var rightAngleEntered = false
 
     public static let passScore = 80
-    /// Stopped this long (s) counts as a mid-item stop / a parked stop.
-    static let stopThreshold = 0.6
+    /// Stopped this long (s) counts as the required parked stop.
     static let parkedThreshold = 0.8
 
     public init(course: ExamCourse) { self.course = course }
@@ -386,9 +433,7 @@ public final class ExamJudge {
         finished = false
         passed = false
         itemElapsed = 0
-        hasMoved = false
         stopDuration = 0
-        stopCounted = false
         parallelLineTouching = false
         curveEntered = false
         rightAngleEntered = false
@@ -423,13 +468,12 @@ public final class ExamJudge {
             let r = course.parallelRect
             return (ExamRect(r.minX - 6, r.minY, r.minX, r.maxY + 6), .pi / 2)
         case .curve:
-            let z = course.curveZone
-            return (ExamRect(course.curveEntryX - 2, z.minY,
-                             course.curveEntryX + 2, z.maxY), 0)
+            let e = course.curveEntry
+            return (ExamRect(e.x - 2, e.y - 2, e.x + 2, e.y + 2), .pi / 2)
         case .rightAngle:
             let z = course.rightAngleZone
-            return (ExamRect(z.minX, course.finishY - 2, z.maxX, course.finishY + 2),
-                    .pi / 2)
+            return (ExamRect(course.finishX - 2, z.minY,
+                             course.finishX + 2, z.maxY), 0)
         }
     }
 
@@ -440,12 +484,9 @@ public final class ExamJudge {
         let centre = Kinematics.bodyCenter(pose, vehicle: course.vehicle)
         let bodyPts = Collision.shapePoints(
             CarBody.shape(pose: pose, vehicle: course.vehicle))
-        let moving = abs(speed) > 0.3
         let stopped = abs(speed) < GameEngine.stopSpeed
-        if moving {
-            hasMoved = true
+        if abs(speed) > 0.3 {
             stopDuration = 0
-            stopCounted = false
         } else if stopped {
             stopDuration += dt
         } else {
@@ -523,22 +564,26 @@ public final class ExamJudge {
                 events += advance()
             }
         case .curve:
-            if centre.x >= course.curveEntryX { curveEntered = true }
+            if centre.y >= course.curveEntry.y { curveEntered = true }
             if curveEntered {
                 if intersects(bodyPts, course.curveEdges) {
                     return fail(.curveLine)
                 }
-                if centre.x >= course.curveExitX {
+                // Exit is heading south at curveExit; x grows
+                // monotonically through the S, so reaching the exit
+                // column means the second arc is essentially done.
+                if centre.x >= course.curveExit.x - 1,
+                   centre.y >= course.curveExit.y - 1 {
                     events += advance()
                 }
             }
         case .rightAngle:
-            if centre.x >= course.rightAngleEntryX { rightAngleEntered = true }
+            if centre.y >= course.curveExit.y { rightAngleEntered = true }
             if rightAngleEntered {
                 if intersects(bodyPts, course.rightAngleEdges) {
                     return fail(.rightAngleLine)
                 }
-                if centre.y >= course.finishY {
+                if centre.x >= course.finishX {
                     finished = true
                     passed = score >= Self.passScore
                     events.append(.finished(score: score, passed: passed))
@@ -546,36 +591,7 @@ public final class ExamJudge {
                 }
             }
         }
-        if finished { return events }
-
-        // Mid-item stop: −5 once per stop episode, except stops that
-        // complete a phase (handled above) and the initial start.
-        if hasMoved, stopped, stopDuration >= Self.stopThreshold, !stopCounted,
-           !isExemptStop(centre: centre) {
-            stopCounted = true
-            events.append(deduct(.midStop, points: 5))
-        }
         return events
-    }
-
-    /// Stops the exam itself requires: parked in a bay, at the control
-    /// line. (Phase-completing stops advance before this is consulted;
-    /// this covers the dwell while the parked threshold builds up.)
-    private func isExemptStop(centre: Vec2) -> Bool {
-        switch phase.item {
-        case .reverseBay:
-            // Parked in the bay (including dwelling there after the
-            // phase completed, before driving out) or at the control
-            // line: required stops, never mid-item stops.
-            return course.bayRect.contains(centre)
-                || (centre.x >= course.controlRightX - 1
-                    && centre.y >= course.laneRect.minY
-                    && centre.y <= course.laneRect.maxY)
-        case .parallel:
-            return course.parallelRect.contains(centre)
-        case .curve, .rightAngle:
-            return false
-        }
     }
 
     private func advance() -> [ExamEvent] {
@@ -583,7 +599,6 @@ public final class ExamJudge {
         let previousItem = phase.item
         phase = next
         stopDuration = 0
-        stopCounted = false
         parallelLineTouching = false
         if next.item != previousItem { itemElapsed = 0 }
         return [.phaseComplete(index: next.rawValue)]

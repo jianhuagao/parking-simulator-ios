@@ -2064,30 +2064,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "依次完成倒车入库、侧方停车、曲线行驶、直角转弯。满分100，80分合格。中途停车每次扣5分，侧方压线每次扣10分；车身出线、压边线、超时或不按路线直接不合格。游戏无转向灯操作，转向灯项目不扣分。"
+            "value": "依次完成倒车入库、侧方停车、曲线行驶、直角转弯。满分100，80分合格。停车不扣分，侧方压线每次扣10分；车身出线、压边线、超时或不按路线直接不合格。游戏无转向灯操作，转向灯项目不扣分。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Complete reverse bay parking, parallel parking, the S-curve and the right-angle turn in order. 100 points, 80 to pass. Mid-item stops −5, parallel line presses −10; body out of the lines, pressing an edge line, timing out or leaving the route fails the exam. The game has no indicators, so indicator items are not scored."
-          }
-        }
-      }
-    },
-    "exam.deduct.midStop": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "中途停车 -5"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mid-item stop −5"
+            "value": "Complete reverse bay parking, parallel parking, the S-curve and the right-angle turn in order. 100 points, 80 to pass. Stopping is not deducted; pressing a parallel-bay line costs 10 each time. Body out of the lines, pressing an edge line, timing out or leaving the route fails the exam. There is no turn-signal control, so signal items are not deducted."
           }
         }
       }
@@ -2857,6 +2840,23 @@
         }
       }
     },
+    "game.reverseCamera": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "倒车影像"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rear camera"
+          }
+        }
+      }
+    },
     "game.stageComplete": {
       "extractionState": "manual",
       "localizations": {
@@ -3441,13 +3441,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "穿过雪糕筒，停进空车位。"
+            "value": "穿过缺口和雪糕筒阵，停进空车位。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thread the cones, then park in the empty bay."
+            "value": "Thread the gap and the cone lines, then park in the empty bay."
           }
         }
       }
@@ -3458,13 +3458,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "随机地图：找到空车位，停进去。"
+            "value": "穿过隔墙缺口，在杂乱的另一侧找到空车位。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Random map: find the empty bay and park in it."
+            "value": "Thread the gap in the wall and find the empty bay in the clutter beyond."
           }
         }
       }
@@ -3475,13 +3475,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "随机街道：侧方停进空档。"
+            "value": "穿过隔墙缺口，侧方停进另一侧的空档。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Random street: parallel-park into the gap."
+            "value": "Thread the gap in the wall and parallel-park in the space beyond."
           }
         }
       }
@@ -3492,13 +3492,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "随机停车场：找到空车位，停进去。"
+            "value": "穿过隔墙缺口，在杂乱的另一侧找到空车位停进去。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Random lot: find the empty bay and park in it."
+            "value": "Thread the gap in the wall and park in the empty bay in the clutter beyond."
           }
         }
       }
@@ -3992,6 +3992,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Simple"
+          }
+        }
+      }
+    },
+    "settings.nightMode": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "夜晚模式"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night mode"
+          }
+        }
+      }
+    },
+    "settings.nightModeHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后场景变为夜晚：靠车灯、倒车灯和路灯照明，雷达与目标车位更醒目。编辑器与缩略图保持白天。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turns the scene to night, lit by headlights, the reverse lamp and street lights; sensors and the target bay stand out. The editor and thumbnails stay daytime."
+          }
+        }
+      }
+    },
+    "settings.reverseCamera": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "倒车影像"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse camera"
+          }
+        }
+      }
+    },
+    "settings.reverseCameraHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "倒车时屏幕上方弹出倒车影像小窗，红黄绿辅助线随方向盘转角弯曲；夜晚模式下画面偏暗、辅助线更醒目。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows a rear-view camera window at the top of the screen while reversing, with red, yellow and green guide lines that bend with the steering wheel. At night the picture dims and the guides stand out."
           }
         }
       }

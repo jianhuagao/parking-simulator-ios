@@ -46,9 +46,16 @@ final class GameSession {
 
     /// Follow-camera rotation (radians), eased toward nose-up in tick.
     private(set) var cameraRotation: Double = 0
-    /// Follow-camera zoom multiplier (1 = normal, 2 = near view),
-    /// eased in tick so toggling the setting never snaps the scene.
+    /// Follow-camera zoom multiplier (1 = normal, nearViewZoom = near
+    /// view), eased in tick so toggling never snaps the scene.
     private(set) var cameraZoom: Double = 1
+    /// Near-view magnification: a bit over double, so the car reads
+    /// large without losing the bay mouth from the frame.
+    static let nearViewZoom = 2.4
+    /// Reverse-camera window visibility (0...1), eased in tick toward
+    /// reversing && setting on, so the window slides/fades instead of
+    /// popping when the brake-reverse pedal is pressed or released.
+    private(set) var reverseCameraVisibility: Double = 0
 
     // Held inputs (set by HUD controls).
     var gasHeld = false
@@ -97,7 +104,7 @@ final class GameSession {
         self.cameraRotation = -engine.pose.theta - .pi / 2
         // Start at the target zoom: entering a level is not a transition.
         self.cameraZoom = appState.nearViewEnabled
-            && appState.cameraMode == .follow ? 2 : 1
+            && appState.cameraMode == .follow ? Self.nearViewZoom : 1
     }
 
     /// Jump the follow camera straight to nose-up (start / restart /
@@ -124,6 +131,7 @@ final class GameSession {
         SceneSnapshot(level: level, scenario: scenario, vehicle: vehicle,
                       carCentre: carCentre, carAngle: engine.pose.theta,
                       braking: braking, reversing: reversing,
+                      steer: engine.steer,
                       sensors: engine.sensors, showSensors: sensorsEnabled,
                       predictedPath: finished ? [] : predictedPaths(),
                       targets: examGuideTargets() ?? engine.stageTargets,
@@ -190,6 +198,7 @@ final class GameSession {
         displaySpeedKmh = 0
         displayCrashes = 0
         displaySteer = 0
+        reverseCameraVisibility = 0
         predictedKey = nil
         snapCamera()
         SoundEngine.shared.setActive(true, owner: soundOwner)
@@ -256,14 +265,29 @@ final class GameSession {
         cameraRotation += Geometry.wrapAngle(targetRotation - cameraRotation)
             * min(1, dt * 8)
 
-        // Near-view zoom eases toward its target (2x in follow mode,
-        // 1x otherwise); assigned only while actually moving so views
-        // observing it are not invalidated at rest.
+        // Near-view zoom eases toward its target (nearViewZoom in
+        // follow mode, 1x otherwise); assigned only while actually
+        // moving so views observing it are not invalidated at rest.
         let zoomTarget = (appState?.nearViewEnabled == true
-                          && appState?.cameraMode == .follow) ? 2.0 : 1.0
+                          && appState?.cameraMode == .follow)
+            ? Self.nearViewZoom : 1.0
         if cameraZoom != zoomTarget {
             cameraZoom += (zoomTarget - cameraZoom) * min(1, dt * 5)
             if abs(zoomTarget - cameraZoom) < 0.002 { cameraZoom = zoomTarget }
+        }
+
+        // Reverse-camera window eases in/out with the reversing state
+        // (and the setting, so toggling it mid-reverse fades too);
+        // assigned only while actually moving, like cameraZoom.
+        let reverseTarget = (reversing
+                             && appState?.reverseCameraEnabled == true)
+            ? 1.0 : 0.0
+        if reverseCameraVisibility != reverseTarget {
+            reverseCameraVisibility += (reverseTarget - reverseCameraVisibility)
+                * min(1, dt * 7)
+            if abs(reverseTarget - reverseCameraVisibility) < 0.01 {
+                reverseCameraVisibility = reverseTarget
+            }
         }
 
         // Throttled HUD values (only assign on change).
@@ -356,8 +380,7 @@ final class GameSession {
         switch event {
         case .deduction(let deduction):
             Haptics.shared.crash(intensity: 1.2)
-            examToast = String(localized: deduction.kind == .midStop
-                               ? "exam.deduct.midStop" : "exam.deduct.parallelLine")
+            examToast = String(localized: "exam.deduct.parallelLine")
             examToastUntil = Date().addingTimeInterval(2.2)
         case .phaseComplete:
             Haptics.shared.stageComplete()

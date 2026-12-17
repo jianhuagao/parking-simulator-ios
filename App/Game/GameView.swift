@@ -39,6 +39,12 @@ struct GameView: View {
                 GameSceneView(session: session, appState: appState,
                               size: geo.size, landscape: landscape,
                               reduceMotion: reduceMotion)
+                // Reverse camera under the HUD and the near-view wheel:
+                // the expanded top panel and controls always draw (and
+                // touch) over it.
+                ReverseCameraView(session: session, appState: appState,
+                                  landscape: landscape, size: geo.size,
+                                  insets: insets, exam: source == .exam)
                 // Near view: wheel indicator on the windshield instead
                 // of the top-right corner (follow camera only).
                 if appState.nearViewEnabled, appState.cameraMode == .follow {
@@ -338,9 +344,7 @@ struct GameView: View {
                         HStack(spacing: 8) {
                             Text(examItemKey(for: d.item))
                                 .foregroundStyle(Theme.paintDim)
-                            Text(d.kind == .midStop
-                                 ? "exam.deduct.midStop"
-                                 : "exam.deduct.parallelLine")
+                            Text("exam.deduct.parallelLine")
                                 .foregroundStyle(Theme.paint)
                         }
                         .font(.subheadline)
@@ -669,6 +673,9 @@ private struct GameSceneView: View {
     var body: some View {
         _ = session.frame // redraw every tick
         var snapshot = session.snapshot(sensorsEnabled: appState.sensorsEnabled)
+        // Read here so toggling night mode in pause settings applies
+        // the moment the sheet closes (this body re-runs on change).
+        snapshot.night = appState.nightModeEnabled
         if reduceMotion { snapshot.shake = .zero }
         let camera = makeCamera(snapshot: snapshot)
         let bg = Theme.color(hex: session.level.background)
@@ -683,6 +690,16 @@ private struct GameSceneView: View {
             }
             .frame(width: size.width, height: size.height)
             staticLayer(snapshot: snapshot, camera: camera, canopy: true)
+            if snapshot.night {
+                // Darkness + light pools over everything (canopy too);
+                // guides are redrawn inside drawNight. The static
+                // raster underneath is the daytime one, untouched.
+                Canvas { context, canvasSize in
+                    SceneRenderer.drawNight(context: context, size: canvasSize,
+                                            snapshot: snapshot, camera: camera)
+                }
+                .frame(width: size.width, height: size.height)
+            }
         }
         .frame(width: size.width, height: size.height)
         .clipped()
@@ -696,8 +713,8 @@ private struct GameSceneView: View {
             // centre so more road ahead is visible.
             return SceneCamera(
                 centre: snapshot.carCentre,
-                // Near view doubles this (cameraZoom eases 1<->2 in
-                // tick; fit mode below never applies it).
+                // Near view magnifies this (cameraZoom eases
+                // 1<->2.4 in tick; fit mode never applies it).
                 ppm: SceneCamera.followPPM(size: size) * session.cameraZoom,
                 rotation: session.cameraRotation,
                 screenCentre: CGPoint(x: size.width / 2,
@@ -1018,8 +1035,9 @@ private struct SteerIndicatorBar: View {
     }
 }
 
-/// Near-view steering-wheel indicator sitting on the car's windshield,
-/// where the real wheel is. Leaf view: it reads `session.frame` (and
+/// Near-view steering-wheel indicator sitting at the driver's seat
+/// (left-hand drive, just behind the windshield), where the real
+/// wheel is. Leaf view: it reads `session.frame` (and
 /// the camera state) itself, so per-frame position updates redraw only
 /// this wheel, never the HUD. It is not in the top bar, so the portrait
 /// expanded-panel hiding rule does not apply to it.
@@ -1039,15 +1057,24 @@ private struct NearSteeringWheelIndicator: View {
         let centre = CGPoint(x: size.width / 2 + shake.width,
                              y: size.height / 2 + size.height * 0.12
                                 + shake.height)
-        // Windshield: 20% of the car length ahead of the body centre,
-        // along the car's screen heading.
+        // Driver's seat (left-hand drive): just behind the windshield,
+        // offset to the car's left — not the body centre. The wheel
+        // stays fully inside the body outline: its left edge sits a
+        // couple of points inside the car's left flank.
         let heading = session.carAngle + session.cameraRotation
-        let offset = session.vehicle.length * 0.20 * ppm
-        let point = CGPoint(x: centre.x + CGFloat(cos(heading) * offset),
-                            y: centre.y + CGFloat(sin(heading) * offset))
-        // ~45% of the car's on-screen width, clamped readable/sane.
-        let diameter = min(110, max(40, CGFloat(session.vehicle.width * ppm)
-                                        * 0.45))
+        let carWidthPx = CGFloat(session.vehicle.width * ppm)
+        // ~44% of the car's on-screen width, clamped readable/sane
+        // and never wider than the body itself.
+        let diameter = min(96, min(carWidthPx - 4,
+                                   max(30, carWidthPx * 0.44)))
+        let forward = session.vehicle.length * 0.17 * ppm
+        let leftOffset = max(0, carWidthPx / 2 - diameter / 2 - 2)
+        // Screen heading vector + left normal (y-down coords).
+        let hx = cos(heading), hy = sin(heading)
+        let lx = sin(heading), ly = -cos(heading)
+        let point = CGPoint(
+            x: centre.x + CGFloat(hx * forward) + CGFloat(lx) * leftOffset,
+            y: centre.y + CGFloat(hy * forward) + CGFloat(ly) * leftOffset)
         return SteeringWheelIndicator(
             session: session, steeringMode: steeringMode,
             indicatorMode: indicatorMode, diameter: diameter,

@@ -1,26 +1,30 @@
 import Foundation
 
-/// Procedural "random challenge" maps: a fresh parking lot / street /
-/// slalom every time, generated around one empty target bay.
+/// Procedural "random challenge" maps: a compact lot split in two by a
+/// wall with one random gap. The car starts on one side; the target bay
+/// and a dense, messy field of props are on the other, so every map is
+/// "thread the gap, pick through the clutter, park".
 ///
 /// Design notes:
 /// - Seeded (SplitMix64) so tests can reproduce a map exactly; the app
 ///   passes a fresh random seed per challenge.
-/// - Four templates: perpendicular lot (1–2 bay rows), parallel street
-///   (vertical bay columns), cone slalom into a bay row, and an L-shaped
-///   mix (perpendicular row + parallel column). Bays are painted `bay`
-///   items; every bay except the target has a parked car in it.
-/// - Vehicle-aware sizing: bay width/depth (and parallel bay length)
-///   scale with the selected car, with a random tightness factor, so a
-///   big SUV/MPV still fits — just with less slack when tightness rolls
-///   high. Aisle/street widths also grow with vehicle length so the
-///   target bay always has manoeuvring room in front of it.
+/// - Maps are small (34–44 × 24–32 m). A partition wall (with barrier
+///   accents) runs across the middle with a single gap at a random
+///   position; the whole map may be mirrored for variety.
+/// - Four target-side layouts: perpendicular bay row on the far edge,
+///   parallel bay column, bay row on the top/bottom edge behind cone
+///   lines, and a mixed L (far row + top row). Every bay except the
+///   target has a parked car in it.
+/// - The target side is deliberately dense: extra parked cars at odd
+///   angles, cone clusters, barriers, short walls, trees, posts,
+///   hedges, curbs and islands, scaled by a random tightness factor.
+/// - Reachability is by construction: a corridor (start → gap →
+///   approach point → target bay) is kept clear of every scattered
+///   prop, with turning room at the waypoints. Bay/gap sizes scale
+///   with the selected vehicle, so a big SUV/MPV still fits.
 /// - Every candidate is run through `LevelCodec.validateDetailed`;
 ///   generation retries with derived seeds until a map passes with no
-///   hard errors, and falls back to a plain, roomy lot if that somehow
-///   never happens. Obstacles are placed with clearance from the start
-///   pose and from the target bay's approach corridor, so the route to
-///   the bay is never blocked solid.
+///   hard errors, with a plain partitioned lot as a safety net.
 public enum RandomLevelGenerator {
 
     public enum Kind: String, Sendable, CaseIterable {
@@ -68,7 +72,7 @@ public enum RandomLevelGenerator {
         let vehicle: Vehicle
         var items: [LevelItem] = []
         var counter = 0
-        /// 0 = roomy, 1 = tight. Drives bay slack + obstacle density + par.
+        /// 0 = roomy, 1 = tight. Drives bay/gap slack + density + par.
         let tightness: Double
         let bayWidth: Double   // perpendicular bay width (across heading)
         let bayDepth: Double   // perpendicular bay depth (along heading)
@@ -125,7 +129,6 @@ public enum RandomLevelGenerator {
             if occupied {
                 let len = min(bayDepth - 0.45, rand(4.15, 5.0))
                 let wid = min(bayWidth - 0.55, rand(1.76, 1.95))
-                // Slight random offset within the bay, like real parking.
                 let along = rand(-0.12, 0.12), across = rand(-0.1, 0.1)
                 add("car",
                     x: x + along * cos(heading) - across * sin(heading),
@@ -169,61 +172,58 @@ public enum RandomLevelGenerator {
                    tol: 10, requireStop: true)
         }
 
-        /// Scatter a few obstacles in `zone`, keeping clear of the start
-        /// pose, the target approach corridor and existing solids.
-        mutating func scatterObstacles(count: Int, zone: Bounds,
-                                       keepClear: [CollisionShape],
-                                       types: [String] = ["cone", "barrier",
-                                                          "tree", "post"]) {
-            var placed = 0, tries = 0
-            while placed < count && tries < count * 30 {
-                tries += 1
-                let type = pick(types)
-                let def = ItemDefs.all[type]!
-                let angle = type == "barrier"
-                    ? pick([0.0, .pi / 2, .pi / 4, -.pi / 4]) : 0.0
-                let x = rand(zone.x + 1.2, zone.x + zone.w - 1.2)
-                let y = rand(zone.y + 1.2, zone.y + zone.h - 1.2)
-                // Inflated candidate: wants ~1.6 m of breathing room.
-                let cand = CollisionShape(x: x, y: y, hw: def.w / 2 + 0.8,
-                                          hh: def.h / 2 + 0.8, angle: angle)
-                if keepClear.contains(where: { Collision.rectsOverlap(cand, $0) }) {
-                    continue
-                }
-                let solids = items.filter { ItemDefs.isSolid($0.type) }
-                if solids.contains(where: {
+        /// Try to place one prop in `zone`, keeping `clearance` metres
+        /// from the corridor shapes and from everything already placed
+        /// (bay paint included, so clutter never sits in a bay).
+        @discardableResult
+        mutating func place(_ type: String, w: Double, h: Double,
+                            angle: Double, zone: Bounds,
+                            keepClear: [CollisionShape],
+                            clearance: Double = 0.55,
+                            color: String? = nil) -> Bool {
+            for _ in 0..<40 {
+                let x = rand(zone.x + 0.8, zone.x + zone.w - 0.8)
+                let y = rand(zone.y + 0.8, zone.y + zone.h - 0.8)
+                let cand = CollisionShape(x: x, y: y,
+                                          hw: w / 2 + clearance,
+                                          hh: h / 2 + clearance,
+                                          angle: angle)
+                // Corners of the un-inflated prop must stay on the map
+                // side of the zone (zone already insets from bounds).
+                let plain = CollisionShape(x: x, y: y, hw: w / 2,
+                                           hh: h / 2, angle: angle)
+                if !Collision.corners(plain).allSatisfy({
+                    $0.x >= zone.x - 0.7 && $0.x <= zone.x + zone.w + 0.7
+                        && $0.y >= zone.y - 0.7
+                        && $0.y <= zone.y + zone.h + 0.7
+                }) { continue }
+                if keepClear.contains(where: {
+                    Collision.rectsOverlap(cand, $0)
+                }) { continue }
+                if items.contains(where: {
                     Collision.rectsOverlap(
                         cand,
                         CollisionShape(x: $0.x, y: $0.y, hw: $0.w / 2,
                                        hh: $0.h / 2, angle: $0.angle))
                 }) { continue }
-                add(type, x: x, y: y, w: def.w, h: def.h, angle: angle,
-                    color: def.color)
-                placed += 1
+                add(type, x: x, y: y, w: w, h: h, angle: angle,
+                    color: color ?? ItemDefs.all[type]?.color)
+                return true
             }
+            return false
         }
     }
 
-    // MARK: - Templates
+    // MARK: - Partitioned layout
 
     private static func build(rng: inout SplitMix64, seed: UInt64,
                               vehicle: Vehicle) -> Level {
         var b = Builder(rng: rng, vehicle: vehicle)
         let kind = b.pick(Kind.allCases)
-        let built: (bounds: Bounds, start: StartPose, target: Target, par: Int)
-        switch kind {
-        case .perpendicularLot: built = perpendicularLot(&b)
-        case .parallelStreet: built = parallelStreet(&b)
-        case .coneSlalom: built = coneSlalom(&b)
-        case .mixedL: built = mixedL(&b)
-        }
+        let level = partitioned(&b, seed: seed, kind: kind)
         rng = b.rng
-        return Level(
-            id: "random-\(seed)", name: "随机挑战",
-            description: description(for: kind), par: built.par,
-            bounds: built.bounds, start: built.start, target: built.target,
-            items: b.items, background: b.pick(backgrounds), custom: true,
-            difficulty: "Random", group: kind.groupTag)
+        // Mirror for variety: start may end up on any side.
+        return mirrored(level, flipX: b.chance(0.5), flipY: b.chance(0.5))
     }
 
     private static let backgrounds = ["#474b52", "#43484f", "#4a4d52",
@@ -231,214 +231,76 @@ public enum RandomLevelGenerator {
 
     private static func description(for kind: Kind) -> String {
         switch kind {
-        case .perpendicularLot: return "随机停车场：找到空车位，停进去。"
-        case .parallelStreet: return "随机街道：侧方停进空档。"
-        case .coneSlalom: return "穿过雪糕筒，停进空车位。"
-        case .mixedL: return "随机地图：找到空车位，停进去。"
+        case .perpendicularLot: return "穿过隔墙缺口，在杂乱的另一侧找到空车位停进去。"
+        case .parallelStreet: return "穿过隔墙缺口，侧方停进另一侧的空档。"
+        case .coneSlalom: return "穿过缺口和雪糕筒阵，停进空车位。"
+        case .mixedL: return "穿过隔墙缺口，在杂乱的另一侧找到空车位。"
         }
     }
 
-    /// Aisle/street width that leaves room to swing into a bay.
-    private static func aisleWidth(_ b: inout Builder) -> Double {
-        max(9.0, b.vehicle.length + b.rand(4.0, 7.5))
-    }
+    /// Canonical layout: start west of the partition, target east.
+    private static func partitioned(_ b: inout Builder, seed: UInt64,
+                                    kind: Kind) -> Level {
+        let vehicle = b.vehicle
+        let mapW = b.rand(vehicle.length > 5.1 ? 38 : 34, 44)
+        let mapH = b.rand(24, 32)
+        // Target side gets the bigger share; start side stays a yard.
+        let partX = min(mapW - 19, max(13, mapW - b.rand(19, 24)))
+        let gapW = vehicle.width + 3.4 - 1.1 * b.tightness + b.rand(0, 0.5)
+        let aisleHalf = (vehicle.length + 2.6) / 2
 
-    /// Perpendicular bay row along the top (heading -90°) or bottom
-    /// (heading +90°) edge. Returns bay centres.
-    private static func bayRow(_ b: inout Builder, mapW: Double,
-                               top: Bool) -> [(x: Double, y: Double)] {
-        let n = max(8, Int((mapW - 6) / b.bayWidth))
-        let span = Double(n) * b.bayWidth
-        let x0 = (mapW - span) / 2 + b.bayWidth / 2
-        let y = top ? b.bayDepth / 2 + 0.2 : 0 // bottom filled by caller
-        return (0..<n).map { (x: x0 + Double($0) * b.bayWidth, y: y) }
-    }
-
-    private static func perpendicularLot(
-        _ b: inout Builder
-    ) -> (Bounds, StartPose, Target, Int) {
-        let rows = b.chance(0.65) ? 2 : 1
-        let mapW = b.rand(44, 68)
-        let aisle = aisleWidth(&b)
-        var mapH = Double(rows) * b.bayDepth + aisle + b.rand(0, 5)
-        mapH = min(44, max(28, mapH))
-
-        // Collect every bay, then choose the empty target among them
-        // (avoid the very ends most of the time — middle bays are the
-        // interesting challenge).
-        var bays: [(x: Double, y: Double, heading: Double)] = []
-        for (x, y) in bayRow(&b, mapW: mapW, top: true) {
-            bays.append((x, y, -.pi / 2))
+        // Gap position: keep it clear of the target bay row's aisle
+        // for top/bottom-row layouts so the route never crosses bays.
+        var gapLo = gapW / 2 + 2.5
+        var gapHi = mapH - gapW / 2 - 2.5
+        let topRow = kind == .coneSlalom && b.chance(0.5)
+        if kind == .coneSlalom && topRow {
+            gapLo = max(gapLo, b.bayDepth + aisleHalf + 1)
+        } else if kind == .coneSlalom {
+            gapHi = min(gapHi, mapH - b.bayDepth - aisleHalf - 1)
         }
-        if rows == 2 {
-            let y = mapH - b.bayDepth / 2 - 0.2
-            for (x, _) in bayRow(&b, mapW: mapW, top: false) {
-                bays.append((x, y, .pi / 2))
+        let gapCy = b.rand(gapLo, max(gapLo + 0.5, gapHi))
+
+        // --- Target bays on the east side ---
+        var bays: [(x: Double, y: Double, heading: Double, parallel: Bool)] = []
+        func rightRow() {
+            let n = max(5, Int((mapH - 2) / b.bayWidth))
+            let span = Double(n) * b.bayWidth
+            let y0 = (mapH - span) / 2 + b.bayWidth / 2
+            for i in 0..<n {
+                bays.append((mapW - b.bayDepth / 2 - 0.2,
+                             y0 + Double(i) * b.bayWidth, 0, false))
             }
         }
-        let targetIndex = chooseTargetIndex(&b, count: bays.count)
-        for (i, bay) in bays.enumerated() {
-            b.perpendicularBay(x: bay.x, y: bay.y, heading: bay.heading,
-                               occupied: i != targetIndex)
+        func edgeRow(top: Bool) {
+            let heading = top ? -Double.pi / 2 : Double.pi / 2
+            let y = top ? b.bayDepth / 2 + 0.2
+                        : mapH - b.bayDepth / 2 - 0.2
+            let x0 = partX + 2.5
+            let n = max(4, Int((mapW - x0 - 1) / b.bayWidth))
+            for i in 0..<n {
+                bays.append((x0 + b.bayWidth / 2 + Double(i) * b.bayWidth,
+                             y, heading, false))
+            }
         }
-        let t = bays[targetIndex]
-        let target = b.targetForPerpendicular(x: t.x, y: t.y, heading: t.heading)
-
-        // Start in the aisle, well away from the target bay.
-        let aisleY = rows == 2 ? mapH / 2
-            : b.bayDepth + (mapH - b.bayDepth) / 2
-        let startX = t.x < mapW / 2 ? b.rand(mapW - 14, mapW - 6)
-                                    : b.rand(6, 14)
-        let start = StartPose(x: startX, y: aisleY,
-                              angle: t.x < mapW / 2 ? .pi : 0)
-
-        let corridor = CollisionShape(
-            x: t.x, y: aisleY, hw: b.bayWidth / 2 + 1.6,
-            hh: aisle / 2 + 1, angle: 0)
-        let startShape = CollisionShape(
-            x: start.x, y: start.y, hw: b.vehicle.length / 2 + 1.5,
-            hh: b.vehicle.width / 2 + 1.5, angle: start.angle)
-        let zone = Bounds(x: 0, y: b.bayDepth + 0.6,
-                          w: mapW, h: mapH - Double(rows) * b.bayDepth - 1.2)
-        b.scatterObstacles(count: b.randInt(2, 4 + Int(b.tightness * 4)),
-                           zone: zone, keepClear: [corridor, startShape])
-        let par = 1 + (b.tightness > 0.7 ? 1 : 0)
-        return (Bounds(x: 0, y: 0, w: mapW, h: mapH), start, target, par)
-    }
-
-    private static func parallelStreet(
-        _ b: inout Builder
-    ) -> (Bounds, StartPose, Target, Int) {
-        let columns = b.chance(0.7) ? 2 : 1
-        let mapH = b.rand(36, 44)
-        let street = max(11.0, b.vehicle.length + b.rand(5.5, 9))
-        var mapW = Double(columns) * b.parallelWidth + street + b.rand(0, 8)
-        mapW = min(68, max(40, mapW))
-
-        let n = max(4, Int((mapH - 7) / b.parallelLength))
-        let span = Double(n) * b.parallelLength
-        let y0 = (mapH - span) / 2 + b.parallelLength / 2
-
-        var bays: [(x: Double, y: Double, heading: Double)] = []
-        // Left column: cars nose-up; right column: nose-down, like a
-        // two-way street.
-        for i in 0..<n {
-            bays.append((b.parallelWidth / 2 + 0.2,
-                         y0 + Double(i) * b.parallelLength, -.pi / 2))
-        }
-        if columns == 2 {
+        switch kind {
+        case .perpendicularLot:
+            rightRow()
+        case .parallelStreet:
+            let heading = b.chance(0.5) ? Double.pi / 2 : -Double.pi / 2
+            let n = max(3, Int((mapH - 3) / b.parallelLength))
+            let span = Double(n) * b.parallelLength
+            let y0 = (mapH - span) / 2 + b.parallelLength / 2
             for i in 0..<n {
                 bays.append((mapW - b.parallelWidth / 2 - 0.2,
-                             y0 + Double(i) * b.parallelLength, .pi / 2))
+                             y0 + Double(i) * b.parallelLength,
+                             heading, true))
             }
-        }
-        let targetIndex = chooseTargetIndex(&b, count: bays.count)
-        for (i, bay) in bays.enumerated() {
-            b.parallelBay(x: bay.x, y: bay.y, heading: bay.heading,
-                          occupied: i != targetIndex)
-        }
-        let t = bays[targetIndex]
-        let target = b.targetForParallel(x: t.x, y: t.y, heading: t.heading)
-
-        // Start mid-street at the far end from the target.
-        let startY = t.y < mapH / 2 ? b.rand(mapH - 9, mapH - 5)
-                                    : b.rand(5, 9)
-        let start = StartPose(x: mapW / 2, y: startY,
-                              angle: t.y < mapH / 2 ? -.pi / 2 : .pi / 2)
-
-        let corridor = CollisionShape(
-            x: mapW / 2, y: t.y, hw: street / 2 + 1,
-            hh: b.parallelLength / 2 + 1.6, angle: 0)
-        let startShape = CollisionShape(
-            x: start.x, y: start.y, hw: b.vehicle.length / 2 + 1.5,
-            hh: b.vehicle.width / 2 + 1.5, angle: start.angle)
-        let zoneX = columns == 2 ? b.parallelWidth + 0.6 : b.parallelWidth + 0.6
-        let zone = Bounds(x: zoneX, y: 0,
-                          w: mapW - zoneX - (columns == 2 ? b.parallelWidth + 0.6 : 0),
-                          h: mapH)
-        b.scatterObstacles(count: b.randInt(2, 4 + Int(b.tightness * 4)),
-                           zone: zone, keepClear: [corridor, startShape])
-        let par = 1 + (b.tightness > 0.55 ? 1 : 0)
-        return (Bounds(x: 0, y: 0, w: mapW, h: mapH), start, target, par)
-    }
-
-    private static func coneSlalom(
-        _ b: inout Builder
-    ) -> (Bounds, StartPose, Target, Int) {
-        let mapW = b.rand(48, 68)
-        let aisle = aisleWidth(&b) + b.rand(3, 6)
-        var mapH = b.bayDepth + aisle + b.rand(0, 4)
-        mapH = min(44, max(28, mapH))
-        let top = b.chance(0.5)
-        let heading = top ? -Double.pi / 2 : Double.pi / 2
-        let rowY = top ? b.bayDepth / 2 + 0.2 : mapH - b.bayDepth / 2 - 0.2
-
-        let row = bayRow(&b, mapW: mapW, top: top)
-        let targetIndex = chooseTargetIndex(&b, count: row.count)
-        for (i, bay) in row.enumerated() {
-            b.perpendicularBay(x: bay.x, y: rowY, heading: heading,
-                               occupied: i != targetIndex)
-        }
-        let t = row[targetIndex]
-        let target = b.targetForPerpendicular(x: t.x, y: rowY, heading: heading)
-
-        // Start at one end of the aisle, drive the slalom, then park.
-        let startLeft = b.chance(0.5)
-        let aisleCentreY = top ? b.bayDepth + (mapH - b.bayDepth) / 2
-                               : (mapH - b.bayDepth) / 2
-        let start = StartPose(x: startLeft ? 6 : mapW - 6, y: aisleCentreY,
-                              angle: startLeft ? 0 : .pi)
-
-        // Two staggered cone lines; gaps stay wide (spacing ≥ 7 m) and
-        // the target approach corridor + start area stay clear.
-        let spacing = b.rand(7.5, 9.5)
-        let lineGap = max(4.5, (mapH - b.bayDepth) * 0.32)
-        for line in 0..<2 {
-            let dir: Double = top ? 1 : -1
-            let y = aisleCentreY + dir * (line == 0 ? -lineGap / 2 : lineGap / 2)
-            var x = b.rand(9, 13) + (line == 1 ? spacing / 2 : 0)
-            while x < mapW - 7 {
-                let nearTarget = abs(x - t.x) < b.bayWidth / 2 + 2.6
-                let nearStart = hypot(x - start.x, y - start.y) < 7
-                if !nearTarget && !nearStart {
-                    b.add("cone", x: x, y: y + b.rand(-0.4, 0.4),
-                          w: 0.5, h: 0.5, angle: 0, color: "#e65100")
-                }
-                x += spacing
-            }
-        }
-        // A couple of trees/barriers in the far corners for flavour.
-        let corridor = CollisionShape(
-            x: t.x, y: aisleCentreY, hw: b.bayWidth / 2 + 1.6,
-            hh: aisle / 2, angle: 0)
-        let startShape = CollisionShape(
-            x: start.x, y: start.y, hw: b.vehicle.length / 2 + 1.5,
-            hh: b.vehicle.width / 2 + 1.5, angle: start.angle)
-        let zone = Bounds(x: 0, y: top ? b.bayDepth + 0.6 : 0,
-                          w: mapW, h: mapH - b.bayDepth - 0.6)
-        b.scatterObstacles(count: b.randInt(1, 3), zone: zone,
-                           keepClear: [corridor, startShape],
-                           types: ["tree", "barrier", "post"])
-        let par = 2 + (b.tightness > 0.75 ? 1 : 0)
-        return (Bounds(x: 0, y: 0, w: mapW, h: mapH), start, target, par)
-    }
-
-    private static func mixedL(
-        _ b: inout Builder
-    ) -> (Bounds, StartPose, Target, Int) {
-        let mapW = b.rand(48, 68)
-        let mapH = b.rand(34, 44)
-
-        // Perpendicular row along the top…
-        let row = bayRow(&b, mapW: mapW, top: true)
-        var bays: [(x: Double, y: Double, heading: Double, parallel: Bool)] =
-            row.map { ($0.x, $0.y, -.pi / 2, false) }
-        // …and a parallel column down the left side, below the row.
-        let colX = b.parallelWidth / 2 + 0.2
-        var y = b.bayDepth + 2 + b.parallelLength / 2
-        while y + b.parallelLength / 2 <= mapH - 1 {
-            bays.append((colX, y, -.pi / 2, true))
-            y += b.parallelLength
+        case .coneSlalom:
+            edgeRow(top: topRow)
+        case .mixedL:
+            rightRow()
+            edgeRow(top: b.chance(0.5))
         }
         let targetIndex = chooseTargetIndex(&b, count: bays.count)
         for (i, bay) in bays.enumerated() {
@@ -454,25 +316,185 @@ public enum RandomLevelGenerator {
         let target = t.parallel
             ? b.targetForParallel(x: t.x, y: t.y, heading: t.heading)
             : b.targetForPerpendicular(x: t.x, y: t.y, heading: t.heading)
+        // Approach point in the aisle in front of the target bay.
+        let approach: Vec2
+        if t.parallel {
+            approach = Vec2(x: t.x - b.parallelWidth / 2 - aisleHalf, y: t.y)
+        } else if t.heading == 0 {
+            approach = Vec2(x: t.x - b.bayDepth / 2 - aisleHalf, y: t.y)
+        } else if t.heading < 0 {
+            approach = Vec2(x: t.x, y: t.y + b.bayDepth / 2 + aisleHalf)
+        } else {
+            approach = Vec2(x: t.x, y: t.y - b.bayDepth / 2 - aisleHalf)
+        }
 
-        // Start bottom-right, the open corner of the L.
-        let start = StartPose(x: b.rand(mapW - 13, mapW - 7),
-                              y: b.rand(mapH - 8, mapH - 5), angle: .pi)
-        let corridor = t.parallel
-            ? CollisionShape(x: mapW / 2, y: t.y, hw: mapW / 2,
-                             hh: b.parallelLength / 2 + 1.6, angle: 0)
-            : CollisionShape(x: t.x, y: mapH / 2, hw: b.bayWidth / 2 + 1.6,
-                             hh: mapH / 2, angle: 0)
-        let startShape = CollisionShape(
-            x: start.x, y: start.y, hw: b.vehicle.length / 2 + 1.5,
-            hh: b.vehicle.width / 2 + 1.5, angle: start.angle)
-        let zone = Bounds(x: b.parallelWidth + 1, y: b.bayDepth + 0.6,
-                          w: mapW - b.parallelWidth - 1,
-                          h: mapH - b.bayDepth - 0.6)
-        b.scatterObstacles(count: b.randInt(3, 5 + Int(b.tightness * 4)),
-                           zone: zone, keepClear: [corridor, startShape])
-        let par = (t.parallel ? 2 : 1) + (b.tightness > 0.7 ? 1 : 0)
-        return (Bounds(x: 0, y: 0, w: mapW, h: mapH), start, target, par)
+        // --- Start on the west side, facing the gap ---
+        let startX = b.rand(4.5, max(5.5, partX - vehicle.length / 2 - 2))
+        let startY = b.rand(4, mapH - 4)
+        let startAngle = atan2(gapCy - startY, partX - startX)
+            + b.rand(-0.25, 0.25)
+        let start = StartPose(x: startX, y: startY, angle: startAngle)
+
+        // --- Partition wall with one gap ---
+        addPartition(&b, partX: partX, mapH: mapH,
+                     gapTop: gapCy - gapW / 2, gapBottom: gapCy + gapW / 2)
+
+        // --- Reachability corridor, kept clear of all clutter ---
+        let waypoints = [Vec2(x: start.x, y: start.y),
+                         Vec2(x: partX - 3.5, y: gapCy),
+                         Vec2(x: partX + 3.5, y: gapCy),
+                         Vec2(x: approach.x, y: gapCy),
+                         approach,
+                         Vec2(x: t.x, y: t.y)]
+        var corridor: [CollisionShape] = []
+        for i in 0..<(waypoints.count - 1) {
+            let a = waypoints[i], c = waypoints[i + 1]
+            let len = hypot(c.x - a.x, c.y - a.y)
+            if len < 0.5 { continue }
+            corridor.append(CollisionShape(
+                x: (a.x + c.x) / 2, y: (a.y + c.y) / 2,
+                hw: len / 2, hh: vehicle.width / 2 + 0.85,
+                angle: atan2(c.y - a.y, c.x - a.x)))
+        }
+        for wp in waypoints.dropFirst().dropLast() {
+            // Turning room at each bend / at the gap mouths.
+            let r = vehicle.length / 2 + 0.7
+            corridor.append(CollisionShape(x: wp.x, y: wp.y,
+                                           hw: r, hh: r, angle: 0))
+        }
+
+        // --- Dense clutter, mostly on the target side ---
+        let east = Bounds(x: partX + 0.8, y: 0.4,
+                          w: mapW - partX - 1.2, h: mapH - 0.8)
+        let west = Bounds(x: 0.4, y: 0.4, w: partX - 1.2, h: mapH - 0.8)
+        clutter(&b, zone: east, corridor: corridor, dense: true,
+                coneLines: kind == .coneSlalom)
+        clutter(&b, zone: west, corridor: corridor, dense: false,
+                coneLines: false)
+
+        let par = 2 + (b.tightness > 0.45 ? 1 : 0)
+            + (b.tightness > 0.8 || kind == .parallelStreet ? 1 : 0)
+        return Level(
+            id: "random-\(seed)", name: "随机挑战",
+            description: description(for: kind), par: par,
+            bounds: Bounds(x: 0, y: 0, w: mapW, h: mapH),
+            start: start, target: target,
+            items: b.items, background: b.pick(backgrounds), custom: true,
+            difficulty: "Random", group: kind.groupTag)
+    }
+
+    /// Wall chunks (with occasional barrier accents) above and below
+    /// the gap, plus cones marking the gap mouths.
+    private static func addPartition(_ b: inout Builder, partX: Double,
+                                     mapH: Double, gapTop: Double,
+                                     gapBottom: Double) {
+        for (y0, y1) in [(0.0, gapTop), (gapBottom, mapH)] {
+            var y = y0
+            while y < y1 - 0.3 {
+                let len = min(b.rand(3, 6), y1 - y)
+                if b.chance(0.22) {
+                    b.add("barrier", x: partX, y: y + len / 2,
+                          w: len, h: 0.35, angle: .pi / 2, color: "#f9a825")
+                } else {
+                    b.add("wall", x: partX, y: y + len / 2,
+                          w: len, h: 0.4, angle: .pi / 2, color: "#7a7d82")
+                }
+                y += len
+            }
+        }
+        for gy in [gapTop - 0.55, gapBottom + 0.55] {
+            b.add("cone", x: partX, y: gy, w: 0.5, h: 0.5, angle: 0,
+                  color: "#e65100")
+        }
+    }
+
+    /// Scatter clutter in a zone. The east (target) side gets a dense
+    /// mix; the west yard only a light scattering.
+    private static func clutter(_ b: inout Builder, zone: Bounds,
+                                corridor: [CollisionShape], dense: Bool,
+                                coneLines: Bool) {
+        let t = b.tightness
+        // Extra parked cars at odd angles.
+        let cars = dense ? b.randInt(5, 7 + Int(t * 3)) : b.randInt(1, 3)
+        for _ in 0..<cars {
+            let angle: Double = b.pick([0.0, Double.pi / 2, Double.pi / 4, -Double.pi / 4,
+                                Double.pi / 6, -Double.pi / 6, Double.pi / 3, -Double.pi / 3])
+                + b.rand(-0.08, 0.08)
+            b.place("car", w: b.rand(4.15, 5.05), h: b.rand(1.76, 1.95),
+                    angle: angle, zone: zone, keepClear: corridor,
+                    clearance: 0.45, color: b.pick(Builder.carColors))
+        }
+        // Cone clusters (short lines / arcs) and, for the slalom kind,
+        // two staggered cone lines across the target side.
+        if coneLines {
+            for line in 0..<2 {
+                let y = zone.y + zone.h * (line == 0 ? 0.38 : 0.62)
+                    + b.rand(-1, 1)
+                var x = zone.x + b.rand(2, 4) + (line == 1 ? 2.2 : 0)
+                while x < zone.x + zone.w - 2 {
+                    let cand = CollisionShape(x: x, y: y, hw: 0.8, hh: 0.8,
+                                              angle: 0)
+                    if !corridor.contains(where: {
+                        Collision.rectsOverlap(cand, $0)
+                    }) && !b.items.contains(where: {
+                        Collision.rectsOverlap(
+                            cand,
+                            CollisionShape(x: $0.x, y: $0.y, hw: $0.w / 2,
+                                           hh: $0.h / 2, angle: $0.angle))
+                    }) {
+                        b.add("cone", x: x, y: y + b.rand(-0.3, 0.3),
+                              w: 0.5, h: 0.5, angle: 0, color: "#e65100")
+                    }
+                    x += b.rand(3.6, 4.6)
+                }
+            }
+        }
+        let clusters = dense ? b.randInt(3, 5) : b.randInt(1, 2)
+        for _ in 0..<clusters {
+            let cx = b.rand(zone.x + 2, zone.x + zone.w - 2)
+            let cy = b.rand(zone.y + 2, zone.y + zone.h - 2)
+            let dir = b.rand(0, Double.pi)
+            let n = b.randInt(3, 6)
+            for i in 0..<n {
+                let off = (Double(i) - Double(n - 1) / 2) * b.rand(1.1, 1.7)
+                let x = cx + off * cos(dir), y = cy + off * sin(dir)
+                let cand = CollisionShape(x: x, y: y, hw: 0.75, hh: 0.75,
+                                          angle: 0)
+                if corridor.contains(where: {
+                    Collision.rectsOverlap(cand, $0)
+                }) { continue }
+                if b.items.contains(where: {
+                    Collision.rectsOverlap(
+                        cand,
+                        CollisionShape(x: $0.x, y: $0.y, hw: $0.w / 2,
+                                       hh: $0.h / 2, angle: $0.angle))
+                }) { continue }
+                b.add("cone", x: x, y: y, w: 0.5, h: 0.5, angle: 0,
+                      color: "#e65100")
+            }
+        }
+        // Barriers, short walls, trees, posts, hedges, curbs, islands.
+        let mixes: [(String, Int)] = dense
+            ? [("barrier", b.randInt(5, 8)), ("wall", b.randInt(3, 5)),
+               ("tree", b.randInt(2, 4)), ("post", b.randInt(4, 7)),
+               ("hedge", b.randInt(2, 4)), ("curb", b.randInt(1, 3)),
+               ("island", b.randInt(1, 2))]
+            : [("barrier", b.randInt(1, 3)), ("tree", b.randInt(0, 2)),
+               ("post", b.randInt(1, 3)), ("hedge", b.randInt(0, 2))]
+        for (type, count) in mixes {
+            let def = ItemDefs.all[type]!
+            for _ in 0..<count {
+                let w = type == "wall" ? b.rand(2.5, 5)
+                    : type == "barrier" ? b.rand(1.8, 3.2)
+                    : def.w * b.rand(0.85, 1.25)
+                let angle: Double = (type == "tree" || type == "post")
+                    ? 0 : b.pick([0.0, Double.pi / 2, Double.pi / 4,
+                                  -Double.pi / 4, Double.pi / 6,
+                                  -Double.pi / 6]) + b.rand(-0.06, 0.06)
+                b.place(type, w: w, h: def.h, angle: angle, zone: zone,
+                        keepClear: corridor, clearance: 0.5)
+            }
+        }
     }
 
     /// Prefer a middle bay for the target; ends are too easy.
@@ -484,24 +506,64 @@ public enum RandomLevelGenerator {
         return b.randInt(0, count - 1)
     }
 
-    /// Plain roomy lot, used only if 40 seeded attempts all fail
+    /// Mirror the canonical layout so the partition/start/target can
+    /// sit on any side. Angles and target headings transform with it.
+    private static func mirrored(_ level: Level, flipX: Bool,
+                                 flipY: Bool) -> Level {
+        guard flipX || flipY else { return level }
+        var out = level
+        let w = level.bounds.w, h = level.bounds.h
+        func px(_ x: Double) -> Double { flipX ? w - x : x }
+        func py(_ y: Double) -> Double { flipY ? h - y : y }
+        func ang(_ a: Double) -> Double {
+            switch (flipX, flipY) {
+            case (true, true): return a + .pi
+            case (true, false): return .pi - a
+            case (false, true): return -a
+            case (false, false): return a
+            }
+        }
+        out.start = StartPose(x: px(level.start.x), y: py(level.start.y),
+                              angle: ang(level.start.angle))
+        var target = level.target
+        target.x = px(target.x); target.y = py(target.y)
+        target.angle = ang(target.angle)
+        target.headings = target.headings.map(ang)
+        if let deep = target.parkDeep { target.parkDeep = ang(deep) }
+        out.target = target
+        out.items = level.items.map { item in
+            var copy = item
+            copy.x = px(item.x); copy.y = py(item.y)
+            copy.angle = ang(item.angle)
+            return copy
+        }
+        return out
+    }
+
+    /// Plain partitioned lot, used only if 40 seeded attempts all fail
     /// validation (should not happen; kept as a safety net).
     private static func fallback(seed: UInt64, vehicle: Vehicle) -> Level {
         var b = Builder(rng: SplitMix64(seed: seed), vehicle: vehicle)
-        let mapW = 56.0, mapH = 34.0
-        let row = bayRow(&b, mapW: mapW, top: true)
-        let targetIndex = row.count / 2
-        for (i, bay) in row.enumerated() {
-            b.perpendicularBay(x: bay.x, y: bay.y, heading: -.pi / 2,
+        let mapW = 40.0, mapH = 28.0, partX = 16.0, gapCy = 14.0
+        let n = max(5, Int((mapH - 2) / b.bayWidth))
+        let span = Double(n) * b.bayWidth
+        let y0 = (mapH - span) / 2 + b.bayWidth / 2
+        let targetIndex = n / 2
+        for i in 0..<n {
+            b.perpendicularBay(x: mapW - b.bayDepth / 2 - 0.2,
+                               y: y0 + Double(i) * b.bayWidth, heading: 0,
                                occupied: i != targetIndex)
         }
-        let t = row[targetIndex]
+        addPartition(&b, partX: partX, mapH: mapH,
+                     gapTop: gapCy - 2.5, gapBottom: gapCy + 2.5)
+        let t = (x: mapW - b.bayDepth / 2 - 0.2,
+                 y: y0 + Double(targetIndex) * b.bayWidth)
         return Level(
             id: "random-\(seed)", name: "随机挑战",
-            description: description(for: .perpendicularLot), par: 1,
+            description: description(for: .perpendicularLot), par: 2,
             bounds: Bounds(x: 0, y: 0, w: mapW, h: mapH),
-            start: StartPose(x: 7, y: mapH - 7, angle: 0),
-            target: b.targetForPerpendicular(x: t.x, y: t.y, heading: -.pi / 2),
+            start: StartPose(x: 7, y: gapCy, angle: 0),
+            target: b.targetForPerpendicular(x: t.x, y: t.y, heading: 0),
             items: b.items, background: backgrounds[0], custom: true,
             difficulty: "Random", group: Kind.perpendicularLot.groupTag)
     }

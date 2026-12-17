@@ -55,12 +55,20 @@ struct SettingsView: View {
                 Toggle(isOn: $appState.nearViewEnabled) {
                     Label("settings.nearView", systemImage: "magnifyingglass")
                 }
+                Toggle(isOn: $appState.nightModeEnabled) {
+                    Label("settings.nightMode", systemImage: "moon.fill")
+                }
+                Toggle(isOn: $appState.reverseCameraEnabled) {
+                    Label("settings.reverseCamera", systemImage: "video.fill")
+                }
             } header: {
                 Text("settings.camera")
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("settings.cameraHint")
                     Text("settings.nearViewHint")
+                    Text("settings.nightModeHint")
+                    Text("settings.reverseCameraHint")
                 }
             }
 
@@ -173,6 +181,12 @@ struct SettingsView: View {
             Haptics.shared.buttonTap()
         }
         .onChange(of: appState.nearViewEnabled) { _, _ in
+            Haptics.shared.buttonTap()
+        }
+        .onChange(of: appState.nightModeEnabled) { _, _ in
+            Haptics.shared.buttonTap()
+        }
+        .onChange(of: appState.reverseCameraEnabled) { _, _ in
             Haptics.shared.buttonTap()
         }
     }
