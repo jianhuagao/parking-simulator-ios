@@ -13,10 +13,12 @@ struct GameView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(level: Level, source: LevelSource, appState: AppState) {
+    init(level: Level, source: LevelSource, appState: AppState,
+         onExit: (() -> Void)? = nil) {
         self.level = level
         self.source = source
         self.appState = appState
+        self.onExit = onExit
         let session = GameSession(level: level, source: source, appState: appState)
         session.recordsEnabled = onExit == nil
         _session = State(initialValue: session)
