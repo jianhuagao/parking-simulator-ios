@@ -242,6 +242,7 @@ struct PedalButton: View {
     var systemImage: String
     var tint: Color
     var accessibilityLabel: LocalizedStringKey
+    var width: CGFloat = 76
     var onHeldChange: (Bool) -> Void
 
     var body: some View {
@@ -253,7 +254,7 @@ struct PedalButton: View {
                     .font(.subheadline.weight(.bold))
             }
             .foregroundStyle(held ? .white : Theme.paint)
-            .frame(width: 76, height: 118)
+            .frame(width: width, height: 118)
             .background(
                 RoundedRectangle(cornerRadius: 22)
                     .fill(tint.opacity(held ? 0.85 : 0.22))

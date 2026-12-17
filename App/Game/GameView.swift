@@ -29,12 +29,17 @@ struct GameView: View {
     var body: some View {
         GeometryReader { geo in
             let landscape = geo.size.width > geo.size.height
-            ZStack {
+            // Pin the root to the GeometryReader size, top-leading.
+            // A child wider than the screen (the portrait control row
+            // was ~395pt on a 375pt phone) otherwise inflates the
+            // ZStack, centring the scene rightwards with a black band
+            // on the left and cropping the pedals on the right.
+            ZStack(alignment: .topLeading) {
                 GameSceneView(session: session, appState: appState,
                               size: geo.size, landscape: landscape,
                               reduceMotion: reduceMotion)
                 GameHUDView(session: session, appState: appState, level: level,
-                            landscape: landscape,
+                            landscape: landscape, size: geo.size,
                             onPause: { session.setPaused(true) },
                             onRestart: {
                                 session.restart()
@@ -51,6 +56,9 @@ struct GameView: View {
                     resultOverlay(result, landscape: landscape, size: geo.size)
                 }
             }
+            .frame(width: geo.size.width, height: geo.size.height,
+                   alignment: .topLeading)
+            .clipped()
         }
         .ignoresSafeArea()
         .navigationBarBackButtonHidden(true)
@@ -129,6 +137,7 @@ struct GameView: View {
             .onTapGesture { withAnimation { showHint = false } }
             Spacer()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .transition(.opacity)
     }
 
@@ -144,6 +153,7 @@ struct GameView: View {
                 .glassPanel(cornerRadius: 18, tint: Theme.go)
             Spacer()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .transition(.move(edge: .top).combined(with: .opacity))
         .allowsHitTesting(false)
     }
@@ -291,6 +301,7 @@ struct GameView: View {
             .glassPanel(cornerRadius: 30)
             .padding(.horizontal, 20)
         }
+        .frame(width: size.width, height: size.height)
         .transition(.opacity)
     }
 
@@ -377,6 +388,7 @@ private struct GameSceneView: View {
                 SceneRenderer.drawDynamic(context: context, snapshot: snapshot,
                                           camera: camera)
             }
+            .frame(width: size.width, height: size.height)
             staticLayer(snapshot: snapshot, camera: camera, canopy: true)
         }
         .frame(width: size.width, height: size.height)
@@ -499,6 +511,7 @@ private struct GameHUDView: View {
     @Bindable var appState: AppState
     var level: Level
     var landscape: Bool
+    var size: CGSize
     var onPause: () -> Void
     var onRestart: () -> Void
     @State private var topExpanded = false
@@ -510,16 +523,20 @@ private struct GameHUDView: View {
                 Spacer()
             }
             Spacer()
-            HStack(alignment: .bottom, spacing: 16) {
+            HStack(alignment: .bottom, spacing: 12) {
                 steeringControl
-                Spacer()
+                Spacer(minLength: 8)
                 pedals
             }
-            .padding(.horizontal, landscape ? 18 : 14)
             .padding(.bottom, landscape ? 14 : 26)
         }
-        .padding(.horizontal, 12)
+        // Single horizontal padding, width pinned to the screen: the
+        // old double padding + fixed control sizes exceeded 375pt
+        // portrait width and inflated the root ZStack.
+        .padding(.horizontal, landscape ? 18 : 12)
         .padding(.top, landscape ? 12 : 58)
+        .frame(width: size.width, height: size.height,
+               alignment: .topLeading)
     }
 
     // Collapsed: one small glass button (+ camera toggle beside it).
@@ -647,21 +664,23 @@ private struct GameHUDView: View {
             case .wheel:
                 SteeringWheel(session: session, diameter: landscape ? 142 : 132)
             case .buttons:
-                SteerButtons(session: session, buttonSize: landscape ? 72 : 68)
+                SteerButtons(session: session, buttonSize: landscape ? 72 : 62)
             }
             SteerIndicator(steer: session.displaySteer, maxSteer: session.maxSteer)
-                .frame(width: 132)
+                .frame(width: landscape ? 142 : 124)
         }
     }
 
     private var pedals: some View {
-        HStack(alignment: .bottom, spacing: 12) {
+        HStack(alignment: .bottom, spacing: 10) {
             PedalButton(titleKey: "game.brakeReverse", systemImage: "arrow.down.to.line",
-                        tint: Theme.danger, accessibilityLabel: "a11y.brakeReverse") {
+                        tint: Theme.danger, accessibilityLabel: "a11y.brakeReverse",
+                        width: landscape ? 76 : 68) {
                 session.brakeHeld = $0
             }
             PedalButton(titleKey: "game.gas", systemImage: "arrow.up.to.line",
-                        tint: Theme.go, accessibilityLabel: "a11y.gas") {
+                        tint: Theme.go, accessibilityLabel: "a11y.gas",
+                        width: landscape ? 76 : 68) {
                 session.gasHeld = $0
             }
         }
