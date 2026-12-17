@@ -60,12 +60,21 @@ final class SpriteCache: @unchecked Sendable {
             let renderer = UIGraphicsImageRenderer(size: base.size, format: format)
             result = renderer.image { ctx in
                 let rect = CGRect(origin: .zero, size: base.size)
+                // Multiply-filling the whole rect paints the transparent
+                // surround opaque (the black rectangle under every car);
+                // cut it back with destinationIn drawn through CGContext
+                // (UIImage.draw does not reliably honour the blend mode).
                 base.draw(in: rect)
                 ctx.cgContext.setBlendMode(.multiply)
                 tint.setFill()
                 ctx.cgContext.fill(rect)
-                ctx.cgContext.setBlendMode(.destinationIn)
-                base.draw(in: rect)
+                if let cg = base.cgImage {
+                    ctx.cgContext.setBlendMode(.destinationIn)
+                    // CGContext image drawing is bottom-up; flip to match.
+                    ctx.cgContext.translateBy(x: 0, y: rect.height)
+                    ctx.cgContext.scaleBy(x: 1, y: -1)
+                    ctx.cgContext.draw(cg, in: rect)
+                }
             }
         }
         lock.lock(); cache[key] = result; lock.unlock()

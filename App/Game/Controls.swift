@@ -76,7 +76,7 @@ struct SteeringWheel: View {
                 .foregroundStyle(Theme.asphaltDeep)
         }
         .frame(width: diameter, height: diameter)
-        .glassPanel(cornerRadius: diameter / 2, interactive: true)
+        .glassPanel(cornerRadius: diameter / 2)
         .contentShape(.circle)
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
@@ -151,7 +151,7 @@ struct SteerButtons: View {
                 .foregroundStyle(held ? Theme.asphaltDeep : Theme.paint)
                 .frame(width: buttonSize, height: buttonSize)
                 .background(Circle().fill(held ? Theme.accent : .clear))
-                .glassPanel(cornerRadius: buttonSize / 2, interactive: true,
+                .glassPanel(cornerRadius: buttonSize / 2,
                             tint: held ? Theme.accent : nil)
                 .scaleEffect(held ? 0.94 : 1)
         }
@@ -180,7 +180,7 @@ struct PedalButton: View {
                 RoundedRectangle(cornerRadius: 22)
                     .fill(tint.opacity(held ? 0.85 : 0.22))
             )
-            .glassPanel(cornerRadius: 22, interactive: true, tint: tint)
+            .glassPanel(cornerRadius: 22, tint: tint)
             .scaleEffect(held ? 0.96 : 1)
             .animation(.easeOut(duration: 0.12), value: held)
         }

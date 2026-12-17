@@ -464,7 +464,7 @@ private struct StaticSceneCanvas: View, Equatable {
     var canopy: Bool
     var canvasSize: CGSize
 
-    static func == (lhs: StaticSceneCanvas, rhs: StaticSceneCanvas) -> Bool {
+    nonisolated static func == (lhs: StaticSceneCanvas, rhs: StaticSceneCanvas) -> Bool {
         lhs.key == rhs.key && lhs.canopy == rhs.canopy && lhs.ppm == rhs.ppm
             && lhs.canvasSize == rhs.canvasSize
     }
