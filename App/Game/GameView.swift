@@ -292,7 +292,7 @@ struct GameView: View {
     }
 
     private func overlayCard<Content: View>(landscape: Bool, size: CGSize,
-                                            @ViewBuilder content: () -> Content) -> some View {
+                                            @ViewBuilder content: @escaping () -> Content) -> some View {
         // Content-sized card, capped at 80% of screen height and kept
         // inside the safe area with margins on every side (the old
         // ScrollView stretched to near-full-screen with blank space
