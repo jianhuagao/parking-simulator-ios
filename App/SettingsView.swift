@@ -31,6 +31,20 @@ struct SettingsView: View {
                      ? "settings.steeringWheelHint" : "settings.steeringButtonsHint")
             }
 
+            Section {
+                Picker("settings.camera", selection: $appState.cameraMode) {
+                    Label("settings.cameraFollow", systemImage: "scope")
+                        .tag(CameraMode.follow)
+                    Label("settings.cameraFit", systemImage: "arrow.up.left.and.arrow.down.right")
+                        .tag(CameraMode.fit)
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("settings.camera")
+            } footer: {
+                Text("settings.cameraHint")
+            }
+
             Section("settings.feedback") {
                 Toggle(isOn: $appState.hapticsEnabled) {
                     Label("settings.haptics", systemImage: "waveform.path")

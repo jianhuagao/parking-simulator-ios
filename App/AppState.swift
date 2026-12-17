@@ -14,6 +14,14 @@ enum SteeringMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// In-game camera: follow the car (rotated, nose-up, like the web version)
+/// or fit the whole level on screen.
+enum CameraMode: String, CaseIterable, Identifiable {
+    case follow
+    case fit
+    var id: String { rawValue }
+}
+
 enum LevelSource: String, Hashable {
     case builtin
     case sample
@@ -62,6 +70,7 @@ final class AppState {
         }
     }
     var sensorsEnabled: Bool { didSet { defaults.set(sensorsEnabled, forKey: Keys.sensors) } }
+    var cameraMode: CameraMode { didSet { defaults.set(cameraMode.rawValue, forKey: Keys.camera) } }
 
     // Catalogues
     private(set) var builtinLevels: [Level] = []
@@ -80,6 +89,7 @@ final class AppState {
         static let haptics = "parksim.haptics"
         static let sound = "parksim.sound"
         static let sensors = "parksim.sensors"
+        static let camera = "parksim.cameraMode"
         static let records = "parksim.records.v1"
     }
 
@@ -90,6 +100,7 @@ final class AppState {
         hapticsEnabled = d.object(forKey: Keys.haptics) as? Bool ?? true
         soundEnabled = d.object(forKey: Keys.sound) as? Bool ?? true
         sensorsEnabled = d.object(forKey: Keys.sensors) as? Bool ?? true
+        cameraMode = CameraMode(rawValue: d.string(forKey: Keys.camera) ?? "") ?? .follow
         loadCatalogs()
         loadRecords()
         loadCustomLevels()

@@ -22,6 +22,16 @@ final class GameSession {
     private(set) var crashMarkers: [CrashMarker] = []
     private(set) var shake: CGSize = .zero
 
+    // Throttled HUD values: updated only when the displayed value changes,
+    // so the HUD subtree does not re-render (or re-format strings) at 60 Hz.
+    private(set) var displayElapsed: Double = 0 // 0.1 s resolution
+    private(set) var displaySpeedKmh: Int = 0
+    private(set) var displayCrashes: Int = 0
+    private(set) var displaySteer: Double = 0
+
+    /// Follow-camera rotation (radians), eased toward nose-up in tick.
+    private(set) var cameraRotation: Double = 0
+
     // Held inputs (set by HUD controls).
     var gasHeld = false
     var brakeHeld = false
@@ -38,6 +48,10 @@ final class GameSession {
 
     private var lastTick: Date?
     private var accumulator: Double = 0
+    // Predicted-path cache: recomputed only when pose/steer/direction move.
+    private var predictedCache: [[Vec2]] = []
+    private var predictedKey: (x: Double, y: Double, theta: Double,
+                               steer: Double, forward: Bool)?
     private var elapsedWall: Double = 0
     private var shakeMagnitude: Double = 0
     @ObservationIgnored private weak var appState: AppState?
@@ -52,6 +66,13 @@ final class GameSession {
         let scenario = ScenarioBuilder.build(level, vehicle: appState.vehicle)
         self.scenario = scenario
         self.engine = GameEngine(scenario: scenario, vehicle: appState.vehicle)
+        self.cameraRotation = -engine.pose.theta - .pi / 2
+    }
+
+    /// Jump the follow camera straight to nose-up (start / restart /
+    /// switching back to follow mode) instead of easing across the map.
+    func snapCamera() {
+        cameraRotation = -engine.pose.theta - .pi / 2
     }
 
     // MARK: Derived state for HUD / renderer
@@ -72,12 +93,20 @@ final class GameSession {
                       carCentre: carCentre, carAngle: engine.pose.theta,
                       braking: braking, reversing: reversing,
                       sensors: engine.sensors, showSensors: sensorsEnabled,
-                      predictedPath: finished ? []
-                          : engine.predictedWheelPaths(forward: engine.lastDir >= 0),
+                      predictedPath: finished ? [] : predictedPaths(),
                       targets: engine.stageTargets,
                       holdProgress: engine.holdProgress,
                       inTarget: engine.isInTarget,
                       crashMarkers: crashMarkers, time: elapsedWall, shake: shake)
+    }
+
+    private func predictedPaths() -> [[Vec2]] {
+        let key = (x: engine.pose.x, y: engine.pose.y, theta: engine.pose.theta,
+                   steer: engine.steer, forward: engine.lastDir >= 0)
+        if let old = predictedKey, old == key { return predictedCache }
+        predictedKey = key
+        predictedCache = engine.predictedWheelPaths(forward: key.forward)
+        return predictedCache
     }
 
     // MARK: Lifecycle
@@ -102,6 +131,12 @@ final class GameSession {
         clearInputs()
         wheelAngle = 0
         paused = false
+        displayElapsed = 0
+        displaySpeedKmh = 0
+        displayCrashes = 0
+        displaySteer = 0
+        predictedKey = nil
+        snapCamera()
         SoundEngine.shared.setActive(true)
         frame += 1
     }
@@ -114,14 +149,15 @@ final class GameSession {
         wheelDragging = false
     }
 
-    // MARK: Fixed-step loop (driven by TimelineView dates)
+    // MARK: Fixed-step loop (driven by CADisplayLink, see GameView)
 
     func tick(now: Date, steeringMode: SteeringMode, sensorsEnabled: Bool) {
+        // Paused/finished: no state changes, so no redraws either.
+        guard !paused, !finished else { lastTick = nil; return }
         frame += 1
         guard let last = lastTick else { lastTick = now; return }
         let dt = min(0.1, max(0, now.timeIntervalSince(last)))
         lastTick = now
-        guard !paused, !finished else { return }
         elapsedWall += dt
 
         // Steering wheel springs back to centre when released.
@@ -153,7 +189,28 @@ final class GameSession {
             shake = .zero
         }
 
+        // Follow camera: position locks to the car in the view; rotation
+        // eases toward nose-up (web updateCamera, dt*8).
+        let targetRotation = -engine.pose.theta - .pi / 2
+        cameraRotation += Geometry.wrapAngle(targetRotation - cameraRotation)
+            * min(1, dt * 8)
+
+        // Throttled HUD values (only assign on change).
+        let elapsed10 = (engine.elapsed * 10).rounded() / 10
+        if elapsed10 != displayElapsed { displayElapsed = elapsed10 }
+        let kmh = Int(abs(engine.speed * 3.6).rounded())
+        if kmh != displaySpeedKmh { displaySpeedKmh = kmh }
+        if engine.crashes != displayCrashes { displayCrashes = engine.crashes }
+        if abs(engine.steer - displaySteer) > 0.001 { displaySteer = engine.steer }
+
         updateAudio(sensorsEnabled: sensorsEnabled)
+    }
+
+    func expireStageToast() {
+        if let until = stageToastUntil, until <= Date() {
+            stageToastUntil = nil
+            stageHint = nil
+        }
     }
 
     private func currentInput(mode: SteeringMode) -> DriveInput {

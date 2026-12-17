@@ -52,7 +52,12 @@ final class SpriteCache: @unchecked Sendable {
         guard let base = UIImage(named: "car-\(vehicleId)") else { return nil }
         var result = base
         if let tintHex, let tint = Self.uiColor(hex: tintHex) {
-            let renderer = UIGraphicsImageRenderer(size: base.size)
+            // opaque must be false: the default fills the sprite's
+            // transparent surround with black (the "black rectangle"
+            // under every car, most visible for the shadow silhouette).
+            let format = UIGraphicsImageRendererFormat()
+            format.opaque = false
+            let renderer = UIGraphicsImageRenderer(size: base.size, format: format)
             result = renderer.image { ctx in
                 let rect = CGRect(origin: .zero, size: base.size)
                 base.draw(in: rect)
@@ -84,43 +89,107 @@ final class SpriteCache: @unchecked Sendable {
     }
 }
 
+// MARK: - Camera
+
+/// World→screen transform: world `centre` lands on `screenCentre`,
+/// scaled by `ppm` points per metre and rotated by `rotation` radians
+/// (follow mode rotates so the car nose points up, like the web version).
+struct SceneCamera {
+    var centre: Vec2
+    var ppm: Double
+    var rotation: Double = 0
+    var screenCentre: CGPoint
+
+    /// Web followZoom: clamp(min(W, H) / 21, 14, 42).
+    static func followPPM(size: CGSize) -> Double {
+        max(14, min(42, Double(min(size.width, size.height)) / 21))
+    }
+}
+
 // MARK: - Renderer
 
 enum SceneRenderer {
-    /// Draw the whole scene fitted into `viewport` (points), level fully visible.
+    /// Margin (metres) around the bounds included in the static layer
+    /// (boundary wall + its shadow live inside it).
+    static let staticMargin: Double = 1.2
+
+    /// Draw the whole scene fitted into `viewport` (points), level fully
+    /// visible. Used by thumbnails; the game uses the layered path below.
     static func draw(context: GraphicsContext, size: CGSize,
                      snapshot s: SceneSnapshot, viewport: CGRect) {
         let b = s.level.bounds
         let margin = 0.55
         let ppm = min(Double(viewport.width) / (b.w + 2 * margin),
                       Double(viewport.height) / (b.h + 2 * margin))
-        draw(context: context, size: size, snapshot: s,
-             centre: Vec2(x: b.x + b.w / 2, y: b.y + b.h / 2), ppm: ppm,
-             screenCentre: CGPoint(x: viewport.midX, y: viewport.midY))
+        drawAll(context: context, size: size, snapshot: s,
+                camera: SceneCamera(
+                    centre: Vec2(x: b.x + b.w / 2, y: b.y + b.h / 2), ppm: ppm,
+                    screenCentre: CGPoint(x: viewport.midX, y: viewport.midY)))
     }
 
     /// Editor camera variant: explicit world centre + pixels-per-metre.
     static func drawEditor(context: GraphicsContext, size: CGSize,
                            snapshot s: SceneSnapshot,
                            centre: Vec2, ppm: Double) {
-        draw(context: context, size: size, snapshot: s, centre: centre,
-             ppm: ppm, screenCentre: CGPoint(x: size.width / 2, y: size.height / 2))
+        drawAll(context: context, size: size, snapshot: s,
+                camera: SceneCamera(
+                    centre: centre, ppm: ppm,
+                    screenCentre: CGPoint(x: size.width / 2, y: size.height / 2)))
     }
 
-    private static func draw(context: GraphicsContext, size: CGSize,
-                             snapshot s: SceneSnapshot, centre: Vec2,
-                             ppm: Double, screenCentre: CGPoint) {
-        var ctx = context
-        ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Theme.asphaltDeep))
-        let b = s.level.bounds
-        guard ppm > 0, ppm.isFinite else { return }
-        ctx.translateBy(x: screenCentre.x + s.shake.width,
-                        y: screenCentre.y + s.shake.height)
-        ctx.scaleBy(x: CGFloat(ppm), y: CGFloat(ppm))
-        ctx.translateBy(x: CGFloat(-centre.x), y: CGFloat(-centre.y))
+    /// Game dynamic layer (targets, prediction, car, sensors, crash
+    /// markers) drawn over the cached static layers. Transparent canvas.
+    static func drawDynamic(context: GraphicsContext, snapshot s: SceneSnapshot,
+                            camera: SceneCamera) {
+        guard camera.ppm > 0, camera.ppm.isFinite else { return }
+        let ctx = worldContext(context, snapshot: s, camera: camera)
+        drawTargets(ctx: ctx, snapshot: s)
+        drawPredicted(ctx: ctx, snapshot: s)
+        drawPlayerCar(ctx: ctx, snapshot: s)
+        if s.showSensors { drawSensorArcs(ctx: ctx, snapshot: s) }
+        drawCrashMarkers(ctx: ctx, snapshot: s)
+    }
 
+    /// Static layer content in its own canvas: bounds + staticMargin,
+    /// rendered once at `ppm` and then only transformed by the view
+    /// (drawingGroup raster), so per-frame cost is a texture transform.
+    /// `canopy` selects the tree-top layer that hangs over the car.
+    static func drawStatic(context: GraphicsContext, size: CGSize,
+                           snapshot s: SceneSnapshot, ppm: Double,
+                           canopy: Bool) {
+        let b = s.level.bounds
+        var ctx = context
+        if !canopy {
+            let bg = Theme.color(hex: s.level.background)
+                ?? Color(red: 0.28, green: 0.30, blue: 0.33)
+            ctx.fill(Path(CGRect(origin: .zero, size: size)),
+                     with: .color(bg.opacity(0.55)))
+        }
+        ctx.scaleBy(x: CGFloat(ppm), y: CGFloat(ppm))
+        ctx.translateBy(x: CGFloat(-(b.x - staticMargin)),
+                        y: CGFloat(-(b.y - staticMargin)))
+        if canopy {
+            drawCanopy(ctx: ctx, snapshot: s)
+        } else {
+            drawGround(ctx: ctx, snapshot: s)
+            drawScenery(ctx: ctx, snapshot: s, layer: "ground")
+            if s.level.custom { drawBoundaryWall(ctx: ctx, bounds: b) }
+            for zone in s.scenario.curbZones { drawObstacle(ctx: ctx, obstacle: zone) }
+            for obstacle in s.scenario.obstacles where obstacle.type != "tree" {
+                drawObstacle(ctx: ctx, obstacle: obstacle)
+            }
+        }
+    }
+
+    private static func drawAll(context: GraphicsContext, size: CGSize,
+                                snapshot s: SceneSnapshot, camera: SceneCamera) {
+        var base = context
+        base.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Theme.asphaltDeep))
+        guard camera.ppm > 0, camera.ppm.isFinite else { return }
+        let ctx = worldContext(context, snapshot: s, camera: camera)
+        let b = s.level.bounds
         drawGround(ctx: ctx, snapshot: s)
-        if s.editorMode { drawEditorGrid(ctx: ctx, bounds: b, ppm: ppm) }
+        if s.editorMode { drawEditorGrid(ctx: ctx, bounds: b, ppm: camera.ppm) }
         drawScenery(ctx: ctx, snapshot: s, layer: "ground")
         if s.level.custom || s.editorMode { drawBoundaryWall(ctx: ctx, bounds: b) }
         drawTargets(ctx: ctx, snapshot: s)
@@ -131,13 +200,29 @@ enum SceneRenderer {
         drawPredicted(ctx: ctx, snapshot: s)
         drawPlayerCar(ctx: ctx, snapshot: s)
         if s.showSensors { drawSensorArcs(ctx: ctx, snapshot: s) }
-        // Tree canopies hang over cars (web scenery 'top' layer + custom items).
+        drawCanopy(ctx: ctx, snapshot: s)
+        drawCrashMarkers(ctx: ctx, snapshot: s)
+        if s.editorMode { drawEditorOverlays(ctx: ctx, snapshot: s, ppm: camera.ppm) }
+    }
+
+    private static func worldContext(_ context: GraphicsContext,
+                                     snapshot s: SceneSnapshot,
+                                     camera: SceneCamera) -> GraphicsContext {
+        var ctx = context
+        ctx.translateBy(x: camera.screenCentre.x + s.shake.width,
+                        y: camera.screenCentre.y + s.shake.height)
+        if camera.rotation != 0 { ctx.rotate(by: .radians(camera.rotation)) }
+        ctx.scaleBy(x: CGFloat(camera.ppm), y: CGFloat(camera.ppm))
+        ctx.translateBy(x: CGFloat(-camera.centre.x), y: CGFloat(-camera.centre.y))
+        return ctx
+    }
+
+    /// Tree canopies hang over cars (web scenery 'top' layer + custom items).
+    private static func drawCanopy(ctx: GraphicsContext, snapshot s: SceneSnapshot) {
         drawScenery(ctx: ctx, snapshot: s, layer: "top")
         for item in s.level.items where item.type == "tree" {
             drawTree(ctx: ctx, x: item.x, y: item.y, r: max(item.w, item.h) / 2)
         }
-        drawCrashMarkers(ctx: ctx, snapshot: s)
-        if s.editorMode { drawEditorOverlays(ctx: ctx, snapshot: s, ppm: ppm) }
     }
 
     // MARK: Editor guides

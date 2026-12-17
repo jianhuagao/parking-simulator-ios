@@ -1,4 +1,5 @@
 import SwiftUI
+import QuartzCore
 
 struct GameView: View {
     let level: Level
@@ -7,6 +8,7 @@ struct GameView: View {
     /// Editor playtest: quit returns to the editor, no records are saved.
     var onExit: (() -> Void)? = nil
     @State private var session: GameSession
+    @State private var loop = GameLoopDriver()
     @State private var showHint = true
     @State private var showSettings = false
     @State private var starsShown = 0
@@ -28,14 +30,26 @@ struct GameView: View {
         GeometryReader { geo in
             let landscape = geo.size.width > geo.size.height
             ZStack {
-                scene(landscape: landscape, size: geo.size)
-                hud(landscape: landscape)
+                GameSceneView(session: session, appState: appState,
+                              size: geo.size, landscape: landscape,
+                              reduceMotion: reduceMotion)
+                GameHUDView(session: session, appState: appState, level: level,
+                            landscape: landscape,
+                            onPause: { session.setPaused(true) },
+                            onRestart: {
+                                session.restart()
+                                starsShown = 0
+                            })
                 if showHint, !session.finished { hintBanner }
-                if let until = session.stageToastUntil, until > Date(), !session.finished {
+                if session.stageToastUntil != nil, !session.finished {
                     stageToast
                 }
-                if session.paused { pauseOverlay }
-                if let result = session.result { resultOverlay(result) }
+                if session.paused {
+                    pauseOverlay(landscape: landscape, size: geo.size)
+                }
+                if let result = session.result {
+                    resultOverlay(result, landscape: landscape, size: geo.size)
+                }
             }
         }
         .ignoresSafeArea()
@@ -44,6 +58,16 @@ struct GameView: View {
         .statusBarHidden(true)
         .sheet(isPresented: $showSettings) {
             SettingsView(appState: appState, embedded: true)
+        }
+        .onAppear {
+            // Independent display-link loop: ticking no longer depends on
+            // view redraws, so holding one pedal (no state churn) still
+            // drives the car and the HUD stays live.
+            loop.onTick = { [session, appState] date in
+                session.tick(now: date, steeringMode: appState.steeringMode,
+                             sensorsEnabled: appState.sensorsEnabled)
+            }
+            loop.start()
         }
         .task {
             Haptics.shared.enabled = appState.hapticsEnabled
@@ -54,12 +78,21 @@ struct GameView: View {
             withAnimation(.easeOut(duration: 0.4)) { showHint = false }
         }
         .onDisappear {
+            loop.stop()
+            loop.onTick = nil
             session.clearInputs()
             SoundEngine.shared.setActive(false)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active, !session.finished, !session.paused {
                 session.setPaused(true)
+            }
+        }
+        .onChange(of: session.stageToastUntil) { _, until in
+            guard until != nil else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2.7))
+                session.expireStageToast()
             }
         }
         .onChange(of: session.result?.stars) { _, stars in
@@ -76,159 +109,11 @@ struct GameView: View {
         }
     }
 
-    // MARK: Scene + fixed-step loop
-
-    private func scene(landscape: Bool, size: CGSize) -> some View {
-        // Reserve HUD space so the whole level stays visible and untouchable
-        // controls never cover the car: top bar always, side columns in
-        // landscape, bottom control band in portrait. Rotation only changes
-        // the viewport — the session (and attempt) is untouched.
-        let viewport: CGRect
-        if landscape {
-            viewport = CGRect(x: 178, y: 58, width: max(120, size.width - 374),
-                              height: max(120, size.height - 70))
-        } else {
-            viewport = CGRect(x: 6, y: 118, width: max(120, size.width - 12),
-                              height: max(160, size.height - 118 - 196))
-        }
-        return TimelineView(.animation(minimumInterval: 1.0 / 60.0,
-                                       paused: session.paused || session.finished)) { timeline in
-            Canvas(opaque: true) { context, canvasSize in
-                // Canvas renderer is nonisolated; drawing happens on the
-                // main thread, so assume MainActor isolation explicitly.
-                var snapshot = MainActor.assumeIsolated {
-                    _ = session.frame // redraw every tick
-                    return session.snapshot(sensorsEnabled: appState.sensorsEnabled)
-                }
-                if reduceMotion { snapshot.shake = .zero }
-                SceneRenderer.draw(context: context, size: canvasSize,
-                                   snapshot: snapshot, viewport: viewport)
-            }
-            .onChange(of: timeline.date) { _, date in
-                session.tick(now: date, steeringMode: appState.steeringMode,
-                             sensorsEnabled: appState.sensorsEnabled)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    // MARK: HUD
-
-    private func hud(landscape: Bool) -> some View {
-        _ = session.frame // refresh HUD values every tick
-        return VStack(spacing: 0) {
-            topBar
-            Spacer()
-            HStack(alignment: .bottom, spacing: 16) {
-                steeringControl(landscape: landscape)
-                Spacer()
-                pedals
-            }
-            .padding(.horizontal, landscape ? 18 : 14)
-            .padding(.bottom, landscape ? 14 : 26)
-        }
-        .padding(.top, landscape ? 10 : 52)
-    }
-
-    private var topBar: some View {
-        GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
-                Button {
-                    Haptics.shared.uiTap()
-                    session.setPaused(true)
-                } label: {
-                    Image(systemName: "pause.fill")
-                        .font(.headline)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.glass)
-                .accessibilityLabel("a11y.pause")
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: level.name)
-                        .font(.headline)
-                        .lineLimit(1)
-                    Text(verbatim: session.vehicle.label)
-                        .font(.caption)
-                        .opacity(0.75)
-                        .lineLimit(1)
-                }
-                .foregroundStyle(Theme.paint)
-
-                Spacer(minLength: 8)
-
-                hudStat(systemImage: "timer", value: Format.time(session.elapsed),
-                        label: "a11y.time")
-                hudStat(systemImage: "car.side.fill",
-                        value: String(session.crashes), label: "a11y.crashes")
-                hudStat(systemImage: "gauge.with.dots.needle.67percent",
-                        value: String(format: "%.0f", abs(session.speedKmh)),
-                        label: "a11y.speed")
-
-                Button {
-                    Haptics.shared.uiTap()
-                    session.restart()
-                    starsShown = 0
-                } label: {
-                    Image(systemName: "arrow.counterclockwise")
-                        .font(.headline)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.glass)
-                .accessibilityLabel("a11y.restart")
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .glassPanel(cornerRadius: 24)
-            .padding(.horizontal, 12)
-        }
-    }
-
-    private func hudStat(systemImage: String, value: String,
-                         label: LocalizedStringKey) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: systemImage).font(.subheadline)
-            Text(verbatim: value)
-                .font(.headline.monospacedDigit())
-        }
-        .foregroundStyle(Theme.paint)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue(value)
-    }
-
-    @ViewBuilder
-    private func steeringControl(landscape: Bool) -> some View {
-        VStack(spacing: 8) {
-            switch appState.steeringMode {
-            case .wheel:
-                SteeringWheel(session: session, diameter: landscape ? 142 : 132)
-            case .buttons:
-                SteerButtons(session: session, buttonSize: landscape ? 72 : 68)
-            }
-            SteerIndicator(steer: session.engine.steer, maxSteer: session.maxSteer)
-                .frame(width: 132)
-        }
-    }
-
-    private var pedals: some View {
-        HStack(alignment: .bottom, spacing: 12) {
-            PedalButton(titleKey: "game.brakeReverse", systemImage: "arrow.down.to.line",
-                        tint: Theme.danger, accessibilityLabel: "a11y.brakeReverse") {
-                session.brakeHeld = $0
-            }
-            PedalButton(titleKey: "game.gas", systemImage: "arrow.up.to.line",
-                        tint: Theme.go, accessibilityLabel: "a11y.gas") {
-                session.gasHeld = $0
-            }
-        }
-    }
-
     // MARK: Banners and overlays
 
     private var hintBanner: some View {
         VStack {
-            Spacer().frame(height: 118)
+            Spacer().frame(height: 104)
             HStack(spacing: 10) {
                 Image(systemName: "flag.checkered")
                     .foregroundStyle(Theme.accent)
@@ -249,7 +134,7 @@ struct GameView: View {
 
     private var stageToast: some View {
         VStack {
-            Spacer().frame(height: 118)
+            Spacer().frame(height: 104)
             Label(session.stageHint ?? String(localized: "game.stageComplete"),
                   systemImage: "checkmark.circle.fill")
                 .font(.headline)
@@ -263,37 +148,78 @@ struct GameView: View {
         .allowsHitTesting(false)
     }
 
-    private var pauseOverlay: some View {
-        overlayCard {
-            Text("game.paused")
-                .font(.largeTitle.weight(.bold))
-                .foregroundStyle(Theme.paint)
-            overlayButton("game.resume", systemImage: "play.fill", prominent: true) {
-                session.setPaused(false)
-            }
-            overlayButton("game.restart", systemImage: "arrow.counterclockwise") {
-                session.restart()
-                starsShown = 0
-            }
-            overlayButton("menu.settings", systemImage: "gearshape.fill") {
-                showSettings = true
-            }
-            overlayButton(onExit == nil ? "game.quit" : "editor.backToEditor",
-                          systemImage: onExit == nil ? "house.fill" : "hammer.fill") {
-                quitToMenu()
+    private func pauseOverlay(landscape: Bool, size: CGSize) -> some View {
+        overlayCard(landscape: landscape, size: size) {
+            if landscape {
+                HStack(alignment: .center, spacing: 28) {
+                    Text("game.paused")
+                        .font(.largeTitle.weight(.bold))
+                        .foregroundStyle(Theme.paint)
+                    VStack(spacing: 12) { pauseButtons(compact: true) }
+                        .frame(width: 240)
+                }
+            } else {
+                VStack(spacing: 16) {
+                    Text("game.paused")
+                        .font(.largeTitle.weight(.bold))
+                        .foregroundStyle(Theme.paint)
+                    pauseButtons(compact: false)
+                }
             }
         }
     }
 
-    private func resultOverlay(_ result: (stars: Int, time: Double, crashes: Int, reversals: Int)) -> some View {
-        overlayCard {
+    @ViewBuilder
+    private func pauseButtons(compact: Bool) -> some View {
+        overlayButton("game.resume", systemImage: "play.fill",
+                      prominent: true, compact: compact) {
+            session.setPaused(false)
+        }
+        overlayButton("game.restart", systemImage: "arrow.counterclockwise",
+                      compact: compact) {
+            session.restart()
+            starsShown = 0
+        }
+        overlayButton("menu.settings", systemImage: "gearshape.fill",
+                      compact: compact) {
+            showSettings = true
+        }
+        overlayButton(onExit == nil ? "game.quit" : "editor.backToEditor",
+                      systemImage: onExit == nil ? "house.fill" : "hammer.fill",
+                      compact: compact) {
+            quitToMenu()
+        }
+    }
+
+    private func resultOverlay(_ result: (stars: Int, time: Double, crashes: Int, reversals: Int),
+                               landscape: Bool, size: CGSize) -> some View {
+        overlayCard(landscape: landscape, size: size) {
+            if landscape {
+                HStack(alignment: .center, spacing: 28) {
+                    resultSummary(result, compact: true)
+                    VStack(spacing: 12) { resultButtons(compact: true) }
+                        .frame(width: 240)
+                }
+            } else {
+                VStack(spacing: 16) {
+                    resultSummary(result, compact: false)
+                    resultButtons(compact: false)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func resultSummary(_ result: (stars: Int, time: Double, crashes: Int, reversals: Int),
+                               compact: Bool) -> some View {
+        VStack(spacing: compact ? 10 : 16) {
             Text("game.success")
-                .font(.largeTitle.weight(.bold))
+                .font(compact ? .title.weight(.bold) : .largeTitle.weight(.bold))
                 .foregroundStyle(Theme.paint)
             HStack(spacing: 10) {
                 ForEach(0..<3, id: \.self) { i in
                     Image(systemName: i < starsShown ? "star.fill" : "star")
-                        .font(.system(size: i == 1 ? 58 : 46))
+                        .font(.system(size: (i == 1 ? 58 : 46) * (compact ? 0.78 : 1)))
                         .foregroundStyle(i < starsShown ? Theme.accent
                                                          : Theme.paint.opacity(0.30))
                         .scaleEffect(i < starsShown ? 1 : 0.8)
@@ -315,21 +241,27 @@ struct GameView: View {
                 resultStat(label: "game.reversals", value: String(result.reversals))
                 resultStat(label: "game.par", value: String(level.par))
             }
+        }
+    }
 
-            if source == .builtin, let next = appState.nextBuiltin(after: level.id) {
-                overlayButton("game.next", systemImage: "forward.fill", prominent: true) {
-                    appState.path[appState.path.count - 1] = .game(source: .builtin, levelId: next.id)
-                }
+    @ViewBuilder
+    private func resultButtons(compact: Bool) -> some View {
+        if source == .builtin, let next = appState.nextBuiltin(after: level.id) {
+            overlayButton("game.next", systemImage: "forward.fill",
+                          prominent: true, compact: compact) {
+                appState.path[appState.path.count - 1] = .game(source: .builtin, levelId: next.id)
             }
-            overlayButton("game.retry", systemImage: "arrow.counterclockwise",
-                          prominent: source != .builtin || appState.nextBuiltin(after: level.id) == nil) {
-                session.restart()
-                starsShown = 0
-            }
-            overlayButton(onExit == nil ? "game.backToMenu" : "editor.backToEditor",
-                          systemImage: onExit == nil ? "house.fill" : "hammer.fill") {
-                quitToMenu()
-            }
+        }
+        overlayButton("game.retry", systemImage: "arrow.counterclockwise",
+                      prominent: source != .builtin || appState.nextBuiltin(after: level.id) == nil,
+                      compact: compact) {
+            session.restart()
+            starsShown = 0
+        }
+        overlayButton(onExit == nil ? "game.backToMenu" : "editor.backToEditor",
+                      systemImage: onExit == nil ? "house.fill" : "hammer.fill",
+                      compact: compact) {
+            quitToMenu()
         }
     }
 
@@ -344,27 +276,34 @@ struct GameView: View {
         }
     }
 
-    private func overlayCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    private func overlayCard<Content: View>(landscape: Bool, size: CGSize,
+                                            @ViewBuilder content: () -> Content) -> some View {
         ZStack {
             Color.black.opacity(0.45).ignoresSafeArea()
-            VStack(spacing: 16) { content() }
-                .padding(28)
-                .frame(maxWidth: 380)
-                .glassPanel(cornerRadius: 30)
-                .padding(.horizontal, 24)
+            ScrollView(.vertical) {
+                content()
+                    .padding(landscape ? 22 : 28)
+                    .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxWidth: landscape ? 640 : 380,
+                   maxHeight: max(200, size.height - 28))
+            .glassPanel(cornerRadius: 30)
+            .padding(.horizontal, 20)
         }
         .transition(.opacity)
     }
 
     private func overlayButton(_ titleKey: LocalizedStringKey, systemImage: String,
-                               prominent: Bool = false, action: @escaping () -> Void) -> some View {
+                               prominent: Bool = false, compact: Bool = false,
+                               action: @escaping () -> Void) -> some View {
         Button {
             Haptics.shared.uiTap()
             action()
         } label: {
             Label(titleKey, systemImage: systemImage)
                 .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 52)
+                .frame(maxWidth: .infinity, minHeight: compact ? 46 : 52)
                 .foregroundStyle(prominent ? Theme.asphaltDeep : Theme.paint)
                 .background {
                     if prominent {
@@ -383,6 +322,340 @@ struct GameView: View {
             onExit()
         } else {
             appState.path = []
+        }
+    }
+}
+
+// MARK: - Display-link loop
+
+/// CADisplayLink driver: ticks the session at display rate regardless of
+/// SwiftUI redraws (the old TimelineView coupling stalled single-finger
+/// input and froze the HUD).
+@MainActor
+final class GameLoopDriver: NSObject {
+    var onTick: ((Date) -> Void)?
+    private var link: CADisplayLink?
+
+    func start() {
+        guard link == nil else { return }
+        let link = CADisplayLink(target: self, selector: #selector(step(_:)))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+    }
+
+    @objc private func step(_ link: CADisplayLink) {
+        onTick?(Date(timeIntervalSince1970: link.timestamp))
+    }
+}
+
+// MARK: - Scene (cached static layers + dynamic canvas)
+
+private struct GameSceneView: View {
+    @Bindable var session: GameSession
+    @Bindable var appState: AppState
+    var size: CGSize
+    var landscape: Bool
+    var reduceMotion: Bool
+
+    var body: some View {
+        _ = session.frame // redraw every tick
+        var snapshot = session.snapshot(sensorsEnabled: appState.sensorsEnabled)
+        if reduceMotion { snapshot.shake = .zero }
+        let camera = makeCamera(snapshot: snapshot)
+        let bg = Theme.color(hex: session.level.background)
+            ?? Color(red: 0.28, green: 0.30, blue: 0.33)
+        return ZStack {
+            Theme.asphaltDeep
+            bg.opacity(0.55)
+            staticLayer(snapshot: snapshot, camera: camera, canopy: false)
+            Canvas { context, _ in
+                SceneRenderer.drawDynamic(context: context, snapshot: snapshot,
+                                          camera: camera)
+            }
+            staticLayer(snapshot: snapshot, camera: camera, canopy: true)
+        }
+        .frame(width: size.width, height: size.height)
+        .clipped()
+        .accessibilityHidden(true)
+    }
+
+    private func makeCamera(snapshot: SceneSnapshot) -> SceneCamera {
+        switch appState.cameraMode {
+        case .follow:
+            // Web follow camera: locked to the car, nose-up, car below
+            // centre so more road ahead is visible.
+            return SceneCamera(
+                centre: snapshot.carCentre,
+                ppm: SceneCamera.followPPM(size: size),
+                rotation: session.cameraRotation,
+                screenCentre: CGPoint(x: size.width / 2,
+                                      y: size.height / 2 + size.height * 0.12))
+        case .fit:
+            // Whole level between the controls; the collapsed top bar
+            // only needs a slim strip now.
+            let viewport: CGRect
+            if landscape {
+                viewport = CGRect(x: 170, y: 6,
+                                  width: max(120, size.width - 340),
+                                  height: max(120, size.height - 12))
+            } else {
+                viewport = CGRect(x: 6, y: 64,
+                                  width: max(120, size.width - 12),
+                                  height: max(160, size.height - 64 - 190))
+            }
+            let b = session.level.bounds
+            let margin = 0.55
+            let ppm = min(Double(viewport.width) / (b.w + 2 * margin),
+                          Double(viewport.height) / (b.h + 2 * margin))
+            return SceneCamera(
+                centre: Vec2(x: b.x + b.w / 2, y: b.y + b.h / 2), ppm: ppm,
+                screenCentre: CGPoint(x: viewport.midX, y: viewport.midY))
+        }
+    }
+
+    /// Static content rendered once (drawingGroup raster) and then only
+    /// scaled/rotated/translated with the camera — no per-frame redraw
+    /// of ground, speckles, walls or parked cars.
+    private func staticLayer(snapshot: SceneSnapshot, camera: SceneCamera,
+                             canopy: Bool) -> some View {
+        let b = session.level.bounds
+        let m = SceneRenderer.staticMargin
+        let worldW = b.w + 2 * m
+        let worldH = b.h + 2 * m
+        // Raster resolution: crisp at follow zoom, capped texture size.
+        let ppm0 = min(32.0, 1280.0 / max(worldW, worldH))
+        let key = "\(session.level.id)|\(session.level.updatedAt ?? "")"
+            + "|\(session.level.items.count)|\(session.level.scenery?.count ?? 0)"
+        // Canvas centre is the bounds centre; place it so the camera
+        // transform maps world → screen exactly like the dynamic layer.
+        let dx = (b.x + b.w / 2 - camera.centre.x) * camera.ppm
+        let dy = (b.y + b.h / 2 - camera.centre.y) * camera.ppm
+        let cosR = cos(camera.rotation)
+        let sinR = sin(camera.rotation)
+        let position = CGPoint(
+            x: camera.screenCentre.x + snapshot.shake.width
+                + CGFloat(dx * cosR - dy * sinR),
+            y: camera.screenCentre.y + snapshot.shake.height
+                + CGFloat(dx * sinR + dy * cosR))
+        return StaticSceneCanvas(key: key, level: session.level,
+                                 scenario: session.scenario, ppm: ppm0,
+                                 canopy: canopy,
+                                 canvasSize: CGSize(width: worldW * ppm0,
+                                                    height: worldH * ppm0))
+            .equatable()
+            .scaleEffect(CGFloat(camera.ppm / ppm0))
+            .rotationEffect(.radians(camera.rotation))
+            .position(position)
+    }
+}
+
+/// Equatable so SwiftUI skips re-rendering the static canvas while the
+/// camera transform (applied outside) changes every frame.
+private struct StaticSceneCanvas: View, Equatable {
+    var key: String
+    var level: Level
+    var scenario: Scenario
+    var ppm: Double
+    var canopy: Bool
+    var canvasSize: CGSize
+
+    static func == (lhs: StaticSceneCanvas, rhs: StaticSceneCanvas) -> Bool {
+        lhs.key == rhs.key && lhs.canopy == rhs.canopy && lhs.ppm == rhs.ppm
+            && lhs.canvasSize == rhs.canvasSize
+    }
+
+    var body: some View {
+        Canvas(opaque: !canopy) { context, size in
+            let snapshot = SceneSnapshot(
+                level: level, scenario: scenario,
+                vehicle: Vehicles.byId(Vehicles.defaultId),
+                carCentre: Vec2(x: 0, y: 0), carAngle: 0)
+            SceneRenderer.drawStatic(context: context, size: size,
+                                     snapshot: snapshot, ppm: ppm,
+                                     canopy: canopy)
+        }
+        .frame(width: canvasSize.width, height: canvasSize.height)
+        .drawingGroup(opaque: !canopy)
+    }
+}
+
+// MARK: - HUD (collapsible top bar + camera toggle + driving controls)
+
+private struct GameHUDView: View {
+    @Bindable var session: GameSession
+    @Bindable var appState: AppState
+    var level: Level
+    var landscape: Bool
+    var onPause: () -> Void
+    var onRestart: () -> Void
+    @State private var topExpanded = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 10) {
+                topCluster
+                Spacer()
+            }
+            Spacer()
+            HStack(alignment: .bottom, spacing: 16) {
+                steeringControl
+                Spacer()
+                pedals
+            }
+            .padding(.horizontal, landscape ? 18 : 14)
+            .padding(.bottom, landscape ? 14 : 26)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, landscape ? 12 : 58)
+    }
+
+    // Collapsed: one small glass button (+ camera toggle beside it).
+    // Expanded: level/vehicle, live stats, pause/restart.
+    @ViewBuilder
+    private var topCluster: some View {
+        HStack(alignment: .top, spacing: 10) {
+            if topExpanded {
+                expandedPanel
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            } else {
+                roundButton(systemImage: "chevron.down",
+                            label: "a11y.expandTopBar") {
+                    withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                        topExpanded = true
+                    }
+                }
+                .transition(.opacity)
+            }
+            roundButton(systemImage: appState.cameraMode == .follow
+                            ? "scope" : "arrow.up.left.and.arrow.down.right",
+                        label: "a11y.cameraMode") {
+                appState.cameraMode = appState.cameraMode == .follow ? .fit : .follow
+                if appState.cameraMode == .follow { session.snapCamera() }
+            }
+        }
+    }
+
+    private var expandedPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: level.name)
+                        .font(.headline)
+                        .lineLimit(1)
+                    Text(verbatim: session.vehicle.label)
+                        .font(.caption)
+                        .opacity(0.75)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Button {
+                    withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                        topExpanded = false
+                    }
+                } label: {
+                    Image(systemName: "chevron.up")
+                        .font(.headline)
+                        .frame(width: 36, height: 36)
+                }
+                .buttonStyle(.glass)
+                .accessibilityLabel("a11y.collapseTopBar")
+            }
+            HStack(spacing: 18) {
+                hudStat(systemImage: "timer",
+                        value: Format.time(session.displayElapsed),
+                        label: "a11y.time")
+                hudStat(systemImage: "car.side.fill",
+                        value: String(session.displayCrashes), label: "a11y.crashes")
+                hudStat(systemImage: "gauge.with.dots.needle.67percent",
+                        value: String(session.displaySpeedKmh),
+                        label: "a11y.speed")
+            }
+            HStack(spacing: 10) {
+                panelButton(titleKey: "game.pause", systemImage: "pause.fill") {
+                    onPause()
+                }
+                panelButton(titleKey: "game.restart",
+                            systemImage: "arrow.counterclockwise") {
+                    onRestart()
+                }
+            }
+        }
+        .foregroundStyle(Theme.paint)
+        .padding(14)
+        .frame(width: 276)
+        .glassPanel(cornerRadius: 24)
+    }
+
+    private func roundButton(systemImage: String, label: LocalizedStringKey,
+                             action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.shared.uiTap()
+            action()
+        } label: {
+            Image(systemName: systemImage)
+                .font(.headline)
+                .foregroundStyle(Theme.paint)
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.glass)
+        .accessibilityLabel(label)
+    }
+
+    private func panelButton(titleKey: LocalizedStringKey, systemImage: String,
+                             action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.shared.uiTap()
+            action()
+        } label: {
+            Label(titleKey, systemImage: systemImage)
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 40)
+        }
+        .buttonStyle(.glass)
+    }
+
+    private func hudStat(systemImage: String, value: String,
+                         label: LocalizedStringKey) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: systemImage).font(.subheadline)
+            Text(verbatim: value)
+                .font(.headline.monospacedDigit())
+        }
+        .foregroundStyle(Theme.paint)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
+    }
+
+    @ViewBuilder
+    private var steeringControl: some View {
+        VStack(spacing: 8) {
+            switch appState.steeringMode {
+            case .wheel:
+                SteeringWheel(session: session, diameter: landscape ? 142 : 132)
+            case .buttons:
+                SteerButtons(session: session, buttonSize: landscape ? 72 : 68)
+            }
+            SteerIndicator(steer: session.displaySteer, maxSteer: session.maxSteer)
+                .frame(width: 132)
+        }
+    }
+
+    private var pedals: some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            PedalButton(titleKey: "game.brakeReverse", systemImage: "arrow.down.to.line",
+                        tint: Theme.danger, accessibilityLabel: "a11y.brakeReverse") {
+                session.brakeHeld = $0
+            }
+            PedalButton(titleKey: "game.gas", systemImage: "arrow.up.to.line",
+                        tint: Theme.go, accessibilityLabel: "a11y.gas") {
+                session.gasHeld = $0
+            }
         }
     }
 }

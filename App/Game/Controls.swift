@@ -3,32 +3,39 @@ import SwiftUI
 /// Press-and-hold surface: reports held state for as long as a finger is down.
 /// DragGesture(minimumDistance: 0) gives immediate touch-down/up without the
 /// delay or cancellation behaviour of Button for driving controls.
+/// simultaneousGesture so steering + pedals can be held by different fingers
+/// at once; @GestureState resets on gesture cancellation (system gesture,
+/// incoming call…) which onChange turns into a reliable release.
 struct HoldButton<Content: View>: View {
     var accessibilityLabel: LocalizedStringKey
     var onHeldChange: (Bool) -> Void
     @ViewBuilder var content: (Bool) -> Content
     @State private var held = false
+    @GestureState private var pressing = false
 
     var body: some View {
         content(held)
             .contentShape(.rect)
-            .gesture(
+            .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
+                    .updating($pressing) { _, state, _ in state = true }
                     .onChanged { _ in
                         if !held { held = true; onHeldChange(true) }
                     }
-                    .onEnded { _ in
-                        held = false
-                        onHeldChange(false)
-                    }
+                    .onEnded { _ in release() }
             )
-            .onDisappear {
-                if held { held = false; onHeldChange(false) }
+            .onChange(of: pressing) { _, isPressing in
+                if !isPressing { release() }
             }
+            .onDisappear { release() }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityLabel)
             .accessibilityHint("a11y.holdHint")
             .accessibilityAddTraits(.isButton)
+    }
+
+    private func release() {
+        if held { held = false; onHeldChange(false) }
     }
 }
 
@@ -39,6 +46,7 @@ struct SteeringWheel: View {
     @Bindable var session: GameSession
     var diameter: CGFloat = 148
     @State private var lastTouchAngle: Double?
+    @GestureState private var dragging = false
 
     var body: some View {
         ZStack {
@@ -70,8 +78,9 @@ struct SteeringWheel: View {
         .frame(width: diameter, height: diameter)
         .glassPanel(cornerRadius: diameter / 2, interactive: true)
         .contentShape(.circle)
-        .gesture(
+        .simultaneousGesture(
             DragGesture(minimumDistance: 0)
+                .updating($dragging) { _, state, _ in state = true }
                 .onChanged { value in
                     let centre = CGPoint(x: diameter / 2, y: diameter / 2)
                     let angle = atan2(value.location.y - centre.y,
@@ -87,11 +96,12 @@ struct SteeringWheel: View {
                     }
                     lastTouchAngle = angle
                 }
-                .onEnded { _ in
-                    lastTouchAngle = nil
-                    session.wheelDragging = false
-                }
+                .onEnded { _ in endDrag() }
         )
+        .onChange(of: dragging) { _, isDragging in
+            if !isDragging { endDrag() } // gesture cancelled by the system
+        }
+        .onDisappear { endDrag() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("a11y.steeringWheel")
         .accessibilityValue(String(format: String(localized: "a11y.steerDegrees"),
@@ -108,6 +118,13 @@ struct SteeringWheel: View {
                 break
             }
         }
+    }
+}
+
+extension SteeringWheel {
+    fileprivate func endDrag() {
+        lastTouchAngle = nil
+        session.wheelDragging = false
     }
 }
 
