@@ -397,7 +397,7 @@ final class AppState {
 
     func record(levelId: String, vehicleId: String) -> BestRecord? {
         ensureDeferredData()
-        records["\(levelId)|\(vehicleId)"]
+        return records["\(levelId)|\(vehicleId)"]
     }
 
     /// Store if better (more stars, then fewer crashes, then faster).
@@ -539,7 +539,7 @@ final class AppState {
 
     func editorDraft(for launch: EditorLaunch) -> EditorDraft? {
         ensureDeferredData()
-        editorDrafts[launch.draftKey]
+        return editorDrafts[launch.draftKey]
     }
 
     func saveEditorDraft(_ draft: EditorDraft, for launch: EditorLaunch) {
