@@ -3,16 +3,19 @@ import SwiftUI
 /// Racing-game style garage: horizontally snapping cards (centred),
 /// big sprite, spec sheet. Portrait cards stack vertically; landscape
 /// cards put the sprite left and specs/button right so nothing clips.
-/// Tapping a card (or its select button) makes it the current vehicle.
+/// One garage for every vehicle, grouped 普通车 / 大型车 by the
+/// segmented switch at the top; tapping a card (or its select
+/// button) makes it the current vehicle — and its class decides
+/// which campaign / random / custom world the home menu opens.
 struct GarageView: View {
     @Bindable var appState: AppState
-    var vehicleClass: VehicleClass = .car
-    private var vehicles: [Vehicle] { Vehicles.all(in: vehicleClass) }
-    private var selectedId: String { appState.vehicle(for: vehicleClass).id }
+    @State private var group: VehicleClass = .car
+    private var vehicles: [Vehicle] { Vehicles.all(in: group) }
+    private var selectedId: String { appState.vehicle.id }
     @State private var focusedId: String?
 
     var body: some View {
-        MenuScreen(titleKey: vehicleClass == .large ? "menu.largeGarage" : "menu.garage") {
+        MenuScreen(titleKey: "menu.garage") {
             GeometryReader { geo in
                 let landscape = geo.size.width > geo.size.height
                 // Card narrower than the screen with symmetric content
@@ -33,9 +36,10 @@ struct GarageView: View {
                 let chrome: CGFloat = 30 + 18 + 24
                 let cardHeight = landscape
                     ? max(180, geo.size.height - geo.safeAreaInsets.top
-                          - geo.safeAreaInsets.bottom - 86)
-                    : min(620, max(430, availH - chrome - 16))
+                          - geo.safeAreaInsets.bottom - 86 - 44)
+                    : min(620, max(400, availH - chrome - 16 - 52))
                 VStack(spacing: landscape ? 8 : 12) {
+                    groupSwitch
                     if !landscape {
                         Text("garage.hint")
                             .font(.subheadline)
@@ -64,7 +68,34 @@ struct GarageView: View {
                        alignment: .top)
             }
         }
-        .onAppear { focusedId = selectedId }
+        .onAppear {
+            group = appState.currentClass
+            focusedId = selectedId
+        }
+        .onChange(of: group) { _, newGroup in
+            // Land on the selected vehicle when its group opens,
+            // otherwise on that group's first card.
+            focusedId = appState.currentClass == newGroup
+                ? selectedId : vehicles.first?.id
+        }
+    }
+
+    /// 普通车 / 大型车 group switch. Switching only browses; the
+    /// world changes when a vehicle in the group is selected.
+    private var groupSwitch: some View {
+        Picker("garage.group", selection: Binding(
+            get: { group },
+            set: { newGroup in
+                if newGroup != group { Haptics.shared.buttonTap() }
+                group = newGroup
+            })) {
+            Text("garage.groupCar").tag(VehicleClass.car)
+            Text("garage.groupLarge").tag(VehicleClass.large)
+        }
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 420)
+        .padding(.horizontal, 22)
+        .frame(height: 36)
     }
 
     private var pageDots: some View {

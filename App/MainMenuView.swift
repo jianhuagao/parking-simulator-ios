@@ -3,7 +3,6 @@ import SwiftUI
 struct MainMenuView: View {
     @Bindable var appState: AppState
     @Environment(\.openURL) private var openURL
-    @State private var showEditorType = false
 
     var body: some View {
         ZStack {
@@ -31,18 +30,6 @@ struct MainMenuView: View {
             githubButtonRow
         }
         .toolbar(.hidden, for: .navigationBar)
-        .confirmationDialog("editor.chooseType", isPresented: $showEditorType,
-                            titleVisibility: .visible) {
-            Button("editor.typeCar") {
-                Haptics.shared.buttonTap()
-                go(.editor(.new(.car)))
-            }
-            Button("editor.typeLarge") {
-                Haptics.shared.buttonTap()
-                go(.editor(.new(.large)))
-            }
-            Button("common.cancel", role: .cancel) {}
-        }
         .task(id: appState.vehicle.id) {
             // Prewarm level thumbnails while the user sits on the home
             // screen: first entry into level select used to pay every
@@ -54,13 +41,14 @@ struct MainMenuView: View {
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
             ThumbnailCache.shared.prewarmSprites(vehicle: appState.vehicle)
-            ThumbnailCache.shared.prewarmSprites(
-                vehicle: appState.vehicle(for: .large))
-            for level in appState.builtinLevels + appState.largeLevels
-                + appState.sampleLevels + appState.customLevels {
+            let worldLevels = (appState.currentClass == .large
+                ? appState.largeLevels
+                : appState.builtinLevels + appState.sampleLevels)
+                + appState.customLevels(for: appState.currentClass)
+            for level in worldLevels {
                 guard !Task.isCancelled else { return }
                 ThumbnailCache.shared.render(
-                    level: level, vehicle: appState.vehicle(for: level.mapType))
+                    level: level, vehicle: appState.vehicle)
                 try? await Task.sleep(for: .milliseconds(16))
             }
         }
@@ -112,10 +100,26 @@ struct MainMenuView: View {
                 .font(.system(size: 54))
                 .foregroundStyle(Theme.accent)
                 .accessibilityHidden(true)
-            Text("app.title")
-                .font(.system(size: 44, weight: .black, design: .rounded))
-                .foregroundStyle(Theme.paint)
-                .multilineTextAlignment(.center)
+            HStack(alignment: .center, spacing: 10) {
+                Text("app.title")
+                    .font(.system(size: 44, weight: .black, design: .rounded))
+                    .foregroundStyle(Theme.paint)
+                    .multilineTextAlignment(.center)
+                if appState.currentClass == .large {
+                    // World badge: the selected vehicle is a large
+                    // one, so campaign/random/custom are the
+                    // large-vehicle set. Amber pill, same accent
+                    // language as the selected-vehicle chip.
+                    Label("menu.largeBadge", systemImage: "bus.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Theme.asphaltDeep)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(Theme.accent))
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .animation(.spring(duration: 0.35), value: appState.currentClass)
             Text("app.subtitle")
                 .font(.headline)
                 .foregroundStyle(Theme.paintDim)
@@ -126,7 +130,7 @@ struct MainMenuView: View {
     private var vehicleChip: some View {
         Button {
             Haptics.shared.buttonTap()
-            appState.path.append(.garage(.car))
+            appState.path.append(.garage)
         } label: {
             HStack(spacing: 14) {
                 CarSpriteView(vehicleId: appState.vehicle.id)
@@ -157,40 +161,43 @@ struct MainMenuView: View {
     }
 
     private var menuButtons: some View {
+        // Every entry follows the selected vehicle's class; the
+        // exam is car-only, so it simply isn't there in the large
+        // world (the stack closes up, nothing jumps sideways).
         VStack(spacing: 14) {
             MenuButton(titleKey: "menu.campaign",
                        systemImage: "flag.checkered", prominent: true, minHeight: 56) {
-                go(.levels(.car))
-            }
-            MenuButton(titleKey: "menu.largeMode",
-                       systemImage: "bus.fill", minHeight: 56) {
-                go(.levels(.large))
+                go(.levels)
             }
             MenuButton(titleKey: "menu.random",
                        systemImage: "dice.fill", minHeight: 56) {
                 appState.startRandomChallenge()
             }
-            MenuButton(titleKey: "menu.exam",
-                       systemImage: "checkmark.seal.fill", minHeight: 56) {
-                appState.startExam()
+            if appState.currentClass == .car {
+                MenuButton(titleKey: "menu.exam",
+                           systemImage: "checkmark.seal.fill", minHeight: 56) {
+                    appState.startExam()
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
             MenuButton(titleKey: "menu.custom",
                        systemImage: "square.and.pencil", minHeight: 56) {
-                go(.customLevels(.car))
+                go(.customLevels)
             }
             MenuButton(titleKey: "menu.editor",
                        systemImage: "hammer.fill", minHeight: 56) {
-                showEditorType = true
+                go(.editor(.new(appState.currentClass)))
             }
             MenuButton(titleKey: "menu.garage",
                        systemImage: "car.2.fill", minHeight: 56) {
-                go(.garage(.car))
+                go(.garage)
             }
             MenuButton(titleKey: "menu.settings",
                        systemImage: "gearshape.fill", minHeight: 56) {
                 go(.settings)
             }
         }
+        .animation(.spring(duration: 0.35), value: appState.currentClass)
     }
 
     private func go(_ route: Route) {

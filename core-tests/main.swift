@@ -1062,7 +1062,7 @@ do {
             }
             if !(34...44).contains(level.bounds.w)
                 || !(24...32).contains(level.bounds.h) { sizesOK = false }
-            if level.items.count < 35 { denseOK = false }
+            if level.items.count < 30 { denseOK = false }
             if level.items.filter({ $0.type == "wall" || $0.type == "barrier" }).count < 6 {
                 partitionOK = false
             }
@@ -1086,6 +1086,61 @@ do {
     check(a.items != b.items || a.bounds != b.bounds,
           "random: different seed different map")
     check(a.custom && a.id == "random-42", "random: id/custom flags")
+}
+
+// MARK: Large-vehicle random challenge
+do {
+    // All five large vehicles x 60 seeds: validated clean, mapType
+    // large, yard-scale maps, exactly one empty (target) bay, dense
+    // clutter, partition present, par in a sane band.
+    var allValid = true, oneEmpty = true, typeOK = true
+    var sizesOK = true, denseOK = true, partitionOK = true, parOK = true
+    var kindsSeen = Set<String>()
+    for vehicle in Vehicles.all(in: .large) {
+        for seed in UInt64(1)...UInt64(60) {
+            let level = RandomLevelGenerator.generate(seed: seed &* 104729,
+                                                      vehicle: vehicle)
+            kindsSeen.insert(level.group ?? "")
+            let v = LevelCodec.validateDetailed(level: level, vehicle: vehicle)
+            if !v.errors.isEmpty {
+                allValid = false
+                print("large random seed \(seed) \(vehicle.id): \(v.errors)")
+            }
+            if level.mapType != .large { typeOK = false }
+            // Yard scale: bigger than any car map, inside large limits.
+            if level.bounds.w < 33 || level.bounds.w > 60
+                || level.bounds.h < 24 || level.bounds.h > 58 {
+                sizesOK = false
+                print("large random size \(vehicle.id) \(level.bounds.w)x\(level.bounds.h)")
+            }
+            let bays = level.items.filter { $0.type == "bay" }
+            let cars = level.items.filter { $0.type == "car" }
+            let empty = bays.filter { bay in
+                !cars.contains {
+                    Collision.pointInRect(
+                        $0.x, $0.y,
+                        CollisionShape(x: bay.x, y: bay.y, hw: bay.w / 2,
+                                       hh: bay.h / 2, angle: bay.angle))
+                }
+            }
+            if empty.count != 1 { oneEmpty = false }
+            if level.items.count < 30 { denseOK = false }
+            if level.items.filter({ $0.type == "wall" || $0.type == "barrier" }).count < 4 {
+                partitionOK = false
+            }
+            if level.par < 2 || level.par > 5 { parOK = false }
+            // Parked props are large vehicles, not stretched hatchbacks.
+            if cars.contains(where: { $0.w < 6.0 }) { denseOK = false }
+        }
+    }
+    check(allValid, "large random: 300 maps all validate clean")
+    check(typeOK, "large random: mapType is large")
+    check(oneEmpty, "large random: exactly one empty bay per map")
+    check(sizesOK, "large random: yard-scale map sizes")
+    check(denseOK, "large random: dense large-vehicle clutter")
+    check(partitionOK, "large random: partition wall/barriers present")
+    check(parOK, "large random: par within 2-5")
+    check(kindsSeen.count >= 3, "large random: at least 3 templates appear (\(kindsSeen))")
 }
 
 

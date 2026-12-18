@@ -30,12 +30,12 @@ struct RootView: View {
     @ViewBuilder
     private func destination(_ route: Route) -> some View {
         switch route {
-        case .garage(let vehicleClass):
-            GarageView(appState: appState, vehicleClass: vehicleClass)
-        case .levels(let mapType):
-            LevelSelectView(appState: appState, mapType: mapType)
-        case .customLevels(let mapType):
-            CustomLevelsView(appState: appState, mapType: mapType)
+        case .garage:
+            GarageView(appState: appState)
+        case .levels:
+            LevelSelectView(appState: appState)
+        case .customLevels:
+            CustomLevelsView(appState: appState)
         case .settings:
             SettingsView(appState: appState)
         case .editor(let launch):

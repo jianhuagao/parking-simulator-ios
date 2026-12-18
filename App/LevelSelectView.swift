@@ -4,8 +4,10 @@ import SwiftUI
 /// currently selected vehicle, plus sample levels and the custom entry.
 struct LevelSelectView: View {
     @Bindable var appState: AppState
-    var mapType: VehicleClass = .car
-    private var vehicle: Vehicle { appState.vehicle(for: mapType) }
+    /// Follows the selected vehicle: pick a bus in the garage and
+    /// this grid becomes the large-vehicle campaign.
+    private var mapType: VehicleClass { appState.currentClass }
+    private var vehicle: Vehicle { appState.vehicle }
     private var campaignLevels: [Level] {
         (mapType == .large ? appState.largeLevels : appState.builtinLevels)
     }
@@ -13,7 +15,7 @@ struct LevelSelectView: View {
     private let columns = [GridItem(.adaptive(minimum: 168, maximum: 260), spacing: 16)]
 
     var body: some View {
-        MenuScreen(titleKey: mapType == .large ? "menu.largeMode" : "menu.campaign") {
+        MenuScreen(titleKey: "menu.campaign") {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     vehicleBanner
@@ -35,7 +37,7 @@ struct LevelSelectView: View {
     private var vehicleBanner: some View {
         Button {
             Haptics.shared.buttonTap()
-            appState.path.append(.garage(mapType))
+            appState.path.append(.garage)
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "car.fill").foregroundStyle(Theme.accent)
@@ -98,7 +100,7 @@ struct LevelSelectView: View {
     private var customEntry: some View {
         MenuButton(titleKey: "menu.custom", subtitleKey: "levels.customSubtitle",
                    systemImage: "square.and.pencil") {
-            appState.path.append(.customLevels(mapType))
+            appState.path.append(.customLevels)
         }
     }
 }

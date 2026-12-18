@@ -25,6 +25,11 @@ import Foundation
 /// - Every candidate is run through `LevelCodec.validateDetailed`;
 ///   generation retries with derived seeds until a map passes with no
 ///   hard errors, with a plain partitioned lot as a safety net.
+/// - Large vehicles get the same partitioned design at yard scale:
+///   map, bays, gap, aisle and clutter all derive from the vehicle's
+///   real dimensions (a 12 m bus needs a ~14 m aisle to swing into a
+///   bay), parked props are buses/trucks, and containers / loading
+///   platforms join the clutter. Car generation is unchanged.
 public enum RandomLevelGenerator {
 
     public enum Kind: String, Sendable, CaseIterable {
@@ -78,6 +83,7 @@ public enum RandomLevelGenerator {
         let bayDepth: Double   // perpendicular bay depth (along heading)
         let parallelLength: Double // parallel bay length (along heading)
         let parallelWidth: Double  // parallel bay width (across heading)
+        var large: Bool { vehicle.vehicleClass == .large }
 
         init(rng: SplitMix64, vehicle: Vehicle) {
             self.rng = rng
@@ -121,14 +127,28 @@ public enum RandomLevelGenerator {
                                 "#2e7d32", "#6a1b9a", "#ef6c00", "#00838f",
                                 "#5d4037", "#455a64", "#ad1457", "#283593"]
 
+        /// Parked-vehicle size for bay/clutter props: cars keep the
+        /// original random sizes; large maps park real buses/trucks
+        /// from the large pool that fit the bay.
+        mutating func parkedSize(maxLength: Double, carLenHi: Double = 5.0) -> (len: Double, wid: Double) {
+            if large {
+                let pool = Vehicles.all(in: .large)
+                    .filter { $0.length <= maxLength }
+                let v = pool.isEmpty ? Vehicles.all(in: .large)[0] : pick(pool)
+                return (min(v.length, maxLength), v.width)
+            }
+            return (rand(4.15, carLenHi), rand(1.76, 1.95))
+        }
+
         /// One perpendicular bay (paint + optionally a parked car).
         /// `heading` is the parked car's nose direction (into the bay).
         mutating func perpendicularBay(x: Double, y: Double, heading: Double,
                                        occupied: Bool) {
             add("bay", x: x, y: y, w: bayDepth, h: bayWidth, angle: heading)
             if occupied {
-                let len = min(bayDepth - 0.45, rand(4.15, 5.0))
-                let wid = min(bayWidth - 0.55, rand(1.76, 1.95))
+                let size = parkedSize(maxLength: bayDepth - 0.45)
+                let len = min(bayDepth - 0.45, size.len)
+                let wid = min(bayWidth - 0.55, size.wid)
                 let along = rand(-0.12, 0.12), across = rand(-0.1, 0.1)
                 add("car",
                     x: x + along * cos(heading) - across * sin(heading),
@@ -144,8 +164,9 @@ public enum RandomLevelGenerator {
             add("bay", x: x, y: y, w: parallelLength, h: parallelWidth,
                 angle: heading)
             if occupied {
-                let len = min(parallelLength - 0.7, rand(4.15, 5.05))
-                let wid = min(parallelWidth - 0.5, rand(1.76, 1.95))
+                let size = parkedSize(maxLength: parallelLength - 0.7, carLenHi: 5.05)
+                let len = min(parallelLength - 0.7, size.len)
+                let wid = min(parallelWidth - 0.5, size.wid)
                 let along = rand(-0.25, 0.25), across = rand(-0.08, 0.08)
                 add("car",
                     x: x + along * cos(heading) - across * sin(heading),
@@ -181,7 +202,7 @@ public enum RandomLevelGenerator {
                             keepClear: [CollisionShape],
                             clearance: Double = 0.55,
                             color: String? = nil) -> Bool {
-            for _ in 0..<40 {
+            for _ in 0..<(large ? 90 : 40) {
                 let x = rand(zone.x + 0.8, zone.x + zone.w - 0.8)
                 let y = rand(zone.y + 0.8, zone.y + zone.h - 0.8)
                 let cand = CollisionShape(x: x, y: y,
@@ -242,10 +263,37 @@ public enum RandomLevelGenerator {
     private static func partitioned(_ b: inout Builder, seed: UInt64,
                                     kind: Kind) -> Level {
         let vehicle = b.vehicle
-        let mapW = b.rand(vehicle.length > 5.1 ? 38 : 34, 44)
-        let mapH = b.rand(24, 32)
-        // Target side gets the bigger share; start side stays a yard.
-        let partX = min(mapW - 19, max(13, mapW - b.rand(19, 24)))
+        let mapW: Double
+        let mapH: Double
+        let partX: Double
+        if b.large {
+            // Yard scale: east side = bay depth + a real turning
+            // aisle (a 12 m bus sweeps ~12.5 m at the front corner,
+            // so the aisle in front of the bays is ~1.15x length);
+            // west side is a manoeuvring yard a bus-length deep.
+            let aisleW = max(vehicle.length * 1.15, vehicle.length + 2.2)
+            let eastW = b.bayDepth + aisleW + b.rand(1, 4)
+            let westW = vehicle.length + b.rand(9, 14)
+            mapW = westW + eastW
+            partX = westW
+            switch kind {
+            case .perpendicularLot:
+                mapH = max(b.rand(30, 38), vehicle.length * 2.7)
+            case .parallelStreet:
+                // Three parallel bays of bus length stack tall.
+                mapH = 3 * b.parallelLength + b.rand(6, 12)
+            case .coneSlalom:
+                mapH = b.bayDepth + aisleW + b.rand(10, 16)
+            case .mixedL:
+                mapH = max(b.bayDepth + aisleW + b.rand(8, 14),
+                           vehicle.length * 2.7)
+            }
+        } else {
+            mapW = b.rand(vehicle.length > 5.1 ? 38 : 34, 44)
+            mapH = b.rand(24, 32)
+            // Target side gets the bigger share; start side a yard.
+            partX = min(mapW - 19, max(13, mapW - b.rand(19, 24)))
+        }
         let gapW = vehicle.width + 3.4 - 1.1 * b.tightness + b.rand(0, 0.5)
         let aisleHalf = (vehicle.length + 2.6) / 2
 
@@ -329,8 +377,13 @@ public enum RandomLevelGenerator {
         }
 
         // --- Start on the west side, facing the gap ---
-        let startX = b.rand(4.5, max(5.5, partX - vehicle.length / 2 - 2))
-        let startY = b.rand(4, mapH - 4)
+        let startX = b.large
+            ? b.rand(vehicle.length / 2 + 1.5,
+                     partX - vehicle.length / 2 - 2.5)
+            : b.rand(4.5, max(5.5, partX - vehicle.length / 2 - 2))
+        let startY = b.large
+            ? b.rand(vehicle.length / 2 + 1, mapH - vehicle.length / 2 - 1)
+            : b.rand(4, mapH - 4)
         let startAngle = atan2(gapCy - startY, partX - startX)
             + b.rand(-0.25, 0.25)
         let start = StartPose(x: startX, y: startY, angle: startAngle)
@@ -340,9 +393,10 @@ public enum RandomLevelGenerator {
                      gapTop: gapCy - gapW / 2, gapBottom: gapCy + gapW / 2)
 
         // --- Reachability corridor, kept clear of all clutter ---
+        let mouth = b.large ? vehicle.length / 2 + 1 : 3.5
         let waypoints = [Vec2(x: start.x, y: start.y),
-                         Vec2(x: partX - 3.5, y: gapCy),
-                         Vec2(x: partX + 3.5, y: gapCy),
+                         Vec2(x: partX - mouth, y: gapCy),
+                         Vec2(x: partX + mouth, y: gapCy),
                          Vec2(x: approach.x, y: gapCy),
                          approach,
                          Vec2(x: t.x, y: t.y)]
@@ -374,13 +428,15 @@ public enum RandomLevelGenerator {
 
         let par = 2 + (b.tightness > 0.45 ? 1 : 0)
             + (b.tightness > 0.8 || kind == .parallelStreet ? 1 : 0)
+            + (b.large && vehicle.length > 10 ? 1 : 0)
         return Level(
             id: "random-\(seed)", name: "随机挑战",
             description: description(for: kind), par: par,
             bounds: Bounds(x: 0, y: 0, w: mapW, h: mapH),
             start: start, target: target,
             items: b.items, background: b.pick(backgrounds), custom: true,
-            difficulty: "Random", group: kind.groupTag)
+            difficulty: "Random", group: kind.groupTag,
+            mapType: vehicle.vehicleClass)
     }
 
     /// Wall chunks (with occasional barrier accents) above and below
@@ -391,13 +447,15 @@ public enum RandomLevelGenerator {
         for (y0, y1) in [(0.0, gapTop), (gapBottom, mapH)] {
             var y = y0
             while y < y1 - 0.3 {
-                let len = min(b.rand(3, 6), y1 - y)
+                let len = min(b.large ? b.rand(5, 9) : b.rand(3, 6), y1 - y)
                 if b.chance(0.22) {
                     b.add("barrier", x: partX, y: y + len / 2,
-                          w: len, h: 0.35, angle: .pi / 2, color: "#f9a825")
+                          w: len, h: b.large ? 0.45 : 0.35,
+                          angle: .pi / 2, color: "#f9a825")
                 } else {
                     b.add("wall", x: partX, y: y + len / 2,
-                          w: len, h: 0.4, angle: .pi / 2, color: "#7a7d82")
+                          w: len, h: b.large ? 0.5 : 0.4,
+                          angle: .pi / 2, color: "#7a7d82")
                 }
                 y += len
             }
@@ -415,14 +473,16 @@ public enum RandomLevelGenerator {
                                 coneLines: Bool) {
         let t = b.tightness
         // Extra parked cars at odd angles.
-        let cars = dense ? b.randInt(5, 7 + Int(t * 3)) : b.randInt(1, 3)
+        let cars = dense ? b.randInt(5, 7 + Int(t * 3)) + (b.large ? 2 : 0) : b.randInt(1, 3)
         for _ in 0..<cars {
             let angle: Double = b.pick([0.0, Double.pi / 2, Double.pi / 4, -Double.pi / 4,
                                 Double.pi / 6, -Double.pi / 6, Double.pi / 3, -Double.pi / 3])
                 + b.rand(-0.08, 0.08)
-            b.place("car", w: b.rand(4.15, 5.05), h: b.rand(1.76, 1.95),
+            let size = b.parkedSize(maxLength: 12.5, carLenHi: 5.05)
+            b.place("car", w: size.len, h: size.wid,
                     angle: angle, zone: zone, keepClear: corridor,
-                    clearance: 0.45, color: b.pick(Builder.carColors))
+                    clearance: b.large ? 0.7 : 0.45,
+                    color: b.pick(Builder.carColors))
         }
         // Cone clusters (short lines / arcs) and, for the slalom kind,
         // two staggered cone lines across the target side.
@@ -445,18 +505,18 @@ public enum RandomLevelGenerator {
                         b.add("cone", x: x, y: y + b.rand(-0.3, 0.3),
                               w: 0.5, h: 0.5, angle: 0, color: "#e65100")
                     }
-                    x += b.rand(3.6, 4.6)
+                    x += b.large ? b.rand(7, 9) : b.rand(3.6, 4.6)
                 }
             }
         }
-        let clusters = dense ? b.randInt(3, 5) : b.randInt(1, 2)
+        let clusters = dense ? b.randInt(3, 5) + (b.large ? 1 : 0) : b.randInt(1, 2)
         for _ in 0..<clusters {
             let cx = b.rand(zone.x + 2, zone.x + zone.w - 2)
             let cy = b.rand(zone.y + 2, zone.y + zone.h - 2)
             let dir = b.rand(0, Double.pi)
             let n = b.randInt(3, 6)
             for i in 0..<n {
-                let off = (Double(i) - Double(n - 1) / 2) * b.rand(1.1, 1.7)
+                let off = (Double(i) - Double(n - 1) / 2) * (b.large ? b.rand(2.0, 3.0) : b.rand(1.1, 1.7))
                 let x = cx + off * cos(dir), y = cy + off * sin(dir)
                 let cand = CollisionShape(x: x, y: y, hw: 0.75, hh: 0.75,
                                           angle: 0)
@@ -474,25 +534,35 @@ public enum RandomLevelGenerator {
             }
         }
         // Barriers, short walls, trees, posts, hedges, curbs, islands.
-        let mixes: [(String, Int)] = dense
+        var mixes: [(String, Int)] = dense
             ? [("barrier", b.randInt(5, 8)), ("wall", b.randInt(3, 5)),
                ("tree", b.randInt(2, 4)), ("post", b.randInt(4, 7)),
                ("hedge", b.randInt(2, 4)), ("curb", b.randInt(1, 3)),
                ("island", b.randInt(1, 2))]
             : [("barrier", b.randInt(1, 3)), ("tree", b.randInt(0, 2)),
                ("post", b.randInt(1, 3)), ("hedge", b.randInt(0, 2))]
+        if b.large && dense {
+            // Yard furniture only a large map has room for.
+            mixes += [("container", b.randInt(1, 3)),
+                      ("platform", b.randInt(0, 1)),
+                      ("shelf", b.randInt(0, 2))]
+        }
         for (type, count) in mixes {
             let def = ItemDefs.all[type]!
             for _ in 0..<count {
-                let w = type == "wall" ? b.rand(2.5, 5)
-                    : type == "barrier" ? b.rand(1.8, 3.2)
-                    : def.w * b.rand(0.85, 1.25)
+                let w = type == "wall" ? (b.large ? b.rand(5, 10) : b.rand(2.5, 5))
+                    : type == "barrier" ? (b.large ? b.rand(3.5, 6) : b.rand(1.8, 3.2))
+                    : def.w * b.rand(0.85, 1.25) * (b.large ? 1.6 : 1)
                 let angle: Double = (type == "tree" || type == "post")
                     ? 0 : b.pick([0.0, Double.pi / 2, Double.pi / 4,
                                   -Double.pi / 4, Double.pi / 6,
                                   -Double.pi / 6]) + b.rand(-0.06, 0.06)
-                b.place(type, w: w, h: def.h, angle: angle, zone: zone,
-                        keepClear: corridor, clearance: 0.5)
+                b.place(type, w: w,
+                        h: def.h * (b.large && type != "container"
+                                    && type != "platform" ? 1.4 : 1),
+                        angle: angle, zone: zone,
+                        keepClear: corridor,
+                        clearance: b.large ? 0.8 : 0.5)
             }
         }
     }
@@ -544,7 +614,13 @@ public enum RandomLevelGenerator {
     /// validation (should not happen; kept as a safety net).
     private static func fallback(seed: UInt64, vehicle: Vehicle) -> Level {
         var b = Builder(rng: SplitMix64(seed: seed), vehicle: vehicle)
-        let mapW = 40.0, mapH = 28.0, partX = 16.0, gapCy = 14.0
+        let mapW = b.large
+            ? vehicle.length + 11 + b.bayDepth
+                + max(vehicle.length * 1.15, vehicle.length + 2.2) + 2
+            : 40.0
+        let mapH = b.large ? max(34, vehicle.length * 2.8) : 28.0
+        let partX = b.large ? vehicle.length + 11 : 16.0
+        let gapCy = mapH / 2
         let n = max(5, Int((mapH - 2) / b.bayWidth))
         let span = Double(n) * b.bayWidth
         let y0 = (mapH - span) / 2 + b.bayWidth / 2
@@ -554,17 +630,20 @@ public enum RandomLevelGenerator {
                                y: y0 + Double(i) * b.bayWidth, heading: 0,
                                occupied: i != targetIndex)
         }
+        let gapHalf = b.large ? (vehicle.width + 3.2) / 2 : 2.5
         addPartition(&b, partX: partX, mapH: mapH,
-                     gapTop: gapCy - 2.5, gapBottom: gapCy + 2.5)
+                     gapTop: gapCy - gapHalf, gapBottom: gapCy + gapHalf)
         let t = (x: mapW - b.bayDepth / 2 - 0.2,
                  y: y0 + Double(targetIndex) * b.bayWidth)
         return Level(
             id: "random-\(seed)", name: "随机挑战",
             description: description(for: .perpendicularLot), par: 2,
             bounds: Bounds(x: 0, y: 0, w: mapW, h: mapH),
-            start: StartPose(x: 7, y: gapCy, angle: 0),
+            start: StartPose(x: b.large ? vehicle.length / 2 + 3 : 7,
+                             y: gapCy, angle: 0),
             target: b.targetForPerpendicular(x: t.x, y: t.y, heading: 0),
             items: b.items, background: backgrounds[0], custom: true,
-            difficulty: "Random", group: Kind.perpendicularLot.groupTag)
+            difficulty: "Random", group: Kind.perpendicularLot.groupTag,
+            mapType: vehicle.vehicleClass)
     }
 }

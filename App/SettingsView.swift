@@ -109,28 +109,12 @@ struct SettingsView: View {
                 } else {
                     Button {
                         Haptics.shared.buttonTap()
-                        appState.path.append(.garage(.car))
+                        appState.path.append(.garage)
                     } label: {
                         HStack {
                             Label("menu.currentVehicle", systemImage: "car.fill")
                             Spacer()
                             Text(verbatim: appState.vehicle.label)
-                                .foregroundStyle(.secondary)
-                            Image(systemName: "chevron.forward")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .contentShape(.rect)
-                    }
-                    .foregroundStyle(.primary)
-                    Button {
-                        Haptics.shared.buttonTap()
-                        appState.path.append(.garage(.large))
-                    } label: {
-                        HStack {
-                            Label("menu.largeMode", systemImage: "bus.fill")
-                            Spacer()
-                            Text(verbatim: appState.vehicle(for: .large).label)
                                 .foregroundStyle(.secondary)
                             Image(systemName: "chevron.forward")
                                 .font(.caption.weight(.semibold))

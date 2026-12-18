@@ -3154,6 +3154,57 @@
         }
       }
     },
+    "garage.group": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vehicle group"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "车型分组"
+          }
+        }
+      }
+    },
+    "garage.groupCar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cars"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "普通车"
+          }
+        }
+      }
+    },
+    "garage.groupLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large Vehicles"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大型车"
+          }
+        }
+      }
+    },
     "garage.hint": {
       "extractionState": "manual",
       "localizations": {
@@ -3608,6 +3659,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "10 real-size vehicles"
+          }
+        }
+      }
+    },
+    "menu.largeBadge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大型车"
           }
         }
       }

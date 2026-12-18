@@ -44,9 +44,13 @@ enum LevelSource: String, Hashable {
 }
 
 enum Route: Hashable {
-    case garage(VehicleClass)
-    case levels(VehicleClass)
-    case customLevels(VehicleClass)
+    // Garage / campaign / custom library take no class argument:
+    // they follow the currently selected vehicle ("the vehicle
+    // decides the world"), so switching vehicle in the garage
+    // re-skins the screens underneath it too.
+    case garage
+    case levels
+    case customLevels
     case settings
     case game(source: LevelSource, levelId: String)
     case editor(EditorLaunch)
@@ -75,11 +79,12 @@ final class AppState {
     var path: [Route] = []
 
     // Settings (persisted)
-    var selectedVehicleId: String { didSet { defaults.set(selectedVehicleId, forKey: Keys.vehicle) } }
-    /// Large-vehicle garage selection, kept apart from the car one so
-    /// entering large mode never disturbs the car setup (and vice versa).
-    var selectedLargeVehicleId: String {
-        didSet { defaults.set(selectedLargeVehicleId, forKey: Keys.largeVehicle) }
+    /// The one selected vehicle, car or large: its class decides
+    /// which campaign / random / custom / editor world the home
+    /// menu opens. Persisted under a single key (migrated from the
+    /// old per-class pair in init).
+    var selectedVehicleId: String {
+        didSet { defaults.set(selectedVehicleId, forKey: Keys.selectedVehicle) }
     }
     var steeringMode: SteeringMode { didSet { defaults.set(steeringMode.rawValue, forKey: Keys.steering) } }
     var hapticsEnabled: Bool {
@@ -156,6 +161,8 @@ final class AppState {
     private let defaults = UserDefaults.standard
 
     private enum Keys {
+        static let selectedVehicle = "parksim.selectedVehicleId"
+        /// Legacy per-class selection keys, read once for migration.
         static let vehicle = "parksim.vehicleId"
         static let largeVehicle = "parksim.largeVehicleId"
         static let steering = "parksim.steeringMode"
@@ -178,9 +185,28 @@ final class AppState {
 
     init() {
         let d = UserDefaults.standard
-        selectedVehicleId = d.string(forKey: Keys.vehicle) ?? Vehicles.defaultId
-        selectedLargeVehicleId = d.string(forKey: Keys.largeVehicle)
-            ?? Vehicles.defaultLargeId
+        // Unified selection migration: the old build kept a car id
+        // and a large-vehicle id side by side. The unified key wins
+        // when present; otherwise a stored large selection with no
+        // stored car selection means the user was living in the
+        // large world, and a stored car selection (the old home
+        // default) wins when both exist. Legacy keys are removed
+        // after migrating so only one key remains.
+        if let unified = d.string(forKey: Keys.selectedVehicle),
+           Vehicles.exists(unified) {
+            selectedVehicleId = unified
+        } else if let legacyCar = d.string(forKey: Keys.vehicle),
+                  Vehicles.exists(legacyCar) {
+            selectedVehicleId = legacyCar
+        } else if let legacyLarge = d.string(forKey: Keys.largeVehicle),
+                  Vehicles.exists(legacyLarge) {
+            selectedVehicleId = legacyLarge
+        } else {
+            selectedVehicleId = Vehicles.defaultId
+        }
+        d.set(selectedVehicleId, forKey: Keys.selectedVehicle)
+        d.removeObject(forKey: Keys.vehicle)
+        d.removeObject(forKey: Keys.largeVehicle)
         steeringMode = SteeringMode(rawValue: d.string(forKey: Keys.steering) ?? "") ?? .wheel
         hapticsEnabled = d.object(forKey: Keys.haptics) as? Bool ?? true
         // Button haptics used to be an on/off switch: migrate off -> .off,
@@ -216,23 +242,24 @@ final class AppState {
         Haptics.shared.buttonLevel = buttonHapticsLevel
     }
 
-    /// Currently selected car (home chip, settings, random, exam).
+    /// The selected vehicle (any class). Its class is the current
+    /// world: campaign, random, custom and editor all follow it.
     var vehicle: Vehicle {
-        Vehicles.selected(id: selectedVehicleId, in: .car)
+        Vehicles.byId(selectedVehicleId)
     }
-    /// Selected vehicle for a map family — the only way game/editor
-    /// code should resolve a vehicle, so classes cannot leak.
+    /// Class of the selected vehicle — which world is active.
+    var currentClass: VehicleClass { vehicle.vehicleClass }
+    /// Vehicle to drive a map of `mapType`: the selected vehicle
+    /// when it belongs to that family; otherwise that family's
+    /// reference vehicle (editor copies / thumbnails of the other
+    /// family's levels), so classes still cannot leak into a game.
     func vehicle(for mapType: VehicleClass) -> Vehicle {
-        mapType == .large
-            ? Vehicles.selected(id: selectedLargeVehicleId, in: .large)
-            : vehicle
+        vehicle.vehicleClass == mapType
+            ? vehicle
+            : Vehicles.byId(mapType.referenceVehicleId)
     }
     func selectVehicle(_ vehicle: Vehicle) {
-        if vehicle.vehicleClass == .large {
-            selectedLargeVehicleId = vehicle.id
-        } else {
-            selectedVehicleId = vehicle.id
-        }
+        selectedVehicleId = vehicle.id
     }
     func customLevels(for mapType: VehicleClass) -> [Level] {
         customLevels.filter { $0.mapType == mapType }

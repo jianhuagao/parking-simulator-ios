@@ -6,9 +6,11 @@ import UniformTypeIdentifiers
 /// (file / pasted JSON), export via share sheet, duplicate, delete, play.
 struct CustomLevelsView: View {
     @Bindable var appState: AppState
-    var mapType: VehicleClass = .car
+    /// Library follows the selected vehicle's class; imports still
+    /// land in their own family's library by file mapType.
+    private var mapType: VehicleClass { appState.currentClass }
     private var levels: [Level] { appState.customLevels(for: mapType) }
-    private var vehicle: Vehicle { appState.vehicle(for: mapType) }
+    private var vehicle: Vehicle { appState.vehicle }
     @State private var showImporter = false
     @State private var showPaste = false
     @State private var pasteText = ""
@@ -19,7 +21,7 @@ struct CustomLevelsView: View {
     private let columns = [GridItem(.adaptive(minimum: 168, maximum: 260), spacing: 16)]
 
     var body: some View {
-        MenuScreen(titleKey: mapType == .large ? "menu.largeCustom" : "menu.custom") {
+        MenuScreen(titleKey: "menu.custom") {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     importButtons

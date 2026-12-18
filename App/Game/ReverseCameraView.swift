@@ -5,8 +5,8 @@ import SwiftUI
 // projection of the same SceneSnapshot the top-down renderer uses —
 // ground paint, bays, targets and obstacles behind the car are mapped
 // through a virtual camera just inside the rear bumper (height
-// 1.22 m, 0.35 m ahead of the bumper face, pitched down 42 degrees,
-// ~78 degree horizontal FOV, mirrored like a real rear camera so the
+// 1.22 m, 0.35 m ahead of the bumper face, pitched down 40 degrees,
+// ~90 degree horizontal FOV, mirrored like a real rear camera so the
 // car's left
 // stays on the left of the screen). Obstacles are extruded to a
 // per-type height with shaded side faces, so distance and position
@@ -219,25 +219,36 @@ enum ReverseCameraRenderer {
 
         /// Calibrated reverse camera: just inside the bumper face
         /// (like a real camera above the plate, bumper protruding
-        /// behind it), height 1.22 m, pitch 42°, focal 0.62*width
-        /// (~78° horizontal FOV). The bottom edge of the picture is
-        /// ground ~0.14 m behind the bumper, the bumper's own top
-        /// edge crosses at ~84% of the height, and the 3.1 m guide
-        /// bar still lands near the top — visual contact is contact.
+        /// behind it), height 1.22 m, pitch 40°, focal 0.50*width
+        /// (~90° horizontal / ~59° vertical FOV). Pitch, focal and
+        /// cy were solved together from three anchors, following
+        /// the FMVSS 111 rear-visibility zone (must cover ground
+        /// out to 6.1 m behind the bumper): the bottom edge is
+        /// ground ~0.14 m behind the bumper, the bumper's top edge
+        /// crosses at ~86% of the height (visual contact is
+        /// contact), and the top edge reaches ground ~7.5 m behind
+        /// — a bit past the 6.1 m standard row without wasting
+        /// half the picture on far yard (the previous 95° setup
+        /// reached ~15 m). The 0.7/1.7/3.1 m guide bars sit at
+        /// 67%/39%/20% of the height.
         static let reverse = VirtualCamera(
             camL: 0, camD: -0.35, height: 1.22, yaw: 0,
-            pitch: 42.0 * Double.pi / 180, focalScale: 0.62,
-            cyFraction: 0.47, minDepth: 0.10, kind: .reverse)
+            pitch: 40.0 * Double.pi / 180, focalScale: 0.50,
+            cyFraction: 0.53, minDepth: 0.10, kind: .reverse)
 
         /// Large-vehicle rear camera: mounted high on the bus/truck
-        /// rear (~2.4 m), pitched steeper so the bumper edge and the
-        /// first metres behind still read true.
+        /// rear (~2.4 m), pitch 45.5°, focal 0.486*width (~92° /
+        /// ~61° FOV), solved from the same three anchors scaled
+        /// up: bottom edge ~0.25 m behind, rear-face top edge at
+        /// ~90% of the height, top edge reaching ground ~8.5 m
+        /// behind. The 1.0/2.6/5.0 m guide bars sit at
+        /// 73%/41%/17% of the height.
         static func reverse(vehicle: Vehicle) -> VirtualCamera {
             guard vehicle.vehicleClass == .large else { return .reverse }
             return VirtualCamera(
                 camL: 0, camD: -0.35, height: 2.4, yaw: 0,
-                pitch: 50.0 * Double.pi / 180, focalScale: 0.62,
-                cyFraction: 0.47, minDepth: 0.10, kind: .reverse)
+                pitch: 45.5 * Double.pi / 180, focalScale: 0.486,
+                cyFraction: 0.50, minDepth: 0.10, kind: .reverse)
         }
 
         /// Side mirror at the real mirror position: just outside the
@@ -431,16 +442,16 @@ enum ReverseCameraRenderer {
         // World-fixed aggregate speckle: gives the ground motion parallax.
         let step = 0.55
         var speckles = Path()
-        var gy = (camY / step).rounded(.down) * step - 10
-        while gy < camY + 10 {
-            var gx = (camX / step).rounded(.down) * step - 10
-            while gx < camX + 10 {
+        var gy = (camY / step).rounded(.down) * step - 16
+        while gy < camY + 16 {
+            var gx = (camX / step).rounded(.down) * step - 16
+            while gx < camX + 16 {
                 let h = hash(gx, gy)
                 if h > 0.4 {
                     let point = carFrame(Vec2(x: gx + h * step * 0.6,
                                               y: gy + (1 - h) * step * 0.6))
                     let rel = depthLat(point.l, point.d)
-                    if rel.depth > 0.25, rel.depth < 10, abs(rel.lat) < 8 {
+                    if rel.depth > 0.25, rel.depth < 16, abs(rel.lat) < 13 {
                         let depth = cam(point.l, point.d, 0).z
                         let r = max(0.6, 1.5 / depth * width / 340)
                         let sx = cx + focal * rel.lat / depth
@@ -456,16 +467,16 @@ enum ReverseCameraRenderer {
         context.fill(speckles, with: .color(.white.opacity(0.09)))
         // Darker aggregate flecks mixed in (two-tone asphalt).
         var darkSpeckles = Path()
-        gy = (camY / step).rounded(.down) * step - 10
-        while gy < camY + 10 {
-            var gx = (camX / step).rounded(.down) * step - 10
-            while gx < camX + 10 {
+        gy = (camY / step).rounded(.down) * step - 16
+        while gy < camY + 16 {
+            var gx = (camX / step).rounded(.down) * step - 16
+            while gx < camX + 16 {
                 let h = hash(gx * 1.7 + 3.1, gy * 1.7)
                 if h > 0.55 {
                     let point = carFrame(Vec2(x: gx + (1 - h) * step * 0.6,
                                               y: gy + h * step * 0.6))
                     let rel = depthLat(point.l, point.d)
-                    if rel.depth > 0.25, rel.depth < 10, abs(rel.lat) < 8 {
+                    if rel.depth > 0.25, rel.depth < 16, abs(rel.lat) < 13 {
                         let depth = cam(point.l, point.d, 0).z
                         let r = max(0.6, 1.5 / depth * width / 340)
                         let sx = cx + focal * rel.lat / depth
@@ -483,17 +494,17 @@ enum ReverseCameraRenderer {
         // Concrete expansion joints every 3 m (world-fixed): strong
         // motion parallax and a real sense of metres passing.
         let joint = 3.0
-        var jx = (camX / joint).rounded(.down) * joint - 12
-        while jx < camX + 12 {
-            let a = carFrame(Vec2(x: jx, y: camY - 12))
-            let bpt = carFrame(Vec2(x: jx, y: camY + 12))
+        var jx = (camX / joint).rounded(.down) * joint - 18
+        while jx < camX + 18 {
+            let a = carFrame(Vec2(x: jx, y: camY - 18))
+            let bpt = carFrame(Vec2(x: jx, y: camY + 18))
             groundLine(a, bpt, width: 0.035, .black.opacity(0.16))
             jx += joint
         }
-        var jy = (camY / joint).rounded(.down) * joint - 12
-        while jy < camY + 12 {
-            let a = carFrame(Vec2(x: camX - 12, y: jy))
-            let bpt = carFrame(Vec2(x: camX + 12, y: jy))
+        var jy = (camY / joint).rounded(.down) * joint - 18
+        while jy < camY + 18 {
+            let a = carFrame(Vec2(x: camX - 18, y: jy))
+            let bpt = carFrame(Vec2(x: camX + 18, y: jy))
             groundLine(a, bpt, width: 0.035, .black.opacity(0.16))
             jy += joint
         }
@@ -505,7 +516,7 @@ enum ReverseCameraRenderer {
             if let ix = item.x, let iy = item.y {
                 let c = carFrame(Vec2(x: ix, y: iy))
                 let rel = depthLat(c.l, c.d)
-                if rel.depth < -8 || rel.depth > 14 || abs(rel.lat) > 13 { continue }
+                if rel.depth < -8 || rel.depth > 20 || abs(rel.lat) > 18 { continue }
             }
             switch item.type {
             case "rect":
@@ -550,7 +561,7 @@ enum ReverseCameraRenderer {
             let corners = footprint(bay)
             let centre = carFrame(Vec2(x: bay.x, y: bay.y))
             let rel = depthLat(centre.l, centre.d)
-            guard rel.depth > -6, rel.depth < 13, abs(rel.lat) < 11 else { continue }
+            guard rel.depth > -6, rel.depth < 19, abs(rel.lat) < 16 else { continue }
             let color = (RGB.hex(bay.color)
                          ?? RGB(r: 0.95, g: 0.94, b: 0.90)).color(0.85)
             groundLine(corners[0], corners[3], width: 0.12, color)
@@ -584,7 +595,7 @@ enum ReverseCameraRenderer {
             if obstacle.type == "bound", !s.level.custom { continue }
             let centre = carFrame(Vec2(x: obstacle.x, y: obstacle.y))
             let rel = depthLat(centre.l, centre.d)
-            guard rel.depth > -3.5, rel.depth < 12.5, abs(rel.lat) < 11 else { continue }
+            guard rel.depth > -3.5, rel.depth < 18, abs(rel.lat) < 16 else { continue }
             drawList.append((obstacle, centre.l, centre.d, rel.lat, rel.depth))
         }
         // All in-range obstacles, far to near (painter's order).
@@ -662,11 +673,15 @@ enum ReverseCameraRenderer {
         // physically touching the car. Drawn after guides/obstacles,
         // it occludes their bases exactly like the real bumper does.
         let halfW = s.vehicle.width / 2
+        // Bus/truck rear faces are tall: drawing the face to 1.4 m
+        // keeps its top edge in frame (~90% height) as the contact
+        // reference; cars keep the 0.6 m bumper.
+        let bumperTop = s.vehicle.vehicleClass == .large ? 1.4 : 0.6
         fill([(-halfW, 0, 0), (halfW, 0, 0),
-              (halfW, 0, 0.6), (-halfW, 0, 0.6)],
+              (halfW, 0, bumperTop), (-halfW, 0, bumperTop)],
              Color(red: 0.07, green: 0.08, blue: 0.09).opacity(0.96))
-        fill([(-halfW, 0, 0.55), (halfW, 0, 0.55),
-              (halfW, 0, 0.6), (-halfW, 0, 0.6)],
+        fill([(-halfW, 0, bumperTop - 0.05), (halfW, 0, bumperTop - 0.05),
+              (halfW, 0, bumperTop), (-halfW, 0, bumperTop)],
              .white.opacity(0.16))
 
         // Extreme close-up wash: something within 0.15 m behind the
@@ -1087,7 +1102,7 @@ enum ReverseCameraRenderer {
                                            angle: s.carAngle, vehicle: vehicle)
         let large = vehicle.vehicleClass == .large
         let step = 0.08
-        let samples = large ? 72 : 42 // 5.76 m / 3.36 m of guide
+        let samples = large ? 84 : 60 // 6.72 m / 4.8 m of guide, filling the view
         var left: [(l: Double, d: Double)] = []
         var right: [(l: Double, d: Double)] = []
         for _ in 0...samples {
