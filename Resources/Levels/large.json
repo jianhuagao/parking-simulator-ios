@@ -95,7 +95,7 @@
     "id": "large-coach-station-7",
     "type": "car",
     "x": 56.6,
-    "y": 9.9,
+    "y": 9.4,
     "w": 12.0,
     "h": 2.55,
     "angle": 1.5707963267948966,
@@ -105,7 +105,7 @@
     "id": "large-coach-station-8",
     "type": "car",
     "x": 63.4,
-    "y": 9.9,
+    "y": 9.4,
     "w": 12.0,
     "h": 2.55,
     "angle": -1.5707963267948966,
@@ -124,8 +124,8 @@
    {
     "id": "large-coach-station-10",
     "type": "post",
-    "x": 61.79,
-    "y": 15.8,
+    "x": 62.14,
+    "y": 15.35,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
@@ -134,8 +134,8 @@
    {
     "id": "large-coach-station-11",
     "type": "container",
-    "x": 40,
-    "y": 29,
+    "x": 36,
+    "y": 33,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
@@ -144,8 +144,8 @@
    {
     "id": "large-coach-station-12",
     "type": "container",
-    "x": 52.4,
-    "y": 29,
+    "x": 48.4,
+    "y": 33,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
@@ -154,8 +154,8 @@
    {
     "id": "large-coach-station-13",
     "type": "car",
-    "x": 72,
-    "y": 31,
+    "x": 76,
+    "y": 34,
     "w": 9.6,
     "h": 2.55,
     "angle": 1.5707963267948966,
@@ -266,7 +266,7 @@
    "x": 56,
    "y": 43,
    "w": 13,
-   "h": 3.3,
+   "h": 3.4,
    "angle": 1.5707963267948966,
    "headings": [
     -1.5707963267948966
@@ -289,20 +289,20 @@
    {
     "id": "large-dock-reverse-20",
     "type": "bay",
-    "x": 49.4,
+    "x": 49.2,
     "y": 43,
     "w": 13,
-    "h": 3.3,
+    "h": 3.4,
     "angle": 1.5707963267948966,
     "color": "#f2efe6"
    },
    {
     "id": "large-dock-reverse-21",
     "type": "bay",
-    "x": 52.7,
+    "x": 52.6,
     "y": 43,
     "w": 13,
-    "h": 3.3,
+    "h": 3.4,
     "angle": 1.5707963267948966,
     "color": "#f2efe6"
    },
@@ -312,34 +312,34 @@
     "x": 56,
     "y": 43,
     "w": 13,
-    "h": 3.3,
+    "h": 3.4,
     "angle": 1.5707963267948966,
     "color": "#f2efe6"
    },
    {
     "id": "large-dock-reverse-23",
     "type": "bay",
-    "x": 59.3,
+    "x": 59.4,
     "y": 43,
     "w": 13,
-    "h": 3.3,
+    "h": 3.4,
     "angle": 1.5707963267948966,
     "color": "#f2efe6"
    },
    {
     "id": "large-dock-reverse-24",
     "type": "bay",
-    "x": 62.6,
+    "x": 62.8,
     "y": 43,
     "w": 13,
-    "h": 3.3,
+    "h": 3.4,
     "angle": 1.5707963267948966,
     "color": "#f2efe6"
    },
    {
     "id": "large-dock-reverse-25",
     "type": "car",
-    "x": 49.4,
+    "x": 49.2,
     "y": 43.4,
     "w": 9.6,
     "h": 2.55,
@@ -349,8 +349,8 @@
    {
     "id": "large-dock-reverse-26",
     "type": "car",
-    "x": 52.7,
-    "y": 40.9,
+    "x": 52.6,
+    "y": 41.4,
     "w": 9.6,
     "h": 2.55,
     "angle": -1.5707963267948966,
@@ -359,8 +359,8 @@
    {
     "id": "large-dock-reverse-27",
     "type": "car",
-    "x": 59.3,
-    "y": 40.9,
+    "x": 59.4,
+    "y": 41.4,
     "w": 9.6,
     "h": 2.55,
     "angle": 1.5707963267948966,
@@ -369,7 +369,7 @@
    {
     "id": "large-dock-reverse-28",
     "type": "car",
-    "x": 62.6,
+    "x": 62.8,
     "y": 43.4,
     "w": 9.6,
     "h": 2.55,
@@ -379,8 +379,8 @@
    {
     "id": "large-dock-reverse-29",
     "type": "post",
-    "x": 57.79,
-    "y": 36.2,
+    "x": 58.19,
+    "y": 36.65,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
@@ -389,8 +389,8 @@
    {
     "id": "large-dock-reverse-30",
     "type": "container",
-    "x": 37,
-    "y": 24,
+    "x": 33,
+    "y": 20,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
@@ -399,8 +399,8 @@
    {
     "id": "large-dock-reverse-31",
     "type": "container",
-    "x": 49.4,
-    "y": 24,
+    "x": 45.4,
+    "y": 20,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
@@ -502,7 +502,7 @@
  {
   "id": "large-bus-stop",
   "name": "大巴侧方进站",
-  "description": "站台空位只比车长多 4 米，前后大巴贴紧，对面还有停放车辆压缩街道。整车进框。",
+  "description": "站台空位只比车长多 6 米，前后大巴贴紧，对面还有停放车辆压缩街道。整车进框。",
   "par": 2,
   "difficulty": "Medium",
   "group": "large",
@@ -519,9 +519,9 @@
   },
   "target": {
    "x": 60,
-   "y": 5,
-   "w": 15.8,
-   "h": 3.4,
+   "y": 6,
+   "w": 18,
+   "h": 5.2,
    "angle": 0.0,
    "headings": [
     0.0
@@ -534,7 +534,7 @@
     "id": "large-bus-stop-38",
     "type": "curb",
     "x": 50,
-    "y": 1.2,
+    "y": 2.6,
     "w": 100,
     "h": 0.5,
     "angle": 0,
@@ -543,8 +543,8 @@
    {
     "id": "large-bus-stop-39",
     "type": "car",
-    "x": 46,
-    "y": 5,
+    "x": 44,
+    "y": 6,
     "w": 12.0,
     "h": 2.55,
     "angle": 0.0,
@@ -553,8 +553,8 @@
    {
     "id": "large-bus-stop-40",
     "type": "car",
-    "x": 74,
-    "y": 5,
+    "x": 76,
+    "y": 6,
     "w": 12.0,
     "h": 2.55,
     "angle": 3.141592653589793,
@@ -562,46 +562,26 @@
    },
    {
     "id": "large-bus-stop-41",
-    "type": "post",
-    "x": 52,
-    "y": 12.5,
-    "w": 0.4,
-    "h": 0.4,
-    "angle": 0,
-    "color": "#ffca28"
-   },
-   {
-    "id": "large-bus-stop-42",
-    "type": "post",
-    "x": 68,
-    "y": 12.5,
-    "w": 0.4,
-    "h": 0.4,
-    "angle": 0,
-    "color": "#ffca28"
-   },
-   {
-    "id": "large-bus-stop-43",
     "type": "car",
-    "x": 48,
-    "y": 18,
+    "x": 40,
+    "y": 22,
     "w": 12.0,
     "h": 2.55,
     "angle": 0.0,
     "color": "#a5d6a7"
    },
    {
-    "id": "large-bus-stop-44",
+    "id": "large-bus-stop-42",
     "type": "car",
-    "x": 61,
-    "y": 18,
+    "x": 54,
+    "y": 22,
     "w": 12.0,
     "h": 2.55,
     "angle": 0.0,
     "color": "#ce93d8"
    },
    {
-    "id": "large-bus-stop-45",
+    "id": "large-bus-stop-43",
     "type": "island",
     "x": 50,
     "y": 26,
@@ -611,7 +591,7 @@
     "color": "#5f8a43"
    },
    {
-    "id": "large-bus-stop-46",
+    "id": "large-bus-stop-44",
     "type": "cone",
     "x": 24,
     "y": 20,
@@ -621,7 +601,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-bus-stop-47",
+    "id": "large-bus-stop-45",
     "type": "cone",
     "x": 32,
     "y": 20,
@@ -631,7 +611,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-bus-stop-48",
+    "id": "large-bus-stop-46",
     "type": "cone",
     "x": 40,
     "y": 20,
@@ -648,7 +628,7 @@
    {
     "type": "label",
     "x": 60,
-    "y": 9.2,
+    "y": 10.6,
     "text": "公交站",
     "color": "#f5b83d"
    },
@@ -657,11 +637,11 @@
     "pts": [
      [
       50,
-      8.6
+      9.8
      ],
      [
       70,
-      8.6
+      9.8
      ]
     ],
     "color": "#f2efe6",
@@ -672,7 +652,7 @@
  {
   "id": "large-logistics-row",
   "name": "物流园车位排",
-  "description": "货车间距只有 3.35 米，对面集装箱把通道压到 13 米，倒车入库要分步平移。",
+  "description": "货车间距只有 3.35 米，对面集装箱压缩摆头空间，倒车入库要慢慢修正角度。",
   "par": 2,
   "difficulty": "Hard",
   "group": "large",
@@ -703,9 +683,29 @@
   },
   "items": [
    {
-    "id": "large-logistics-row-49",
+    "id": "large-logistics-row-47",
     "type": "bay",
     "x": 46.6,
+    "y": 9,
+    "w": 13,
+    "h": 3.35,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-48",
+    "type": "car",
+    "x": 46.6,
+    "y": 9.6,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#cfd8dc"
+   },
+   {
+    "id": "large-logistics-row-49",
+    "type": "bay",
+    "x": 49.95,
     "y": 9,
     "w": 13,
     "h": 3.35,
@@ -715,17 +715,17 @@
    {
     "id": "large-logistics-row-50",
     "type": "car",
-    "x": 46.6,
+    "x": 49.95,
     "y": 9.6,
     "w": 9.6,
     "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#cfd8dc"
+    "angle": 1.5707963267948966,
+    "color": "#ffe0b2"
    },
    {
     "id": "large-logistics-row-51",
     "type": "bay",
-    "x": 49.95,
+    "x": 53.3,
     "y": 9,
     "w": 13,
     "h": 3.35,
@@ -735,17 +735,17 @@
    {
     "id": "large-logistics-row-52",
     "type": "car",
-    "x": 49.95,
+    "x": 53.3,
     "y": 9.6,
     "w": 9.6,
     "h": 2.55,
-    "angle": 1.5707963267948966,
-    "color": "#ffe0b2"
+    "angle": -1.5707963267948966,
+    "color": "#c8e6c9"
    },
    {
     "id": "large-logistics-row-53",
     "type": "bay",
-    "x": 53.3,
+    "x": 56.65,
     "y": 9,
     "w": 13,
     "h": 3.35,
@@ -755,35 +755,15 @@
    {
     "id": "large-logistics-row-54",
     "type": "car",
-    "x": 53.3,
-    "y": 9.6,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#c8e6c9"
-   },
-   {
-    "id": "large-logistics-row-55",
-    "type": "bay",
     "x": 56.65,
-    "y": 9,
-    "w": 13,
-    "h": 3.35,
-    "angle": -1.5707963267948966,
-    "color": "#f2efe6"
-   },
-   {
-    "id": "large-logistics-row-56",
-    "type": "car",
-    "x": 56.65,
-    "y": 10.9,
+    "y": 9.9,
     "w": 9.6,
     "h": 2.55,
     "angle": 1.5707963267948966,
     "color": "#cfd8dc"
    },
    {
-    "id": "large-logistics-row-57",
+    "id": "large-logistics-row-55",
     "type": "bay",
     "x": 60,
     "y": 9,
@@ -793,9 +773,29 @@
     "color": "#f2efe6"
    },
    {
-    "id": "large-logistics-row-58",
+    "id": "large-logistics-row-56",
     "type": "bay",
     "x": 63.35,
+    "y": 9,
+    "w": 13,
+    "h": 3.35,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-57",
+    "type": "car",
+    "x": 63.35,
+    "y": 9.9,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#c8e6c9"
+   },
+   {
+    "id": "large-logistics-row-58",
+    "type": "bay",
+    "x": 66.7,
     "y": 9,
     "w": 13,
     "h": 3.35,
@@ -805,17 +805,17 @@
    {
     "id": "large-logistics-row-59",
     "type": "car",
-    "x": 63.35,
-    "y": 10.9,
+    "x": 66.7,
+    "y": 9.6,
     "w": 9.6,
     "h": 2.55,
-    "angle": 1.5707963267948966,
-    "color": "#c8e6c9"
+    "angle": -1.5707963267948966,
+    "color": "#cfd8dc"
    },
    {
     "id": "large-logistics-row-60",
     "type": "bay",
-    "x": 66.7,
+    "x": 70.05,
     "y": 9,
     "w": 13,
     "h": 3.35,
@@ -825,17 +825,17 @@
    {
     "id": "large-logistics-row-61",
     "type": "car",
-    "x": 66.7,
+    "x": 70.05,
     "y": 9.6,
     "w": 9.6,
     "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#cfd8dc"
+    "angle": 1.5707963267948966,
+    "color": "#ffe0b2"
    },
    {
     "id": "large-logistics-row-62",
     "type": "bay",
-    "x": 70.05,
+    "x": 73.4,
     "y": 9,
     "w": 13,
     "h": 3.35,
@@ -845,26 +845,6 @@
    {
     "id": "large-logistics-row-63",
     "type": "car",
-    "x": 70.05,
-    "y": 9.6,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": 1.5707963267948966,
-    "color": "#ffe0b2"
-   },
-   {
-    "id": "large-logistics-row-64",
-    "type": "bay",
-    "x": 73.4,
-    "y": 9,
-    "w": 13,
-    "h": 3.35,
-    "angle": -1.5707963267948966,
-    "color": "#f2efe6"
-   },
-   {
-    "id": "large-logistics-row-65",
-    "type": "car",
     "x": 73.4,
     "y": 9.6,
     "w": 9.6,
@@ -873,47 +853,47 @@
     "color": "#c8e6c9"
    },
    {
-    "id": "large-logistics-row-66",
+    "id": "large-logistics-row-64",
     "type": "post",
-    "x": 61.79,
-    "y": 15.8,
+    "x": 62.14,
+    "y": 15.35,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
     "color": "#ffca28"
    },
    {
-    "id": "large-logistics-row-67",
+    "id": "large-logistics-row-65",
     "type": "container",
-    "x": 41,
-    "y": 30,
+    "x": 37,
+    "y": 34,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
     "color": "#1565c0"
    },
    {
-    "id": "large-logistics-row-68",
+    "id": "large-logistics-row-66",
     "type": "container",
-    "x": 53.4,
-    "y": 30,
+    "x": 49.4,
+    "y": 34,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
     "color": "#ef6c00"
    },
    {
-    "id": "large-logistics-row-69",
+    "id": "large-logistics-row-67",
     "type": "container",
-    "x": 74,
-    "y": 30,
+    "x": 78,
+    "y": 34,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
     "color": "#2e7d32"
    },
    {
-    "id": "large-logistics-row-70",
+    "id": "large-logistics-row-68",
     "type": "cone",
     "x": 16,
     "y": 22,
@@ -923,7 +903,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-logistics-row-71",
+    "id": "large-logistics-row-69",
     "type": "cone",
     "x": 22,
     "y": 22,
@@ -968,7 +948,7 @@
    "x": 9,
    "y": 34,
    "w": 13,
-   "h": 3.4,
+   "h": 3.5,
    "angle": 3.141592653589793,
    "headings": [
     0.0
@@ -979,7 +959,7 @@
   },
   "items": [
    {
-    "id": "large-alley-turn-72",
+    "id": "large-alley-turn-70",
     "type": "wall",
     "x": 42,
     "y": 6,
@@ -989,17 +969,17 @@
     "color": "#7a7d82"
    },
    {
-    "id": "large-alley-turn-73",
+    "id": "large-alley-turn-71",
     "type": "wall",
     "x": 20,
-    "y": 20,
+    "y": 16,
     "w": 40,
     "h": 1.2,
     "angle": 0.0,
     "color": "#7a7d82"
    },
    {
-    "id": "large-alley-turn-74",
+    "id": "large-alley-turn-72",
     "type": "container",
     "x": 74,
     "y": 24,
@@ -1009,7 +989,7 @@
     "color": "#2e7d32"
    },
    {
-    "id": "large-alley-turn-75",
+    "id": "large-alley-turn-73",
     "type": "container",
     "x": 74,
     "y": 28.5,
@@ -1019,7 +999,7 @@
     "color": "#ef6c00"
    },
    {
-    "id": "large-alley-turn-76",
+    "id": "large-alley-turn-74",
     "type": "container",
     "x": 12,
     "y": 47,
@@ -1029,77 +1009,77 @@
     "color": "#6a1b9a"
    },
    {
+    "id": "large-alley-turn-75",
+    "type": "bay",
+    "x": 9,
+    "y": 30.5,
+    "w": 13,
+    "h": 3.5,
+    "angle": 3.141592653589793,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-alley-turn-76",
+    "type": "bay",
+    "x": 9,
+    "y": 34,
+    "w": 13,
+    "h": 3.5,
+    "angle": 3.141592653589793,
+    "color": "#f2efe6"
+   },
+   {
     "id": "large-alley-turn-77",
     "type": "bay",
     "x": 9,
-    "y": 30.6,
+    "y": 37.5,
     "w": 13,
-    "h": 3.4,
+    "h": 3.5,
     "angle": 3.141592653589793,
     "color": "#f2efe6"
    },
    {
     "id": "large-alley-turn-78",
-    "type": "bay",
-    "x": 9,
-    "y": 34,
-    "w": 13,
-    "h": 3.4,
-    "angle": 3.141592653589793,
-    "color": "#f2efe6"
-   },
-   {
-    "id": "large-alley-turn-79",
-    "type": "bay",
-    "x": 9,
-    "y": 37.4,
-    "w": 13,
-    "h": 3.4,
-    "angle": 3.141592653589793,
-    "color": "#f2efe6"
-   },
-   {
-    "id": "large-alley-turn-80",
     "type": "car",
-    "x": 10,
-    "y": 30.6,
+    "x": 9.4,
+    "y": 30.5,
     "w": 12.0,
     "h": 2.55,
     "angle": 3.141592653589793,
     "color": "#90caf9"
    },
    {
-    "id": "large-alley-turn-81",
+    "id": "large-alley-turn-79",
     "type": "car",
-    "x": 10,
-    "y": 37.4,
+    "x": 9.4,
+    "y": 37.5,
     "w": 12.0,
     "h": 2.55,
     "angle": 0.0,
     "color": "#ffcc80"
    },
    {
-    "id": "large-alley-turn-82",
+    "id": "large-alley-turn-80",
     "type": "post",
-    "x": 15.8,
-    "y": 35.79,
+    "x": 15.35,
+    "y": 36.19,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
     "color": "#ffca28"
    },
    {
-    "id": "large-alley-turn-83",
+    "id": "large-alley-turn-81",
     "type": "container",
-    "x": 30,
-    "y": 28,
+    "x": 34,
+    "y": 24,
     "w": 12.2,
     "h": 2.44,
     "angle": 1.5707963267948966,
     "color": "#1565c0"
    },
    {
-    "id": "large-alley-turn-84",
+    "id": "large-alley-turn-82",
     "type": "cone",
     "x": 44,
     "y": 40,
@@ -1109,7 +1089,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-alley-turn-85",
+    "id": "large-alley-turn-83",
     "type": "cone",
     "x": 52,
     "y": 40,
@@ -1119,7 +1099,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-alley-turn-86",
+    "id": "large-alley-turn-84",
     "type": "cone",
     "x": 60,
     "y": 40,
@@ -1129,7 +1109,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-alley-turn-87",
+    "id": "large-alley-turn-85",
     "type": "tree",
     "x": 80,
     "y": 44,
@@ -1155,7 +1135,7 @@
  {
   "id": "large-warehouse-door",
   "name": "仓库卷帘门",
-  "description": "倒车穿过 3.6 米宽的卷帘门，库内货架只留 4 米宽的口袋，对面货车压缩摆头。",
+  "description": "倒车穿过 5.6 米宽的卷帘门，库内货架只留 6 米宽的口袋，对面货车压缩摆头。",
   "par": 2,
   "difficulty": "Hard",
   "group": "large",
@@ -1172,8 +1152,8 @@
   },
   "target": {
    "x": 60,
-   "y": 8.5,
-   "w": 13,
+   "y": 7.5,
+   "w": 13.8,
    "h": 3.4,
    "angle": -1.5707963267948966,
    "headings": [
@@ -1185,67 +1165,67 @@
   },
   "items": [
    {
-    "id": "large-warehouse-door-88",
+    "id": "large-warehouse-door-86",
     "type": "wall",
-    "x": 29.1,
+    "x": 28.6,
     "y": 16,
-    "w": 58.2,
+    "w": 57.2,
     "h": 0.6,
     "angle": 0.0,
     "color": "#7a7d82"
+   },
+   {
+    "id": "large-warehouse-door-87",
+    "type": "wall",
+    "x": 77.4,
+    "y": 16,
+    "w": 29.4,
+    "h": 0.6,
+    "angle": 0.0,
+    "color": "#7a7d82"
+   },
+   {
+    "id": "large-warehouse-door-88",
+    "type": "post",
+    "x": 57.2,
+    "y": 16,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
    },
    {
     "id": "large-warehouse-door-89",
-    "type": "wall",
-    "x": 76.9,
+    "type": "post",
+    "x": 62.8,
     "y": 16,
-    "w": 30.2,
-    "h": 0.6,
-    "angle": 0.0,
-    "color": "#7a7d82"
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
    },
    {
     "id": "large-warehouse-door-90",
-    "type": "post",
-    "x": 58.2,
-    "y": 16,
-    "w": 0.4,
-    "h": 0.4,
-    "angle": 0,
-    "color": "#ffca28"
+    "type": "shelf",
+    "x": 56.4,
+    "y": 7.5,
+    "w": 13.8,
+    "h": 1.2,
+    "angle": 1.5707963267948966,
+    "color": "#ef6c00"
    },
    {
     "id": "large-warehouse-door-91",
-    "type": "post",
-    "x": 61.8,
-    "y": 16,
-    "w": 0.4,
-    "h": 0.4,
-    "angle": 0,
-    "color": "#ffca28"
+    "type": "shelf",
+    "x": 63.6,
+    "y": 7.5,
+    "w": 13.8,
+    "h": 1.2,
+    "angle": 1.5707963267948966,
+    "color": "#ef6c00"
    },
    {
     "id": "large-warehouse-door-92",
-    "type": "shelf",
-    "x": 57.4,
-    "y": 8,
-    "w": 13,
-    "h": 1.2,
-    "angle": 1.5707963267948966,
-    "color": "#ef6c00"
-   },
-   {
-    "id": "large-warehouse-door-93",
-    "type": "shelf",
-    "x": 62.6,
-    "y": 8,
-    "w": 13,
-    "h": 1.2,
-    "angle": 1.5707963267948966,
-    "color": "#ef6c00"
-   },
-   {
-    "id": "large-warehouse-door-94",
     "type": "shelf",
     "x": 20,
     "y": 6,
@@ -1255,7 +1235,7 @@
     "color": "#ef6c00"
    },
    {
-    "id": "large-warehouse-door-95",
+    "id": "large-warehouse-door-93",
     "type": "shelf",
     "x": 20,
     "y": 10,
@@ -1265,50 +1245,50 @@
     "color": "#ef6c00"
    },
    {
-    "id": "large-warehouse-door-96",
+    "id": "large-warehouse-door-94",
     "type": "car",
-    "x": 54,
-    "y": 34,
+    "x": 50,
+    "y": 38,
     "w": 9.6,
     "h": 2.55,
     "angle": 0.0,
     "color": "#cfd8dc"
    },
    {
-    "id": "large-warehouse-door-97",
+    "id": "large-warehouse-door-95",
     "type": "container",
-    "x": 78,
-    "y": 30,
+    "x": 82,
+    "y": 34,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
     "color": "#1565c0"
    },
    {
+    "id": "large-warehouse-door-96",
+    "type": "cone",
+    "x": 24,
+    "y": 30,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-warehouse-door-97",
+    "type": "cone",
+    "x": 32,
+    "y": 30,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
     "id": "large-warehouse-door-98",
     "type": "cone",
-    "x": 30,
-    "y": 26,
-    "w": 0.5,
-    "h": 0.5,
-    "angle": 0,
-    "color": "#e65100"
-   },
-   {
-    "id": "large-warehouse-door-99",
-    "type": "cone",
-    "x": 38,
-    "y": 26,
-    "w": 0.5,
-    "h": 0.5,
-    "angle": 0,
-    "color": "#e65100"
-   },
-   {
-    "id": "large-warehouse-door-100",
-    "type": "cone",
-    "x": 46,
-    "y": 26,
+    "x": 40,
+    "y": 30,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
@@ -1323,7 +1303,7 @@
     "type": "rect",
     "x": 60,
     "y": 16,
-    "w": 3.6,
+    "w": 5.6,
     "h": 0.8,
     "angle": 0.0,
     "fill": "#b0bec5"
@@ -1370,7 +1350,7 @@
   },
   "items": [
    {
-    "id": "large-diagonal-45-101",
+    "id": "large-diagonal-45-99",
     "type": "bay",
     "x": 57.2,
     "y": 10.2,
@@ -1380,17 +1360,17 @@
     "color": "#f2efe6"
    },
    {
-    "id": "large-diagonal-45-102",
+    "id": "large-diagonal-45-100",
     "type": "car",
-    "x": 56.900000000000006,
-    "y": 10.5,
+    "x": 57.0,
+    "y": 10.399999999999999,
     "w": 12.0,
     "h": 2.55,
     "angle": -0.7853981633974483,
     "color": "#90caf9"
    },
    {
-    "id": "large-diagonal-45-103",
+    "id": "large-diagonal-45-101",
     "type": "bay",
     "x": 59.6,
     "y": 12.6,
@@ -1400,17 +1380,17 @@
     "color": "#f2efe6"
    },
    {
-    "id": "large-diagonal-45-104",
+    "id": "large-diagonal-45-102",
     "type": "car",
-    "x": 58.96,
-    "y": 13.24,
+    "x": 59.32,
+    "y": 12.879999999999999,
     "w": 12.0,
     "h": 2.55,
     "angle": -0.7853981633974483,
     "color": "#a5d6a7"
    },
    {
-    "id": "large-diagonal-45-105",
+    "id": "large-diagonal-45-103",
     "type": "bay",
     "x": 62.0,
     "y": 15.0,
@@ -1420,7 +1400,7 @@
     "color": "#f2efe6"
    },
    {
-    "id": "large-diagonal-45-106",
+    "id": "large-diagonal-45-104",
     "type": "bay",
     "x": 64.4,
     "y": 17.4,
@@ -1430,17 +1410,17 @@
     "color": "#f2efe6"
    },
    {
-    "id": "large-diagonal-45-107",
+    "id": "large-diagonal-45-105",
     "type": "car",
-    "x": 63.760000000000005,
-    "y": 18.04,
+    "x": 64.12,
+    "y": 17.68,
     "w": 12.0,
     "h": 2.55,
     "angle": -0.7853981633974483,
     "color": "#ffcc80"
    },
    {
-    "id": "large-diagonal-45-108",
+    "id": "large-diagonal-45-106",
     "type": "bay",
     "x": 66.8,
     "y": 19.8,
@@ -1450,37 +1430,37 @@
     "color": "#f2efe6"
    },
    {
-    "id": "large-diagonal-45-109",
+    "id": "large-diagonal-45-107",
     "type": "car",
-    "x": 66.5,
-    "y": 20.1,
+    "x": 66.6,
+    "y": 20.0,
     "w": 12.0,
     "h": 2.55,
     "angle": -0.7853981633974483,
     "color": "#ce93d8"
    },
    {
-    "id": "large-diagonal-45-110",
+    "id": "large-diagonal-45-108",
     "type": "post",
-    "x": 58.5,
-    "y": 21.1,
+    "x": 58.81,
+    "y": 21.22,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
     "color": "#ffca28"
    },
    {
-    "id": "large-diagonal-45-111",
+    "id": "large-diagonal-45-109",
     "type": "container",
-    "x": 46,
-    "y": 34,
+    "x": 42,
+    "y": 38,
     "w": 12.2,
     "h": 2.44,
     "angle": -0.7853981633974483,
     "color": "#1565c0"
    },
    {
-    "id": "large-diagonal-45-112",
+    "id": "large-diagonal-45-110",
     "type": "container",
     "x": 66,
     "y": 44,
@@ -1490,7 +1470,7 @@
     "color": "#2e7d32"
    },
    {
-    "id": "large-diagonal-45-113",
+    "id": "large-diagonal-45-111",
     "type": "cone",
     "x": 24,
     "y": 44,
@@ -1500,7 +1480,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-diagonal-45-114",
+    "id": "large-diagonal-45-112",
     "type": "cone",
     "x": 32,
     "y": 44,
@@ -1510,7 +1490,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-diagonal-45-115",
+    "id": "large-diagonal-45-113",
     "type": "cone",
     "x": 40,
     "y": 44,
@@ -1520,7 +1500,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-diagonal-45-116",
+    "id": "large-diagonal-45-114",
     "type": "island",
     "x": 40,
     "y": 52,
@@ -1546,7 +1526,7 @@
  {
   "id": "large-container-yard",
   "name": "集装箱堆场",
-  "description": "穿过集装箱堆场，挤进东侧两辆大巴之间的车位，对面箱墙只留 11 米通道。",
+  "description": "穿过集装箱堆场，挤进东侧两辆大巴之间的车位，对面箱墙压缩摆头空间。",
   "par": 2,
   "difficulty": "Hard",
   "group": "large",
@@ -1577,7 +1557,7 @@
   },
   "items": [
    {
-    "id": "large-container-yard-117",
+    "id": "large-container-yard-115",
     "type": "container",
     "x": 24,
     "y": 12,
@@ -1587,7 +1567,7 @@
     "color": "#1565c0"
    },
    {
-    "id": "large-container-yard-118",
+    "id": "large-container-yard-116",
     "type": "container",
     "x": 38,
     "y": 12,
@@ -1597,7 +1577,7 @@
     "color": "#2e7d32"
    },
    {
-    "id": "large-container-yard-119",
+    "id": "large-container-yard-117",
     "type": "container",
     "x": 52,
     "y": 12,
@@ -1607,7 +1587,7 @@
     "color": "#ef6c00"
    },
    {
-    "id": "large-container-yard-120",
+    "id": "large-container-yard-118",
     "type": "container",
     "x": 38,
     "y": 34,
@@ -1617,7 +1597,7 @@
     "color": "#6a1b9a"
    },
    {
-    "id": "large-container-yard-121",
+    "id": "large-container-yard-119",
     "type": "container",
     "x": 52,
     "y": 34,
@@ -1627,7 +1607,7 @@
     "color": "#00838f"
    },
    {
-    "id": "large-container-yard-122",
+    "id": "large-container-yard-120",
     "type": "bay",
     "x": 86.7,
     "y": 12,
@@ -1637,7 +1617,7 @@
     "color": "#f2efe6"
    },
    {
-    "id": "large-container-yard-123",
+    "id": "large-container-yard-121",
     "type": "bay",
     "x": 90,
     "y": 12,
@@ -1647,7 +1627,7 @@
     "color": "#f2efe6"
    },
    {
-    "id": "large-container-yard-124",
+    "id": "large-container-yard-122",
     "type": "bay",
     "x": 93.3,
     "y": 12,
@@ -1657,57 +1637,57 @@
     "color": "#f2efe6"
    },
    {
-    "id": "large-container-yard-125",
+    "id": "large-container-yard-123",
     "type": "car",
     "x": 86.7,
-    "y": 12.9,
+    "y": 12.4,
     "w": 12.0,
     "h": 2.55,
     "angle": 1.5707963267948966,
     "color": "#90caf9"
    },
    {
-    "id": "large-container-yard-126",
+    "id": "large-container-yard-124",
     "type": "car",
     "x": 93.3,
-    "y": 12.9,
+    "y": 12.4,
     "w": 12.0,
     "h": 2.55,
     "angle": -1.5707963267948966,
     "color": "#ffcc80"
    },
    {
-    "id": "large-container-yard-127",
+    "id": "large-container-yard-125",
     "type": "post",
-    "x": 91.79,
-    "y": 18.8,
+    "x": 92.14,
+    "y": 18.35,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
     "color": "#ffca28"
    },
    {
-    "id": "large-container-yard-128",
+    "id": "large-container-yard-126",
     "type": "container",
-    "x": 70,
-    "y": 31,
+    "x": 66,
+    "y": 35,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
     "color": "#c62828"
    },
    {
-    "id": "large-container-yard-129",
+    "id": "large-container-yard-127",
     "type": "container",
-    "x": 82.4,
-    "y": 31,
+    "x": 78.4,
+    "y": 35,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
     "color": "#00838f"
    },
    {
-    "id": "large-container-yard-130",
+    "id": "large-container-yard-128",
     "type": "cone",
     "x": 20,
     "y": 50,
@@ -1717,7 +1697,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-container-yard-131",
+    "id": "large-container-yard-129",
     "type": "cone",
     "x": 28,
     "y": 50,
@@ -1727,7 +1707,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-container-yard-132",
+    "id": "large-container-yard-130",
     "type": "cone",
     "x": 36,
     "y": 50,
@@ -1737,7 +1717,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-container-yard-133",
+    "id": "large-container-yard-131",
     "type": "cone",
     "x": 44,
     "y": 50,
@@ -1747,7 +1727,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-container-yard-134",
+    "id": "large-container-yard-132",
     "type": "tank",
     "x": 98,
     "y": 54,
@@ -1803,7 +1783,7 @@
   },
   "items": [
    {
-    "id": "large-hairpin-135",
+    "id": "large-hairpin-133",
     "type": "wall",
     "x": 38,
     "y": 46,
@@ -1813,17 +1793,17 @@
     "color": "#5d6d5a"
    },
    {
-    "id": "large-hairpin-136",
+    "id": "large-hairpin-134",
     "type": "wall",
-    "x": 72,
+    "x": 59,
     "y": 24,
-    "w": 76,
+    "w": 50,
     "h": 1.4,
     "angle": 0.0,
     "color": "#5d6d5a"
    },
    {
-    "id": "large-hairpin-137",
+    "id": "large-hairpin-135",
     "type": "tree",
     "x": 20,
     "y": 60,
@@ -1833,7 +1813,7 @@
     "color": "#2e7d32"
    },
    {
-    "id": "large-hairpin-138",
+    "id": "large-hairpin-136",
     "type": "tree",
     "x": 40,
     "y": 60,
@@ -1843,7 +1823,7 @@
     "color": "#2e7d32"
    },
    {
-    "id": "large-hairpin-139",
+    "id": "large-hairpin-137",
     "type": "tree",
     "x": 60,
     "y": 60,
@@ -1853,7 +1833,7 @@
     "color": "#2e7d32"
    },
    {
-    "id": "large-hairpin-140",
+    "id": "large-hairpin-138",
     "type": "tree",
     "x": 16,
     "y": 13,
@@ -1863,9 +1843,9 @@
     "color": "#2e7d32"
    },
    {
-    "id": "large-hairpin-141",
+    "id": "large-hairpin-139",
     "type": "tree",
-    "x": 30,
+    "x": 24,
     "y": 13,
     "w": 3.6,
     "h": 3.6,
@@ -1873,7 +1853,7 @@
     "color": "#2e7d32"
    },
    {
-    "id": "large-hairpin-142",
+    "id": "large-hairpin-140",
     "type": "bay",
     "x": 102,
     "y": 8.6,
@@ -1883,7 +1863,7 @@
     "color": "#f2efe6"
    },
    {
-    "id": "large-hairpin-143",
+    "id": "large-hairpin-141",
     "type": "bay",
     "x": 102,
     "y": 12,
@@ -1893,7 +1873,7 @@
     "color": "#f2efe6"
    },
    {
-    "id": "large-hairpin-144",
+    "id": "large-hairpin-142",
     "type": "bay",
     "x": 102,
     "y": 15.4,
@@ -1903,9 +1883,9 @@
     "color": "#f2efe6"
    },
    {
-    "id": "large-hairpin-145",
+    "id": "large-hairpin-143",
     "type": "car",
-    "x": 101,
+    "x": 101.6,
     "y": 8.6,
     "w": 12.0,
     "h": 2.55,
@@ -1913,9 +1893,9 @@
     "color": "#a5d6a7"
    },
    {
-    "id": "large-hairpin-146",
+    "id": "large-hairpin-144",
     "type": "car",
-    "x": 101,
+    "x": 101.6,
     "y": 15.4,
     "w": 12.0,
     "h": 2.55,
@@ -1923,19 +1903,19 @@
     "color": "#90caf9"
    },
    {
-    "id": "large-hairpin-147",
+    "id": "large-hairpin-145",
     "type": "post",
-    "x": 95.2,
-    "y": 13.79,
+    "x": 95.35,
+    "y": 14.14,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
     "color": "#ffca28"
    },
    {
-    "id": "large-hairpin-148",
+    "id": "large-hairpin-146",
     "type": "container",
-    "x": 82,
+    "x": 76,
     "y": 9,
     "w": 12.2,
     "h": 2.44,
@@ -1943,7 +1923,7 @@
     "color": "#1565c0"
    },
    {
-    "id": "large-hairpin-149",
+    "id": "large-hairpin-147",
     "type": "cone",
     "x": 84,
     "y": 40,
@@ -1953,7 +1933,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-hairpin-150",
+    "id": "large-hairpin-148",
     "type": "cone",
     "x": 24,
     "y": 30,
@@ -2009,9 +1989,29 @@
   },
   "items": [
    {
-    "id": "large-hell-garage-151",
+    "id": "large-hell-garage-149",
     "type": "bay",
     "x": 46.7,
+    "y": 9,
+    "w": 13,
+    "h": 3.3,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-hell-garage-150",
+    "type": "car",
+    "x": 46.7,
+    "y": 9.4,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#90caf9"
+   },
+   {
+    "id": "large-hell-garage-151",
+    "type": "bay",
+    "x": 50,
     "y": 9,
     "w": 13,
     "h": 3.3,
@@ -2021,17 +2021,17 @@
    {
     "id": "large-hell-garage-152",
     "type": "car",
-    "x": 46.7,
+    "x": 50,
     "y": 9.4,
     "w": 12.0,
     "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#90caf9"
+    "angle": 1.5707963267948966,
+    "color": "#ffcc80"
    },
    {
     "id": "large-hell-garage-153",
     "type": "bay",
-    "x": 50,
+    "x": 53.3,
     "y": 9,
     "w": 13,
     "h": 3.3,
@@ -2041,35 +2041,15 @@
    {
     "id": "large-hell-garage-154",
     "type": "car",
-    "x": 50,
+    "x": 53.3,
     "y": 9.4,
-    "w": 12.0,
-    "h": 2.55,
-    "angle": 1.5707963267948966,
-    "color": "#ffcc80"
-   },
-   {
-    "id": "large-hell-garage-155",
-    "type": "bay",
-    "x": 53.3,
-    "y": 9,
-    "w": 13,
-    "h": 3.3,
-    "angle": -1.5707963267948966,
-    "color": "#f2efe6"
-   },
-   {
-    "id": "large-hell-garage-156",
-    "type": "car",
-    "x": 53.3,
-    "y": 9.9,
     "w": 12.0,
     "h": 2.55,
     "angle": -1.5707963267948966,
     "color": "#a5d6a7"
    },
    {
-    "id": "large-hell-garage-157",
+    "id": "large-hell-garage-155",
     "type": "bay",
     "x": 56.6,
     "y": 9,
@@ -2079,9 +2059,29 @@
     "color": "#f2efe6"
    },
    {
-    "id": "large-hell-garage-158",
+    "id": "large-hell-garage-156",
     "type": "bay",
     "x": 59.9,
+    "y": 9,
+    "w": 13,
+    "h": 3.3,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-hell-garage-157",
+    "type": "car",
+    "x": 59.9,
+    "y": 9.4,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#ffcc80"
+   },
+   {
+    "id": "large-hell-garage-158",
+    "type": "bay",
+    "x": 63.2,
     "y": 9,
     "w": 13,
     "h": 3.3,
@@ -2091,17 +2091,17 @@
    {
     "id": "large-hell-garage-159",
     "type": "car",
-    "x": 59.9,
-    "y": 9.9,
+    "x": 63.2,
+    "y": 9.4,
     "w": 12.0,
     "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#ffcc80"
+    "angle": 1.5707963267948966,
+    "color": "#a5d6a7"
    },
    {
     "id": "large-hell-garage-160",
     "type": "bay",
-    "x": 63.2,
+    "x": 66.5,
     "y": 9,
     "w": 13,
     "h": 3.3,
@@ -2111,26 +2111,6 @@
    {
     "id": "large-hell-garage-161",
     "type": "car",
-    "x": 63.2,
-    "y": 9.4,
-    "w": 12.0,
-    "h": 2.55,
-    "angle": 1.5707963267948966,
-    "color": "#a5d6a7"
-   },
-   {
-    "id": "large-hell-garage-162",
-    "type": "bay",
-    "x": 66.5,
-    "y": 9,
-    "w": 13,
-    "h": 3.3,
-    "angle": -1.5707963267948966,
-    "color": "#f2efe6"
-   },
-   {
-    "id": "large-hell-garage-163",
-    "type": "car",
     "x": 66.5,
     "y": 9.4,
     "w": 12.0,
@@ -2139,10 +2119,30 @@
     "color": "#90caf9"
    },
    {
+    "id": "large-hell-garage-162",
+    "type": "post",
+    "x": 58.74,
+    "y": 15.35,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hell-garage-163",
+    "type": "post",
+    "x": 14,
+    "y": 28,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
     "id": "large-hell-garage-164",
     "type": "post",
-    "x": 58.39,
-    "y": 15.8,
+    "x": 14,
+    "y": 44,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
@@ -2151,8 +2151,8 @@
    {
     "id": "large-hell-garage-165",
     "type": "post",
-    "x": 18,
-    "y": 26,
+    "x": 32,
+    "y": 28,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
@@ -2161,8 +2161,8 @@
    {
     "id": "large-hell-garage-166",
     "type": "post",
-    "x": 18,
-    "y": 42,
+    "x": 32,
+    "y": 44,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
@@ -2171,8 +2171,8 @@
    {
     "id": "large-hell-garage-167",
     "type": "post",
-    "x": 36,
-    "y": 26,
+    "x": 76,
+    "y": 28,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
@@ -2181,8 +2181,8 @@
    {
     "id": "large-hell-garage-168",
     "type": "post",
-    "x": 36,
-    "y": 42,
+    "x": 76,
+    "y": 44,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
@@ -2191,8 +2191,8 @@
    {
     "id": "large-hell-garage-169",
     "type": "post",
-    "x": 72,
-    "y": 26,
+    "x": 92,
+    "y": 28,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
@@ -2201,8 +2201,8 @@
    {
     "id": "large-hell-garage-170",
     "type": "post",
-    "x": 72,
-    "y": 42,
+    "x": 92,
+    "y": 44,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
@@ -2211,8 +2211,8 @@
    {
     "id": "large-hell-garage-171",
     "type": "post",
-    "x": 90,
-    "y": 26,
+    "x": 50,
+    "y": 44,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
@@ -2220,46 +2220,26 @@
    },
    {
     "id": "large-hell-garage-172",
-    "type": "post",
-    "x": 90,
-    "y": 42,
-    "w": 0.4,
-    "h": 0.4,
-    "angle": 0,
-    "color": "#ffca28"
-   },
-   {
-    "id": "large-hell-garage-173",
-    "type": "post",
-    "x": 54,
-    "y": 42,
-    "w": 0.4,
-    "h": 0.4,
-    "angle": 0,
-    "color": "#ffca28"
-   },
-   {
-    "id": "large-hell-garage-174",
     "type": "container",
-    "x": 38,
-    "y": 30,
+    "x": 34,
+    "y": 34,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
     "color": "#1565c0"
    },
    {
-    "id": "large-hell-garage-175",
+    "id": "large-hell-garage-173",
     "type": "container",
-    "x": 50.4,
-    "y": 30,
+    "x": 46.4,
+    "y": 34,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
     "color": "#c62828"
    },
    {
-    "id": "large-hell-garage-176",
+    "id": "large-hell-garage-174",
     "type": "car",
     "x": 78,
     "y": 32,
@@ -2269,7 +2249,7 @@
     "color": "#b0bec5"
    },
    {
-    "id": "large-hell-garage-177",
+    "id": "large-hell-garage-175",
     "type": "cone",
     "x": 24,
     "y": 36,
@@ -2279,7 +2259,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-hell-garage-178",
+    "id": "large-hell-garage-176",
     "type": "cone",
     "x": 66,
     "y": 36,

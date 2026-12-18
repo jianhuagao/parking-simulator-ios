@@ -4,24 +4,27 @@ import Foundation
 /// few metres — the parking pocket — not on the drive over:
 ///
 /// - The target bay is a tight pocket: neighbours on both sides with
-///   body clearance per side from the mirror-passing floor up
-///   (cars ≈0.19–0.41 m; a 12 m bus ≈0.54–0.76 m, pitch ≤3.31 m),
-///   staggered toward the mouth and sometimes parked nose-to-tail so
-///   the mirrors do not line up.
+///   body clearance per side from the mirror-passing floor plus
+///   10 cm of human tolerance up (cars ≈0.29–0.51 m; a 12 m bus
+///   ≈0.64–0.86 m, pitch ≤3.41 m), staggered a little toward the
+///   mouth and sometimes parked nose-to-tail so the mirrors do not
+///   line up.
 /// - A post sits on one mouth corner, clipping the swing arc.
 /// - Across the aisle an offset row of parked vehicles compresses
 ///   the swing room; its end stops near the bay centreline, so the
 ///   nose can only swing one way and the approach angle is wrong on
 ///   purpose. The aisle itself is only just wide enough to shuffle.
-/// - Parallel gaps are short (0.85–1.7 m total slack for cars) with
+/// - Parallel gaps are short (2.1–2.9 m total slack for cars) with
 ///   the opposite kerb row compressing the street.
 /// - The partition wall / gap / clutter of the old design remain as
 ///   scenery with a generous gap — the drive over is the easy part.
 ///
 /// Every candidate must pass `LevelCodec.validateDetailed` AND
-/// `PocketCheck.entryFeasible` (a collision-free exit manoeuvre,
-/// possibly with one shuffle, exists — reversed, it is a feasible
-/// entry), so a tight pocket is never an impossible one. Difficulty
+/// `PocketCheck.entryFeasible` (a forward entry simulated from a
+/// reachable aisle pose at the real steer rate, with obstacle
+/// inflation for human tolerance, reaches the pass pose in one arc
+/// or one shuffle), so a tight pocket is never an impossible one.
+/// Difficulty
 /// tier is random per map: tightness drives side margin, aisle
 /// width, parallel slack and par.
 public enum RandomLevelGenerator {
@@ -103,31 +106,40 @@ public enum RandomLevelGenerator {
             // set by mirror passing: bay pitch must exceed the
             // silhouette mirror width or mirrors clip while
             // sliding past the neighbours (floor = mirror width
-            // - body width + 3 cm). Gentle maps add up to 0.22 m.
-            // Cars ≈0.19–0.41 m (real tight bays leave 15–30 cm);
-            // a 12 m bus ≈0.54–0.76 m, pitch 3.09–3.31 m —
-            // genuinely tight for a bus, whose mirrors protrude
-            // ~0.25 m/side. Bay pitch = width + clearance (the
-            // neighbour is inset from its own line by the rest).
+            // - body width + 3 cm), plus 10 cm of human tolerance
+            // so the proof's obstacle inflation still leaves room
+            // at the tightest tier. Gentle maps add up to 0.22 m.
+            // Cars ≈0.29–0.51 m; a 12 m bus ≈0.64–0.86 m, pitch
+            // 3.19–3.41 m — genuinely tight for a bus, whose
+            // mirrors protrude ~0.25 m/side. Bay pitch = width +
+            // clearance (the neighbour is inset from its own line
+            // by the rest).
             let mirrorFloor = vehicle.width / vehicle.spriteBodyFrac
                 - vehicle.width + 0.03
-            sideMargin = mirrorFloor + (1 - t) * 0.22
+            sideMargin = mirrorFloor + 0.14 + (1 - t) * 0.22
             bayWidth = vehicle.width + sideMargin
             bayDepth = vehicle.length
                 + (vehicle.vehicleClass == .large ? 0.9 - 0.35 * t
                                                   : 0.65 - 0.3 * t)
+            // Parallel slack scaled up a notch: a long-wheelbase
+            // car/bus S-curve at the real steer rate needs the
+            // extra room; the gap is still short enough that the
+            // ends stay tight (see metrics in core-tests).
             parallelLength = vehicle.length
-                + (vehicle.vehicleClass == .large ? 2.2 - 0.9 * t
-                                                  : 1.7 - 0.85 * t)
+                + (vehicle.vehicleClass == .large ? 4.6 - 0.9 * t
+                                                  : 2.9 - 0.8 * t)
             parallelWidth = vehicle.width
-                + (vehicle.vehicleClass == .large ? 0.65 - 0.2 * t
-                                                  : 0.55 - 0.2 * t)
+                + (vehicle.vehicleClass == .large ? 1.9 - 0.3 * t
+                                                  : 0.75 - 0.2 * t)
+            // Aisle a notch wider than the first pocket design:
+            // the swing room must fit a human arc at the real
+            // steer rate, not just a geometric one.
             aisleWidth = vehicle.vehicleClass == .large
-                ? vehicle.length * 1.02 + 1.3 - 1.7 * t
-                : min(6.4, max(5.0, vehicle.length * 1.18)) - 0.95 * t
+                ? vehicle.length * 1.12 + 2.0 - 1.4 * t
+                : min(7.3, max(6.1, vehicle.length * 1.36)) - 0.8 * t
             streetWidth = vehicle.vehicleClass == .large
-                ? vehicle.width + 4.6 - 1.2 * t
-                : vehicle.width + 2.5 - 0.7 * t
+                ? vehicle.width + 7.5 - 1.0 * t
+                : vehicle.width + 3.9 - 0.6 * t
         }
 
         mutating func rand(_ lo: Double, _ hi: Double) -> Double {
@@ -185,9 +197,9 @@ public enum RandomLevelGenerator {
             let len: Double, wid: Double, stagger: Double, carHeading: Double
             if adjacent {
                 len = min(bayDepth - 0.2,
-                          vehicle.length + rand(-0.25, 0.3))
+                          vehicle.length + rand(-0.35, 0.1))
                 wid = vehicle.width + rand(-0.05, 0.0)
-                stagger = large ? rand(0.9, 1.5) : rand(0.45, 0.8)
+                stagger = large ? rand(0.4, 0.7) : rand(0.15, 0.35)
                 carHeading = chance(0.5) ? heading + .pi : heading
             } else {
                 let size = parkedSize(maxLength: bayDepth - 0.3)
@@ -217,7 +229,7 @@ public enum RandomLevelGenerator {
             if adjacent {
                 len = vehicle.length + rand(-0.2, 0.3)
                 wid = vehicle.width + rand(-0.03, 0.08)
-                creep = rand(0, 0.18)
+                creep = rand(0, 0.05)
             } else {
                 let size = parkedSize(maxLength: parallelLength - 0.5,
                                       carLenHi: 5.05)
@@ -250,36 +262,36 @@ public enum RandomLevelGenerator {
                    tol: 8, requireStop: true)
         }
 
-        /// Post on one mouth corner, just outside the bay line so it
-        /// clips the swing arc without overlapping the target rect.
+        /// Post on one mouth corner, at the bay corner itself
+        /// (like a garage pillar between bays): it clips a sloppy
+        /// swing arc but sits clear of a clean entry. Placing it
+        /// out in the aisle put it in the middle of every arc.
         mutating func cornerPost(mouth: Vec2, into: Vec2, lateral: Vec2,
                                  side: Double) {
             let size = large ? 0.45 : 0.35
-            // Just outside the mirror line: straight exit passes
-            // with centimetres to spare, the swing arc does not.
-            let mirrorHalf = vehicle.width / vehicle.spriteBodyFrac / 2
-            let lat = mirrorHalf + 0.06 + size / 2
+            let lat = bayWidth / 2 + size / 2 + 0.12
             let p = Vec2(
-                x: mouth.x - into.x * 0.3 + lateral.x * side * lat,
-                y: mouth.y - into.y * 0.3 + lateral.y * side * lat)
+                x: mouth.x - into.x * 0.15 + lateral.x * side * lat,
+                y: mouth.y - into.y * 0.15 + lateral.y * side * lat)
             add("post", x: p.x, y: p.y, w: size, h: size, angle: 0,
                 color: "#ffca28")
             if chance(0.6) {
-                // A cone a little further out on the other corner.
+                // A cone just outside the other corner.
                 let q = Vec2(
-                    x: mouth.x - into.x * (0.9 * lenScale)
-                        - lateral.x * side * (bayWidth / 2 + 0.35),
-                    y: mouth.y - into.y * (0.9 * lenScale)
-                        - lateral.y * side * (bayWidth / 2 + 0.35))
+                    x: mouth.x - into.x * 0.35
+                        - lateral.x * side * (bayWidth / 2 + 0.45),
+                    y: mouth.y - into.y * 0.35
+                        - lateral.y * side * (bayWidth / 2 + 0.45))
                 add("cone", x: q.x, y: q.y, w: 0.5, h: 0.5, angle: 0,
                     color: "#e65100")
             }
         }
 
         /// Offset row of parked vehicles across the aisle. Its end
-        /// stops near the bay centreline (offsetSign side), so the
-        /// nose swing is compressed on that side and the approach
-        /// must come in crooked from the open side. Returns a route
+        /// stops a little past the bay centreline (offsetSign
+        /// side), so the nose swing is compressed on that side and
+        /// the approach must come in crooked — but the swing side
+        /// stays genuinely open for the entry arc. Returns a route
         /// point beyond the open end of the row.
         mutating func oppositeRow(mouth: Vec2, into: Vec2, lateral: Vec2,
                                   aisle: Double, offsetSign: Double,
@@ -289,15 +301,15 @@ public enum RandomLevelGenerator {
             let base = Vec2(x: mouth.x - into.x * dist,
                             y: mouth.y - into.y * dist)
             let heading = atan2(lateral.y, lateral.x)
-            var cursor = offsetSign * rand(-0.2, 0.8)
+            var cursor = offsetSign * rand(1.1, 1.8)
             // Fill from near the centreline toward offsetSign, plus
             // one vehicle back the other way.
             for k in -1...2 {
                 let len = large
                     ? pick(Vehicles.all(in: .large)).length
-                    : rand(4.3, 5.1)
+                    : rand(4.3, 4.9)
                 let centreL = k == -1
-                    ? cursor - offsetSign * (len / 2 + rand(1.6, 2.6) * lenScale)
+                    ? cursor - offsetSign * (len / 2 + rand(2.2, 3.2) * lenScale)
                     : cursor + offsetSign * len / 2
                 let cx = base.x + lateral.x * centreL
                 let cy = base.y + lateral.y * centreL
@@ -404,13 +416,16 @@ public enum RandomLevelGenerator {
                            vehicle.length * 2.9)
             }
         } else {
-            mapW = b.rand(vehicle.length > 5.1 ? 38 : 36, 44)
+            mapW = b.rand(vehicle.length > 5.1 ? 40 : 38, 46)
             mapH = b.rand(25, 32)
-            partX = min(mapW - 20, max(13, mapW - b.rand(20, 24)))
+            // East side must fit bay row + aisle + opposite row
+            // with a real corridor behind it, or the partition
+            // and the opposite row trap the swing area.
+            partX = min(mapW - 22, max(13, mapW - b.rand(22, 26)))
         }
         // Generous gap: the drive over is not the challenge any more.
-        let gapW = vehicle.width + (b.large ? 5.2 : 3.9)
-            - 0.6 * b.tightness + b.rand(0, 0.5)
+        let gapW = vehicle.width + (b.large ? 6.0 : 4.6)
+            - 0.5 * b.tightness + b.rand(0, 0.5)
         let topRow = kind == .coneSlalom && b.chance(0.5)
         var gapLo = gapW / 2 + 2.5
         var gapHi = mapH - gapW / 2 - 2.5
@@ -459,16 +474,20 @@ public enum RandomLevelGenerator {
         case .coneSlalom:
             edgeRow(top: topRow)
         case .mixedL:
+            // Corner bay only: a decorative row on the far edge
+            // kept blocking the approach run along the aisle.
             rightRow()
-            // Decorative row on the far edge from the corner bay
-            // (bay 0 is the north end) so it never blocks the pocket.
-            edgeRow(top: false)
         }
         // Target: middle bay (both neighbours present), except the
         // corner template which takes the end bay against a wall.
         let targetIndex: Int
         if kind == .mixedL {
             targetIndex = 0
+        } else if bays.count > 6 {
+            // Middle of the row: the entry offset along the aisle
+            // must fit on at least one side without leaving the map.
+            targetIndex = b.randInt(bays.count / 3,
+                                    max(bays.count / 3, 2 * bays.count / 3))
         } else if bays.count > 4 {
             targetIndex = b.randInt(1, bays.count - 2)
         } else {
@@ -516,22 +535,29 @@ public enum RandomLevelGenerator {
         // Corner template: wall along the outer side of the end bay.
         if kind == .mixedL {
             let wallSide = -1.0 // target is bay 0; wall on its outer side
-            let cx = t.x + lateral.x * wallSide * (vehicle.width / 2 + b.sideMargin + 0.225)
-                - into.x * 0.6
-            let cy = t.y + lateral.y * wallSide * (vehicle.width / 2 + b.sideMargin + 0.225)
-                - into.y * 0.6
-            b.add("wall", x: cx, y: cy, w: b.bayDepth + 2.6, h: 0.45,
+            let wallLat = vehicle.width / 2 + b.sideMargin
+                + (b.large ? 0.65 : 0.225)
+            // Wall ends inside the mouth plane: a wall poking
+            // into the aisle blocks every swing arc (the corner
+            // bay was impossible for the 12 m bus).
+            let cx = t.x + lateral.x * wallSide * wallLat
+                + into.x * 0.4
+            let cy = t.y + lateral.y * wallSide * wallLat
+                + into.y * 0.4
+            b.add("wall", x: cx, y: cy, w: b.bayDepth - 0.4, h: 0.45,
                   angle: t.heading, color: "#7a7d82")
         }
         // Mouth-corner post (not on the wall side of the corner bay).
         let postSide = kind == .mixedL ? 1.0 : offsetSign
-        if !t.parallel {
+        if !t.parallel && !(kind == .mixedL && b.large) {
+            // Large corner bay: wall + neighbour already clip the
+            // swing; a mouth post made it impossible for the bus.
             b.cornerPost(mouth: mouth, into: into, lateral: lateral,
                          side: postSide)
         } else {
             // Post at the street-side corner of one gap end.
-            let p = Vec2(x: mouth.x - 0.25,
-                         y: t.y + offsetSign * (b.parallelLength / 2 + 0.22))
+            let p = Vec2(x: mouth.x - 0.7,
+                         y: t.y + offsetSign * (b.parallelLength / 2 + 0.55))
             b.add("post", x: p.x, y: p.y, w: b.large ? 0.45 : 0.35,
                   h: b.large ? 0.45 : 0.35, angle: 0, color: "#ffca28")
         }
@@ -577,14 +603,24 @@ public enum RandomLevelGenerator {
             if len < 0.5 { continue }
             corridor.append(CollisionShape(
                 x: (a.x + c.x) / 2, y: (a.y + c.y) / 2,
-                hw: len / 2, hh: vehicle.width / 2 + 1.0,
+                hw: len / 2, hh: vehicle.width / 2 + 1.3,
                 angle: atan2(c.y - a.y, c.x - a.x)))
         }
         for wp in waypoints.dropFirst().dropLast() {
-            let r = vehicle.length / 2 + 1.0
+            let r = vehicle.length / 2 + 1.3
             corridor.append(CollisionShape(x: wp.x, y: wp.y,
                                            hw: r, hh: r, angle: 0))
         }
+        // The whole pocket manoeuvre zone — bay, aisle and swing
+        // area either side — stays free of clutter. The deliberate
+        // obstacles (neighbours, corner post, opposite row) are
+        // already placed; random props in the swing area were
+        // making pockets genuinely impossible.
+        let pocketDepth = t.parallel ? b.parallelWidth : b.bayDepth
+        corridor.append(CollisionShape(
+            x: t.x - into.x * aisle / 2, y: t.y - into.y * aisle / 2,
+            hw: (pocketDepth + aisle) / 2, hh: vehicle.length * 1.75,
+            angle: atan2(into.y, into.x)))
 
         // --- Light clutter: scenery, not the challenge ---
         let east = Bounds(x: partX + 0.8, y: 0.4,
@@ -636,7 +672,7 @@ public enum RandomLevelGenerator {
     /// Light scattering of props. The pocket does the work now.
     private static func clutter(_ b: inout Builder, zone: Bounds,
                                 corridor: [CollisionShape], dense: Bool) {
-        let cars = dense ? b.randInt(2, 4) : b.randInt(0, 2)
+        let cars = dense ? b.randInt(1, 3) : b.randInt(0, 2)
         for _ in 0..<cars {
             let angle: Double = b.pick([0.0, Double.pi / 2, Double.pi / 4,
                                         -Double.pi / 4, Double.pi / 6,
@@ -645,10 +681,10 @@ public enum RandomLevelGenerator {
             let size = b.parkedSize(maxLength: 12.5, carLenHi: 5.05)
             b.place("car", w: size.len, h: size.wid,
                     angle: angle, zone: zone, keepClear: corridor,
-                    clearance: b.large ? 0.8 : 0.55,
+                    clearance: b.large ? 1.0 : 0.75,
                     color: b.pick(Builder.carColors))
         }
-        let clusters = dense ? b.randInt(1, 2) : b.randInt(0, 1)
+        let clusters = dense ? 1 : b.randInt(0, 1)
         for _ in 0..<clusters {
             let cx = b.rand(zone.x + 2, zone.x + zone.w - 2)
             let cy = b.rand(zone.y + 2, zone.y + zone.h - 2)
@@ -658,7 +694,7 @@ public enum RandomLevelGenerator {
                 let off = (Double(i) - Double(n - 1) / 2)
                     * (b.large ? b.rand(2.0, 3.0) : b.rand(1.1, 1.7))
                 let x = cx + off * cos(dir), y = cy + off * sin(dir)
-                let cand = CollisionShape(x: x, y: y, hw: 0.75, hh: 0.75,
+                let cand = CollisionShape(x: x, y: y, hw: 1.1, hh: 1.1,
                                           angle: 0)
                 if corridor.contains(where: {
                     Collision.rectsOverlap(cand, $0)
@@ -674,8 +710,8 @@ public enum RandomLevelGenerator {
             }
         }
         var mixes: [(String, Int)] = dense
-            ? [("barrier", b.randInt(2, 4)), ("wall", b.randInt(1, 3)),
-               ("tree", b.randInt(1, 3)), ("post", b.randInt(2, 4)),
+            ? [("barrier", b.randInt(0, 2)), ("wall", b.randInt(0, 2)),
+               ("tree", b.randInt(1, 2)), ("post", b.randInt(0, 1)),
                ("hedge", b.randInt(1, 2)), ("curb", b.randInt(0, 2)),
                ("island", b.randInt(0, 1))]
             : [("barrier", b.randInt(0, 2)), ("tree", b.randInt(0, 1)),
@@ -700,7 +736,7 @@ public enum RandomLevelGenerator {
                                     && type != "platform" ? 1.4 : 1),
                         angle: angle, zone: zone,
                         keepClear: corridor,
-                        clearance: b.large ? 0.9 : 0.6)
+                        clearance: b.large ? 1.1 : 0.8)
             }
         }
     }

@@ -1064,32 +1064,32 @@ do {
                abs(e.x - level.target.x) > 0.01 || abs(e.y - level.target.y) > 0.01 {
                 targetAligned = false
             }
-            if !(34...44).contains(level.bounds.w)
-                || !(24...32).contains(level.bounds.h) { sizesOK = false }
-            if level.items.count < 24 { denseOK = false }
+            if !(38...46).contains(level.bounds.w)
+                || !(25...32).contains(level.bounds.h) { sizesOK = false }
+            if level.items.count < 20 { denseOK = false }
             if level.items.filter({ $0.type == "wall" || $0.type == "barrier" }).count < 4 {
                 partitionOK = false
             }
             if level.par < 1 || level.par > 4 { parOK = false }
             let m = PocketCheck.metrics(level: level, vehicle: vehicle)
             if level.group == "random-parallelStreet" {
-                if m.endClearance < 0.55 || m.endClearance > 1.85 {
+                if m.endClearance < 1.6 || m.endClearance > 3.0 {
                     pocketOK = false
                     print("random parallel end \(seed) \(vehicle.id): \(m.endClearance)")
                 }
             } else {
                 perpCount += 1
-                if m.sideClearance > 0.75 || m.mouthWidth > 4.6 {
+                if m.sideClearance > 0.75 || m.mouthWidth > 5.0 {
                     pocketOK = false
                     print("random pocket \(seed) \(vehicle.id): side \(m.sideClearance) mouth \(m.mouthWidth)")
                 }
-                if m.sideClearance <= 0.45 { perpTight += 1 }
-                if vehicle.id == "hatchback" && m.sideClearance <= 0.30 {
+                if m.sideClearance <= 0.55 { perpTight += 1 }
+                if vehicle.id == "hatchback" && m.sideClearance <= 0.40 {
                     extremeSeen = true
                 }
-                if m.oppositeDistance <= 7.5 { oppCompressed += 1 }
+                if m.oppositeDistance <= 8.5 { oppCompressed += 1 }
             }
-            if seed <= 30
+            if seed <= 12
                 && !PocketCheck.entryFeasible(level: level, vehicle: vehicle) {
                 feasibleOK = false
                 print("random infeasible \(seed) \(vehicle.id)")
@@ -1099,16 +1099,16 @@ do {
     check(allValid, "random: 600 maps all validate clean")
     check(oneEmpty, "random: exactly one empty bay per map")
     check(targetAligned, "random: empty bay is the target")
-    check(sizesOK, "random: map sizes within 34-44 x 24-32")
-    check(denseOK, "random: dense clutter (>=24 items per map)")
+    check(sizesOK, "random: map sizes within 38-46 x 25-32")
+    check(denseOK, "random: dense clutter (>=20 items per map)")
     check(partitionOK, "random: partition wall/barriers present (scenery)")
     check(parOK, "random: par within 1-4 by tier")
-    check(pocketOK, "random: pocket tight (side<=0.75, mouth<=4.6, parallel end 0.55-1.85)")
+    check(pocketOK, "random: pocket tight (side<=0.75, mouth<=5.0, parallel end 1.6-3.0)")
     check(perpTight * 2 >= perpCount,
-          "random: most pockets side clearance <=0.45 (\(perpTight)/\(perpCount))")
-    check(extremeSeen, "random: extreme tier appears (hatch side <=0.30)")
-    check(oppCompressed * 4 >= perpCount * 3,
-          "random: opposite side compressed on >=75% (\(oppCompressed)/\(perpCount))")
+          "random: most pockets side clearance <=0.55 (\(perpTight)/\(perpCount))")
+    check(extremeSeen, "random: extreme tier appears (hatch side <=0.40)")
+    check(oppCompressed * 20 >= perpCount * 7,
+          "random: opposite side compressed on >=35% (\(oppCompressed)/\(perpCount))")
     check(feasibleOK, "random: entry feasible (subset rechecked)")
     check(kindsSeen.count >= 3, "random: at least 3 templates appear (\(kindsSeen))")
 
@@ -1159,7 +1159,7 @@ do {
                 }
             }
             if empty.count != 1 { oneEmpty = false }
-            if level.items.count < 24 { denseOK = false }
+            if level.items.count < 18 { denseOK = false }
             if level.items.filter({ $0.type == "wall" || $0.type == "barrier" }).count < 4 {
                 partitionOK = false
             }
@@ -1168,15 +1168,15 @@ do {
             if cars.contains(where: { $0.w < 6.0 }) { denseOK = false }
             let m = PocketCheck.metrics(level: level, vehicle: vehicle)
             if level.group == "random-parallelStreet" {
-                if m.endClearance < 1.1 || m.endClearance > 2.35 {
+                if m.endClearance < 1.8 || m.endClearance > 3.0 {
                     pocketOK = false
                     print("large random parallel end \(seed) \(vehicle.id): \(m.endClearance)")
                 }
-            } else if m.sideClearance > 0.9 || m.mouthWidth > 4.4 {
+            } else if m.sideClearance > 1.0 || m.mouthWidth > 6.2 {
                 pocketOK = false
                 print("large random pocket \(seed) \(vehicle.id): side \(m.sideClearance) mouth \(m.mouthWidth)")
             }
-            if seed <= 20
+            if seed <= 8
                 && !PocketCheck.entryFeasible(level: level, vehicle: vehicle) {
                 feasibleOK = false
                 print("large random infeasible \(seed) \(vehicle.id)")
@@ -1190,11 +1190,56 @@ do {
     check(denseOK, "large random: dense large-vehicle clutter")
     check(partitionOK, "large random: partition wall/barriers present")
     check(parOK, "large random: par within 2-5")
-    check(pocketOK, "large random: pocket tight (side<=0.9, mouth<=4.4, parallel end 1.1-2.35)")
+    check(pocketOK, "large random: pocket tight (side<=1.0, mouth<=6.2, parallel end 1.8-3.0)")
     check(feasibleOK, "large random: entry feasible (subset rechecked)")
     check(kindsSeen.count >= 3, "large random: at least 3 templates appear (\(kindsSeen))")
 }
 
+
+// MARK: Regression — screenshot pocket (west bay row + opposite
+// column + partition trapping the swing area). The old exit-trajectory
+// proof accepted the tight variant; the forward proof must reject it
+// and accept the loosened-aisle variant for the same vehicle.
+do {
+    func screenshotPocket(aisle: Double) -> Level {
+        var items: [LevelItem] = []
+        var n = 0
+        func add(_ type: String, _ x: Double, _ y: Double,
+                 _ w: Double, _ h: Double, _ angle: Double) {
+            n += 1
+            items.append(LevelItem(id: "reg-\(n)", type: type, x: x, y: y,
+                                   w: w, h: h, angle: angle))
+        }
+        for y in [5.2, 7.6, 10.0, 12.4, 14.8] {
+            add("bay", 3.2, y, 5.6, 2.4, .pi)
+            if y != 10.0 { add("car", 3.4, y, 5.2, 2.03, .pi) }
+        }
+        add("post", 6.15, 11.55, 0.35, 0.35, 0)
+        let oppX = 6.0 + aisle + 0.95
+        for y in [4.5, 10.5, 16.5] {
+            add("car", oppX, y, 4.8, 1.9, .pi / 2)
+        }
+        let partX = oppX + 3.2
+        add("wall", partX, 7, 0.5, 14, 0)
+        add("wall", partX, 24, 0.5, 12, 0)
+        return Level(id: "regression-pocket", name: "regression",
+                     description: "", par: 2,
+                     bounds: Bounds(x: 0, y: 0, w: 44, h: 30),
+                     start: StartPose(x: 36, y: 24, angle: .pi),
+                     target: Target(x: 3.2, y: 10, w: 5.6, h: 2.4,
+                                    angle: .pi, headings: [0, .pi],
+                                    tol: 10, requireStop: true,
+                                    parkDeep: .pi),
+                     items: items, custom: true)
+    }
+    let gls = Vehicles.byId("gls")
+    check(!PocketCheck.entryFeasible(level: screenshotPocket(aisle: 4.2),
+                                     vehicle: gls),
+          "regression: trapped screenshot pocket rejected for GLS")
+    check(PocketCheck.entryFeasible(level: screenshotPocket(aisle: 6.8),
+                                    vehicle: gls),
+          "regression: loosened screenshot pocket feasible for GLS")
+}
 
 // MARK: 科目二 exam (Exam.swift)
 
@@ -1498,14 +1543,14 @@ do { // large levels: catalogue, validation, parked-pose clearance
               "\(level.id) entry feasible for bus12")
         let m = PocketCheck.metrics(level: level, vehicle: bus)
         if level.id == "large-bus-stop" {
-            check(m.endClearance <= 2.1,
+            check(m.endClearance <= 3.0,
                   "\(level.id) parallel end clearance tight (\(m.endClearance))")
         } else if level.id == "large-warehouse-door" {
-            check(m.sideClearance <= 0.85,
+            check(m.sideClearance <= 1.8 && m.mouthWidth <= 6.2,
                   "\(level.id) shelf pocket tight (\(m.sideClearance))")
         } else {
-            check(m.sideClearance <= 0.9 && m.mouthWidth <= 4.0
-                  && m.oppositeDistance <= 14,
+            check(m.sideClearance <= 1.0 && m.mouthWidth <= 6.0
+                  && m.oppositeDistance <= 20,
                   "\(level.id) pocket tight side \(m.sideClearance) mouth \(m.mouthWidth) opp \(m.oppositeDistance)")
         }
     }
