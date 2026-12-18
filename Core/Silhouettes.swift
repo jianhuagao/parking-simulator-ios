@@ -15,18 +15,11 @@ public enum Silhouettes {
     /// Collision polygon of vehicle `vehicleId` scaled to length×width.
     /// Empty for an unknown vehicle (web returns null).
     public static func points(vehicleId: String, length: Double, width: Double) -> [Vec2] {
-        guard Vehicles.exists(vehicleId) else { return [] }
+        guard Vehicles.exists(vehicleId),
+              let rawPts = raw[vehicleId] else { return [] }
         let vehicle = Vehicles.byId(vehicleId)
-        return points(spriteId: vehicle.spriteId, length: length, width: width,
-                      frac: vehicle.spriteBodyFrac)
-    }
-
-    /// Collision polygon of a sprite that is not a catalogue vehicle
-    /// (trailer bodies), scaled to its drawn length×width.
-    public static func points(spriteId: String, length: Double, width: Double,
-                              frac: Double) -> [Vec2] {
-        guard let rawPts = raw[spriteId] else { return [] }
-        let (drawL, drawW) = spriteDrawSize(length: length, width: width, frac: frac)
+        let (drawL, drawW) = spriteDrawSize(length: length, width: width,
+                                            frac: vehicle.spriteBodyFrac)
         return rawPts.map { (u, v) in Vec2(x: (0.5 - v) * drawL, y: (u - 0.5) * drawW) }
     }
 

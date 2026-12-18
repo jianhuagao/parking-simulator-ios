@@ -158,24 +158,9 @@ struct GarageView: View {
         .accessibilityLabel(Text(verbatim: "\(vehicle.label), \(vehicle.ref)"))
     }
 
-    /// Outfit card art: tractor over trailer, straight and joined
-    /// at the hitch (sprites nose-up, trailer below the tractor).
     @ViewBuilder
     private func vehicleSprite(_ vehicle: Vehicle) -> some View {
-        if let trailer = vehicle.trailer {
-            let total = vehicle.totalLength
-            VStack(spacing: vehicle.id == "semi" ? -26 : 2) {
-                CarSpriteView(vehicleId: vehicle.spriteId)
-                    .frame(maxHeight: 340 * vehicle.length / total)
-                CarSpriteView(vehicleId: trailer.spriteId)
-                    .frame(maxHeight: 340 * trailer.spriteLength / total)
-                    // Semi box over tractor rear at 92%, same as
-                    // in-game, so tyres don't paste over the box.
-                    .opacity(vehicle.id == "semi" ? 0.92 : 1)
-            }
-        } else {
-            CarSpriteView(vehicleId: vehicle.spriteId)
-        }
+        CarSpriteView(vehicleId: vehicle.id)
     }
 
     private func cardHeader(_ vehicle: Vehicle, selected: Bool,
@@ -226,7 +211,7 @@ struct GarageView: View {
     private func specGrid(_ vehicle: Vehicle, compact: Bool = false) -> some View {
         Grid(horizontalSpacing: 12, verticalSpacing: compact ? 8 : 10) {
             GridRow {
-                spec(label: "garage.length", value: Format.metres(vehicle.totalLength), compact: compact)
+                spec(label: "garage.length", value: Format.metres(vehicle.length), compact: compact)
                 spec(label: "garage.width", value: Format.metres(vehicle.width), compact: compact)
             }
             GridRow {

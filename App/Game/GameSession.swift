@@ -22,11 +22,6 @@ final class GameSession {
     private(set) var isNewBest = false
     private(set) var stageToastUntil: Date?
     private(set) var stageHint: String?
-    /// Articulation warning toast + jackknife failure state.
-    private(set) var foldToastUntil: Date?
-    private(set) var jackknifed = false
-    private(set) var displayFoldDeg: Int = 0
-
     // 科目二 exam (source == .exam): judge + published exam state.
     private(set) var examJudge: ExamJudge?
     private(set) var examScore = 100
@@ -59,8 +54,7 @@ final class GameSession {
     /// Large vehicles are already pulled back; a gentler near zoom
     /// keeps the tail and bay mouth in frame.
     var nearZoom: Double {
-        if vehicle.id == "semi" { return 1.35 }
-        return vehicle.vehicleClass == .large ? 1.7 : Self.nearViewZoom
+        vehicle.vehicleClass == .large ? 1.7 : Self.nearViewZoom
     }
     /// Reverse-camera window visibility (0...1), eased in tick toward
     /// reversing && setting on, so the window slides/fades instead of
@@ -80,8 +74,7 @@ final class GameSession {
     static let wheelLock: Double = 2.35 // ~135 degrees of wheel travel
     private static let step: Double = 1.0 / 60.0
     /// Button steering winds at the vehicle's own profile rate
-    /// (large/articulated slower); it used to always use the car
-    /// 60°/s, which made outfits twitchy on button corrections.
+    /// (large vehicles slower than the car's 60°/s).
     private var buttonSteerRate: Double {
         Dynamics.profile(for: vehicle).steerRate
     }
@@ -91,8 +84,7 @@ final class GameSession {
     // Predicted-path cache: recomputed only when pose/steer/direction move.
     private var predictedCache: [[Vec2]] = []
     private var predictedKey: (x: Double, y: Double, theta: Double,
-                               steer: Double, forward: Bool,
-                               trailerTheta: Double)?
+                               steer: Double, forward: Bool)?
     private var elapsedWall: Double = 0
     private var shakeMagnitude: Double = 0
     @ObservationIgnored private weak var appState: AppState?
@@ -139,7 +131,7 @@ final class GameSession {
     var crashes: Int { engine.crashes }
     var speedKmh: Double { engine.speed * 3.6 }
     var finished: Bool {
-        result != nil || engine.finished || examResult != nil || jackknifed
+        result != nil || engine.finished || examResult != nil
     }
 
     var carCentre: Vec2 { engine.bodyCenter }
@@ -149,7 +141,7 @@ final class GameSession {
     var reversing: Bool { engine.speed < -0.05 || (brakeHeld && engine.speed <= 0.05) }
 
     func snapshot(sensorsEnabled: Bool) -> SceneSnapshot {
-        var snap = SceneSnapshot(level: level, scenario: scenario, vehicle: vehicle,
+        SceneSnapshot(level: level, scenario: scenario, vehicle: vehicle,
                       carCentre: carCentre, carAngle: engine.pose.theta,
                       braking: braking, reversing: reversing,
                       steer: engine.steer,
@@ -159,10 +151,6 @@ final class GameSession {
                       holdProgress: engine.holdProgress,
                       inTarget: engine.isInTarget,
                       crashMarkers: crashMarkers, time: elapsedWall, shake: shake)
-        snap.setTrailer(state: engine.articulatedState)
-        snap.predictedTrailerPath = finished ? []
-            : engine.predictedTrailerPaths(forward: engine.lastDir >= 0)
-        return snap
     }
 
     /// Exam guide target for the current phase (the engine's own stage
@@ -182,8 +170,7 @@ final class GameSession {
 
     private func predictedPaths() -> [[Vec2]] {
         let key = (x: engine.pose.x, y: engine.pose.y, theta: engine.pose.theta,
-                   steer: engine.steer, forward: engine.lastDir >= 0,
-                   trailerTheta: engine.trailerTheta)
+                   steer: engine.steer, forward: engine.lastDir >= 0)
         if let old = predictedKey, old == key { return predictedCache }
         predictedKey = key
         predictedCache = engine.predictedWheelPaths(forward: key.forward)
@@ -212,9 +199,6 @@ final class GameSession {
         examIsNewBest = false
         result = nil
         isNewBest = false
-        jackknifed = false
-        foldToastUntil = nil
-        displayFoldDeg = 0
         crashMarkers = []
         shake = .zero
         shakeMagnitude = 0
@@ -325,8 +309,6 @@ final class GameSession {
         let kmh = Int(abs(engine.speed * 3.6).rounded())
         if kmh != displaySpeedKmh { displaySpeedKmh = kmh }
         if engine.crashes != displayCrashes { displayCrashes = engine.crashes }
-        let fold = Int(engine.foldDeg.rounded())
-        if fold != displayFoldDeg { displayFoldDeg = fold }
         if abs(engine.steer - displaySteer) > 0.001 { displaySteer = engine.steer }
         if let judge = examJudge {
             if judge.score != examScore { examScore = judge.score }
@@ -342,12 +324,6 @@ final class GameSession {
         if let until = examToastUntil, until <= Date() {
             examToastUntil = nil
             examToast = nil
-        }
-    }
-
-    func expireFoldToast() {
-        if let until = foldToastUntil, until <= Date() {
-            foldToastUntil = nil
         }
     }
 
@@ -392,14 +368,6 @@ final class GameSession {
             stageHint = scenario.stageHints.indices.contains(index)
                 ? scenario.stageHints[index] : nil
             stageToastUntil = Date().addingTimeInterval(2.6)
-        case .articulationWarning:
-            Haptics.shared.crash(intensity: 1.0)
-            foldToastUntil = Date().addingTimeInterval(2.4)
-        case .jackknifeFailed:
-            jackknifed = true
-            clearInputs()
-            Haptics.shared.crash(intensity: 2.5)
-            SoundEngine.shared.setActive(false, owner: soundOwner)
         case .success(let stars, let time, let crashes):
             result = (stars, time, crashes, engine.reversals)
             clearInputs()

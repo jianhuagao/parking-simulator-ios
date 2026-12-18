@@ -20,17 +20,6 @@ extension Vehicles {
         Vehicle(id: "truck96", label: "大型厢货", ref: "9.6 米厢式货车", bodyType: "truck", length: 9.6, width: 2.55, wheelbase: 5.3, rearOverhang: 2.8, track: 2.05, maxSteerDeg: 36, tireLen: 1.02, tireWid: 0.28, spriteBodyFrac: 0.836, vehicleClass: .large),
         Vehicle(id: "bus105", label: "中型大巴", ref: "10.5 米客车", bodyType: "bus", length: 10.5, width: 2.55, wheelbase: 5.3, rearOverhang: 2.9, track: 2.05, maxSteerDeg: 38, tireLen: 1.02, tireWid: 0.29, spriteBodyFrac: 0.834, vehicleClass: .large),
         Vehicle(id: "bus12", label: "大型大巴", ref: "12 米大型客车", bodyType: "bus", length: 12.0, width: 2.55, wheelbase: 6.05, rearOverhang: 3.34, track: 2.05, maxSteerDeg: 38, tireLen: 1.05, tireWid: 0.295, spriteBodyFrac: 0.834, vehicleClass: .large),
-        // Articulated outfits (phase 2). Semi: 6.8 m flat-nose
-        // tractor (wheelbase 3.8) + 13.75×2.55 box trailer, kingpin
-        // inset 1.6 m, kingpin-to-axle-group 8.6 m, outfit ~17.0 m
-        // straight. Car trailer: default hatch + 3.5 m outfit trailer
-        // (0.9 m drawbar + 2.6 m body), hitch-to-axle 2.4 m.
-        // Sprites: user-approved art, cut out + traced by
-        // tools/articulated-sprites.py (fracs calibrated there).
-        Vehicle(id: "semi", label: "半挂", ref: "牵引车头+13.75 米挂车", bodyType: "semi", length: 6.8, width: 2.55, wheelbase: 3.8, rearOverhang: 1.7, track: 2.05, maxSteerDeg: 32, tireLen: 1.02, tireWid: 0.29, spriteBodyFrac: 0.74, vehicleClass: .large,
-                trailer: TrailerSpec(bodyLength: 13.75, bodyWidth: 2.55, hitchBehindRearAxle: -0.2, frontAheadOfHitch: 1.6, hitchToAxle: 8.6, tireLen: 1.02, tireWid: 0.29, spriteId: "trailer-semi", spriteBodyFrac: 0.894)),
-        Vehicle(id: "cartrailer", label: "两厢+小拖车", ref: "城市两厢+3.5 米小拖车", bodyType: "cartrailer", length: 4.38, width: 1.83, wheelbase: 2.7, rearOverhang: 0.78, track: 1.56, maxSteerDeg: 35, tireLen: 0.64, tireWid: 0.22, spriteBodyFrac: 0.92,
-                trailer: TrailerSpec(bodyLength: 2.6, bodyWidth: 1.8, hitchBehindRearAxle: 1.03, frontAheadOfHitch: -0.9, hitchToAxle: 2.4, tireLen: 0.56, tireWid: 0.20, spriteId: "trailer-small", spriteBodyFrac: 0.75, spriteLength: 3.5)),
         Vehicle(id: "lil6", label: "理貌 L6", ref: "中大型 SUV", bodyType: "suv", length: 4.925, width: 1.96, wheelbase: 2.92, rearOverhang: 1.05, track: 1.66, maxSteerDeg: 34, tireLen: 0.72, tireWid: 0.255, spriteBodyFrac: 0.91),
     ]
 }

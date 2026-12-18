@@ -12,60 +12,6 @@ public enum VehicleClass: String, Codable, CaseIterable, Hashable, Sendable {
     }
 }
 
-/// Trailer unit of an articulated outfit (phase 2). The tractor/car
-/// keeps its own Vehicle dimensions; the trailer body is a second
-/// rigid body pinned at the hitch. Geometry is measured from the
-/// hitch point along the trailer heading:
-/// - hitchBehindRearAxle: hitch offset behind the tractor rear axle
-///   (negative = fifth wheel slightly ahead of the axle).
-/// - frontAheadOfHitch: trailer body front ahead of the hitch
-///   (semi: kingpin inset, body overlaps the tractor; car trailer:
-///   negative, the drawbar gap).
-/// - hitchToAxle: hitch to trailer axle(-group) centre — the
-///   kinematic length that sets how fast the trailer folds.
-public struct TrailerSpec: Codable, Equatable, Sendable {
-    public var bodyLength: Double
-    public var bodyWidth: Double
-    public var hitchBehindRearAxle: Double
-    public var frontAheadOfHitch: Double
-    public var hitchToAxle: Double
-    public var tireLen: Double
-    public var tireWid: Double
-    /// Approved sprite asset id (car-<spriteId>) + its calibration.
-    public var spriteId: String
-    public var spriteBodyFrac: Double
-    /// Drawn sprite length: body length for the semi box; the small
-    /// trailer's sprite includes its drawbar (3.5 m unit).
-    public var spriteLength: Double
-    public init(bodyLength: Double, bodyWidth: Double,
-                hitchBehindRearAxle: Double, frontAheadOfHitch: Double,
-                hitchToAxle: Double, tireLen: Double, tireWid: Double,
-                spriteId: String, spriteBodyFrac: Double,
-                spriteLength: Double? = nil) {
-        self.bodyLength = bodyLength; self.bodyWidth = bodyWidth
-        self.hitchBehindRearAxle = hitchBehindRearAxle
-        self.frontAheadOfHitch = frontAheadOfHitch
-        self.hitchToAxle = hitchToAxle
-        self.tireLen = tireLen; self.tireWid = tireWid
-        self.spriteId = spriteId
-        self.spriteBodyFrac = spriteBodyFrac
-        self.spriteLength = spriteLength ?? bodyLength
-    }
-    /// Sprite centre offset from the hitch along the trailer heading.
-    public var spriteCentreFromHitch: Double {
-        // Sprite front tip sits frontAheadOfHitch + (spriteLength -
-        // bodyLength) ahead of the hitch (drawbar reaches the hitch).
-        frontAheadOfHitch + (spriteLength - bodyLength) - spriteLength / 2
-    }
-    /// Tail distance behind the hitch when straight.
-    public var tailBehindHitch: Double { bodyLength - frontAheadOfHitch }
-    /// Body centre offset from the hitch along the trailer heading
-    /// (negative = behind the hitch).
-    public var centreFromHitch: Double { frontAheadOfHitch - bodyLength / 2 }
-    /// Trailer rear overhang behind its axle centre.
-    public var rearOverhang: Double { tailBehindHitch - hitchToAxle }
-}
-
 /// Selectable vehicle (web car.js VEHICLES, contract fields only).
 /// length/width/wheelbase are the reference cars' published dimensions
 /// (width without mirrors); spriteBodyFrac is the measured body width as a
@@ -85,44 +31,24 @@ public struct Vehicle: Identifiable, Codable, Equatable, Sendable {
     public var tireWid: Double
     public var spriteBodyFrac: Double
     public var vehicleClass: VehicleClass
-    /// Non-nil for articulated outfits (semi / car + small trailer).
-    public var trailer: TrailerSpec?
 
     public init(id: String, label: String, ref: String, bodyType: String,
                 length: Double, width: Double, wheelbase: Double,
                 rearOverhang: Double, track: Double, maxSteerDeg: Double,
                 tireLen: Double, tireWid: Double, spriteBodyFrac: Double,
-                vehicleClass: VehicleClass = .car,
-                trailer: TrailerSpec? = nil) {
+                vehicleClass: VehicleClass = .car) {
         self.id = id; self.label = label; self.ref = ref; self.bodyType = bodyType
         self.length = length; self.width = width; self.wheelbase = wheelbase
         self.rearOverhang = rearOverhang; self.track = track
         self.maxSteerDeg = maxSteerDeg; self.tireLen = tireLen; self.tireWid = tireWid
         self.spriteBodyFrac = spriteBodyFrac
         self.vehicleClass = vehicleClass
-        self.trailer = trailer
     }
 
     public var maxSteer: Double { maxSteerDeg * Geometry.deg2rad }
     public var frontOverhang: Double { length - wheelbase - rearOverhang }
     /// Distance from the rear axle to the centre of the body.
     public var centerOffset: Double { length / 2 - rearOverhang }
-    public var isArticulated: Bool { trailer != nil }
-    /// Whole outfit length nose-to-trailer-tail when straight
-    /// (= length for rigid vehicles). Camera / garage use this.
-    public var totalLength: Double {
-        guard let t = trailer else { return length }
-        // Nose ahead of rear axle + hitch behind axle + tail behind hitch.
-        return wheelbase + frontOverhang + t.hitchBehindRearAxle
-            + t.tailBehindHitch
-    }
-    /// Length that decides bay sizing / pass judging: the trailer
-    /// body for articulated outfits, the vehicle itself otherwise.
-    public var judgedLength: Double { trailer?.bodyLength ?? length }
-    public var judgedWidth: Double { trailer?.bodyWidth ?? width }
-    /// Sprite asset id for the tractor/car body. The car-trailer
-    /// outfit reuses the default hatchback art, per user direction.
-    public var spriteId: String { id == "cartrailer" ? "hatchback" : id }
 }
 
 public enum Vehicles {
@@ -152,8 +78,7 @@ public enum Vehicles {
     public static func nearestId(length: Double, width: Double) -> String {
         // Size alone decides the family: anything bus/truck-sized
         // matches a large sprite, never a stretched hatchback.
-        let pool = (length >= 6.0 ? all(in: .large) : all(in: .car))
-            .filter { !$0.isArticulated }
+        let pool = length >= 6.0 ? all(in: .large) : all(in: .car)
         var best = pool[0], bestScore = Double.infinity
         for v in pool {
             let score = abs(v.length - length) + abs(v.width - width)
@@ -185,17 +110,6 @@ public enum Dynamics {
         public var coast: Double
     }
     public static func profile(for vehicle: Vehicle) -> Profile {
-        if vehicle.isArticulated {
-            // Reversing an outfit is a creep-speed manoeuvre; the
-            // semi also pulls away like a loaded truck.
-            return vehicle.vehicleClass == .large
-                ? Profile(steerRate: 34 * Geometry.deg2rad,
-                          maxFwd: 4.2, maxRev: 1.8,
-                          accel: 1.35, brake: 4.0, coast: 1.4)
-                : Profile(steerRate: 44 * Geometry.deg2rad,
-                          maxFwd: 4.0, maxRev: 2.4,
-                          accel: 2.4, brake: 7.0, coast: 2.2)
-        }
         if vehicle.vehicleClass == .large {
             return Profile(steerRate: 42 * Geometry.deg2rad,
                            maxFwd: 4.8, maxRev: 2.4,

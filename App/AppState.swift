@@ -138,8 +138,6 @@ final class AppState {
     // Catalogues
     private(set) var builtinLevels: [Level] = []
     private(set) var largeLevels: [Level] = []
-    private(set) var semiLevels: [Level] = []
-    private(set) var trailerLevels: [Level] = []
     private(set) var sampleLevels: [Level] = []
     private(set) var customLevels: [Level] = []
     private(set) var catalogError: String?
@@ -286,24 +284,18 @@ final class AppState {
         return customLevels.filter { $0.mapType == mapType }
     }
 
-    /// Campaign levels for the selected vehicle: articulated
-    /// outfits get their own themed sets, rigid vehicles the class
-    /// campaign. Records stay keyed level|vehicle either way.
+    /// Campaign levels for the selected vehicle's class.
+    /// Records stay keyed level|vehicle either way.
     var campaignLevels: [Level] {
         ensureDeferredData()
-        switch vehicle.id {
-        case "semi": return semiLevels
-        case "cartrailer": return trailerLevels
-        default:
-            return currentClass == .large ? largeLevels : builtinLevels
-        }
+        return currentClass == .large ? largeLevels : builtinLevels
     }
 
     func levels(for source: LevelSource) -> [Level] {
         ensureDeferredData()
         switch source {
         case .builtin:
-            return builtinLevels + largeLevels + semiLevels + trailerLevels
+            return builtinLevels + largeLevels
         case .sample: return sampleLevels
         case .custom: return customLevels
         case .random: return currentRandomLevel.map { [$0] } ?? []
@@ -382,9 +374,9 @@ final class AppState {
     /// Next campaign level after `id`, if any (samples/custom have no chain).
     func nextBuiltin(after id: String) -> Level? {
         ensureDeferredData()
-        // Chain stays inside the level's own set (campaign / semi /
-        // trailer), never crossing into another family's levels.
-        let sets = [builtinLevels, largeLevels, semiLevels, trailerLevels]
+        // Chain stays inside the level's own set, never crossing
+        // into another family's levels.
+        let sets = [builtinLevels, largeLevels]
         guard let chain = sets.first(where: { set in
             set.contains { $0.id == id }
         }) else { return nil }
@@ -425,8 +417,6 @@ final class AppState {
     private func loadCatalogs() {
         builtinLevels = loadBundled("builtin")
         largeLevels = loadBundled("large")
-        semiLevels = loadBundled("semi")
-        trailerLevels = loadBundled("trailer")
         sampleLevels = loadBundled("samples")
         if builtinLevels.isEmpty && sampleLevels.isEmpty {
             catalogError = String(localized: "error.catalogMissing")

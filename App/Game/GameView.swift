@@ -11,6 +11,9 @@ struct GameView: View {
     @State private var loop = GameLoopDriver()
     @State private var showHint = true
     @State private var topExpanded = false
+    /// Invisible-car challenge toggle. Per-entry state: default
+    /// visible, never persisted, resets on entering a level.
+    @State private var carHidden = false
     @State private var showSettings = false
     @State private var starsShown = 0
     @State private var insets = EdgeInsets()
@@ -39,7 +42,8 @@ struct GameView: View {
             ZStack(alignment: .topLeading) {
                 GameSceneView(session: session, appState: appState,
                               size: geo.size, landscape: landscape,
-                              reduceMotion: reduceMotion)
+                              reduceMotion: reduceMotion,
+                              carHidden: carHidden)
                 // Reverse camera under the HUD and the near-view wheel:
                 // the expanded top panel and controls always draw (and
                 // touch) over it.
@@ -55,7 +59,8 @@ struct GameView: View {
                                value: appState.sideMirrorsEnabled)
                 // Near view: wheel indicator on the windshield instead
                 // of the top-right corner (follow camera only).
-                if appState.nearViewEnabled, appState.cameraMode == .follow {
+                if !carHidden, appState.nearViewEnabled,
+                   appState.cameraMode == .follow {
                     NearSteeringWheelIndicator(
                         session: session,
                         steeringMode: appState.steeringMode,
@@ -69,7 +74,8 @@ struct GameView: View {
                                 session.restart()
                                 starsShown = 0
                             },
-                            topExpanded: $topExpanded)
+                            topExpanded: $topExpanded,
+                            carHidden: $carHidden)
                 if showHint, !session.finished { hintBanner }
                 if session.stageToastUntil != nil, !session.finished {
                     stageToast
@@ -79,12 +85,6 @@ struct GameView: View {
                 }
                 if session.examToastUntil != nil, !session.finished {
                     examToast
-                }
-                if session.foldToastUntil != nil, !session.finished {
-                    foldToast
-                }
-                if session.jackknifed {
-                    jackknifeOverlay(landscape: landscape, size: geo.size)
                 }
                 if session.paused {
                     pauseOverlay(landscape: landscape, size: geo.size)
@@ -146,13 +146,6 @@ struct GameView: View {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(2.3))
                 session.expireExamToast()
-            }
-        }
-        .onChange(of: session.foldToastUntil) { _, until in
-            guard until != nil else { return }
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(2.5))
-                session.expireFoldToast()
             }
         }
         .onChange(of: session.stageToastUntil) { _, until in
@@ -220,53 +213,6 @@ struct GameView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .transition(.move(edge: .top).combined(with: .opacity))
         .allowsHitTesting(false)
-    }
-
-    /// Articulation warning: fold past 55°, straighten up.
-    private var foldToast: some View {
-        VStack {
-            Spacer().frame(height: insets.top + 84)
-            Label(String(format: String(localized: "game.foldWarning"),
-                         session.displayFoldDeg),
-                  systemImage: "exclamationmark.triangle.fill")
-                .font(.headline)
-                .foregroundStyle(Theme.paint)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .glassPanel(cornerRadius: 18, tint: Theme.danger)
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .transition(.move(edge: .top).combined(with: .opacity))
-        .allowsHitTesting(false)
-    }
-
-    private func jackknifeOverlay(landscape: Bool, size: CGSize) -> some View {
-        overlayCard(landscape: landscape, size: size) {
-            VStack(spacing: 14) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.largeTitle)
-                    .foregroundStyle(Theme.danger)
-                Text("game.jackknifed")
-                    .font(.title.weight(.bold))
-                    .foregroundStyle(Theme.paint)
-                Text("game.jackknifedHint")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.paintDim)
-                    .multilineTextAlignment(.center)
-                overlayButton("game.restart",
-                              systemImage: "arrow.counterclockwise",
-                              prominent: true, compact: landscape) {
-                    session.restart()
-                    starsShown = 0
-                }
-                overlayButton(onExit == nil ? "game.quit" : "editor.backToEditor",
-                              systemImage: onExit == nil ? "house.fill" : "hammer.fill",
-                              compact: landscape) {
-                    quitToMenu()
-                }
-            }
-        }
     }
 
     // MARK: 科目二 exam HUD / toast / result
@@ -746,6 +692,7 @@ private struct GameSceneView: View {
     var size: CGSize
     var landscape: Bool
     var reduceMotion: Bool
+    var carHidden: Bool
 
     var body: some View {
         _ = session.frame // redraw every tick
@@ -756,6 +703,7 @@ private struct GameSceneView: View {
         // Follow/near camera gets distance-falloff darkness; fit
         // keeps the uniform dim so the whole map stays readable.
         snapshot.nightFalloff = appState.cameraMode == .follow
+        snapshot.carHidden = carHidden
         if reduceMotion { snapshot.shake = .zero }
         let camera = makeCamera(snapshot: snapshot)
         let bg = Theme.color(hex: session.level.background)
@@ -911,6 +859,7 @@ private struct GameHUDView: View {
     var onPause: () -> Void
     var onRestart: () -> Void
     @Binding var topExpanded: Bool
+    @Binding var carHidden: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -923,7 +872,7 @@ private struct GameHUDView: View {
                 // stays). Also hides in near view, where it moves
                 // onto the car's windshield.
                 if landscape || !topExpanded {
-                    if !(appState.nearViewEnabled
+                    if carHidden || !(appState.nearViewEnabled
                          && appState.cameraMode == .follow) {
                         SteeringWheelIndicator(
                             session: session,
@@ -952,7 +901,8 @@ private struct GameHUDView: View {
                alignment: .topLeading)
     }
 
-    // Collapsed: expand + camera + near-view + side-mirror toggles.
+    // Collapsed: expand + camera + near-view + side-mirror +
+    // invisible-car toggles.
     // Expanded: level/vehicle, live stats, pause/restart.
     @ViewBuilder
     private var topCluster: some View {
@@ -1003,6 +953,19 @@ private struct GameHUDView: View {
                 }
             }
             .accessibilityValue(appState.sideMirrorsEnabled
+                ? Text("a11y.on") : Text("a11y.off"))
+            .transition(.opacity)
+            // Invisible-car toggle, right of the side-mirror toggle;
+            // same hide-while-expanded rule. Mirrors/reverse camera
+            // are not force-enabled: blind driving is the user's call.
+            roundButton(systemImage: carHidden ? "eye.slash.fill" : "eye",
+                        label: "a11y.carHiddenToggle",
+                        active: carHidden) {
+                withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                    carHidden.toggle()
+                }
+            }
+            .accessibilityValue(carHidden
                 ? Text("a11y.on") : Text("a11y.off"))
             .transition(.opacity)
             }
@@ -1120,12 +1083,15 @@ private struct GameHUDView: View {
 
     @ViewBuilder
     private var steeringControl: some View {
-        VStack(spacing: 8) {
+        // Buttons mode: tighter gap to the indicator bar offsets the
+        // taller touch frame, keeping the column clear of the side
+        // mirror window in landscape. Wheel mode unchanged.
+        VStack(spacing: appState.steeringMode == .buttons ? 4 : 8) {
             switch appState.steeringMode {
             case .wheel:
                 SteeringWheel(session: session, diameter: landscape ? 142 : 132)
             case .buttons:
-                SteerButtons(session: session, buttonSize: landscape ? 72 : 62)
+                SteerButtons(session: session, buttonSize: landscape ? 78 : 68)
             }
             // Subview reads displaySteer itself so angle changes redraw
             // only the bar (+ top-right wheel), not the whole HUD body.

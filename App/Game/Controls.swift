@@ -283,10 +283,15 @@ extension SteeringWheel {
 
 struct SteerButtons: View {
     @Bindable var session: GameSession
-    var buttonSize: CGFloat = 76
+    /// Visual disc diameter. The touch surface is 8pt wider (4pt a
+    /// side) than the disc — thumbs kept missing the old 62/72pt
+    /// buttons — and the HStack spacing shrinks by the same 8pt, so
+    /// the visible gap between discs is unchanged and the row only
+    /// grows by the visual enlargement, not the touch margin.
+    var buttonSize: CGFloat = 78
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 6) {
             steerButton(systemImage: "chevron.left", label: "a11y.steerLeft") {
                 session.steerLeftHeld = $0
             }
@@ -300,13 +305,18 @@ struct SteerButtons: View {
                              onHeldChange: @escaping (Bool) -> Void) -> some View {
         HoldButton(accessibilityLabel: label, onHeldChange: onHeldChange) { held in
             Image(systemName: systemImage)
-                .font(.system(size: 30, weight: .bold))
+                .font(.system(size: 32, weight: .bold))
                 .foregroundStyle(held ? Theme.asphaltDeep : Theme.paint)
                 .frame(width: buttonSize, height: buttonSize)
                 .background(Circle().fill(held ? Theme.accent : .clear))
                 .glassPanel(cornerRadius: buttonSize / 2,
                             tint: held ? Theme.accent : nil)
                 .scaleEffect(held ? 0.94 : 1)
+                // Layout/touch frame: HoldButton's touch layer overlays
+                // this whole frame, so taps 4pt outside the disc still
+                // register. Included in layout (not an overlay spill)
+                // so UIKit hit-testing reliably reaches it.
+                .frame(width: buttonSize + 8, height: buttonSize + 8)
         }
     }
 }

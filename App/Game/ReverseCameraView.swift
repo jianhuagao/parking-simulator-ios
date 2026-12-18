@@ -325,18 +325,10 @@ enum ReverseCameraRenderer {
 
         // Car frame: heading u, car's right r; (l, d) is measured
         // from the rear bumper centre, d behind the bumper face.
-        // Articulated reverse camera sits on the trailer tail: the
-        // frame follows the trailer, not the tractor.
-        let onTrailer = camera.isReverse && s.trailerCentre != nil
-        let theta = onTrailer ? s.trailerAngle : s.carAngle
-        let frameCentre = onTrailer ? s.trailerCentre! : s.carCentre
-        let frameLength = onTrailer
-            ? (s.vehicle.trailer?.spriteLength ?? s.vehicle.length)
-            : s.vehicle.length
-        let ux = cos(theta), uy = sin(theta)
+        let ux = cos(s.carAngle), uy = sin(s.carAngle)
         let rx = -uy, ry = ux
-        let bumperX = frameCentre.x - ux * frameLength / 2
-        let bumperY = frameCentre.y - uy * frameLength / 2
+        let bumperX = s.carCentre.x - ux * s.vehicle.length / 2
+        let bumperY = s.carCentre.y - uy * s.vehicle.length / 2
         // Camera world position (for world-fixed ground detail).
         let camX = bumperX + rx * camera.camL - ux * camera.camD
         let camY = bumperY + ry * camera.camL - uy * camera.camD
@@ -683,7 +675,7 @@ enum ReverseCameraRenderer {
         // camera, so an obstacle visually touching its top edge is
         // physically touching the car. Drawn after guides/obstacles,
         // it occludes their bases exactly like the real bumper does.
-        let halfW = s.vehicle.judgedWidth / 2
+        let halfW = s.vehicle.width / 2
         // Bus/truck rear faces are tall: drawing the face to 1.4 m
         // keeps its top edge in frame (~90% height) as the contact
         // reference; cars keep the 0.6 m bumper.
@@ -1066,28 +1058,6 @@ enum ReverseCameraRenderer {
         carFrame: (Vec2) -> (l: Double, d: Double)
     ) {
         let vehicle = s.vehicle
-        // Trailer side plane first (behind the tractor flank): the
-        // mirror must show the trailer flank the driver is judging
-        // against the bay lines.
-        if let trailer = vehicle.trailer, let tc = s.trailerCentre {
-            let ux = cos(s.trailerAngle), uy = sin(s.trailerAngle)
-            let nx = -uy, ny = ux
-            let halfL = trailer.spriteLength / 2
-            let halfW = trailer.bodyWidth / 2
-            func corner(_ along: Double) -> (l: Double, d: Double) {
-                carFrame(Vec2(
-                    x: tc.x + along * ux + side * halfW * nx,
-                    y: tc.y + along * uy + side * halfW * ny))
-            }
-            let front = corner(halfL), rear = corner(-halfL)
-            let top = vehicle.vehicleClass == .large ? 2.8 : 1.1
-            fill([(front.l, front.d, 0.15), (rear.l, rear.d, 0.15),
-                  (rear.l, rear.d, top), (front.l, front.d, top)],
-                 Color(red: 0.82, green: 0.85, blue: 0.88).opacity(0.97))
-            fill([(front.l, front.d, top - 0.12), (rear.l, rear.d, top - 0.12),
-                  (rear.l, rear.d, top), (front.l, front.d, top)],
-                 .white.opacity(0.35))
-        }
         let l = side * vehicle.width / 2
         let front = -vehicle.length + 0.15
         let rear = 0.0
@@ -1139,36 +1109,18 @@ enum ReverseCameraRenderer {
         let samples = large ? 84 : 60 // 6.72 m / 4.8 m of guide, filling the view
         var left: [(l: Double, d: Double)] = []
         var right: [(l: Double, d: Double)] = []
-        if vehicle.isArticulated {
-            // Guides follow the trailer tail corners under the
-            // articulated model at current steer.
-            var state = ArticulatedState(pose: pose,
-                                         trailerTheta: s.trailerAngle)
-            for _ in 0...samples {
-                let tail = Articulated.trailerTail(state, vehicle: vehicle)
-                let nx = -sin(state.trailerTheta), ny = cos(state.trailerTheta)
-                let halfW = vehicle.judgedWidth / 2
-                left.append(carFrame(Vec2(x: tail.x - nx * halfW,
-                                          y: tail.y - ny * halfW)))
-                right.append(carFrame(Vec2(x: tail.x + nx * halfW,
-                                           y: tail.y + ny * halfW)))
-                state = Articulated.advance(state, ds: -step, delta: s.steer,
-                                            vehicle: vehicle)
-            }
-        } else {
-            for _ in 0...samples {
-                let centre = Kinematics.bodyCenter(pose, vehicle: vehicle)
-                let ux = cos(pose.theta), uy = sin(pose.theta)
-                let rx = -uy, ry = ux
-                let rearX = centre.x - ux * vehicle.length / 2
-                let rearY = centre.y - uy * vehicle.length / 2
-                left.append(carFrame(Vec2(x: rearX - rx * vehicle.width / 2,
-                                          y: rearY - ry * vehicle.width / 2)))
-                right.append(carFrame(Vec2(x: rearX + rx * vehicle.width / 2,
-                                           y: rearY + ry * vehicle.width / 2)))
-                pose = Kinematics.advance(pose, ds: -step, delta: s.steer,
-                                          vehicle: vehicle)
-            }
+        for _ in 0...samples {
+            let centre = Kinematics.bodyCenter(pose, vehicle: vehicle)
+            let ux = cos(pose.theta), uy = sin(pose.theta)
+            let rx = -uy, ry = ux
+            let rearX = centre.x - ux * vehicle.length / 2
+            let rearY = centre.y - uy * vehicle.length / 2
+            left.append(carFrame(Vec2(x: rearX - rx * vehicle.width / 2,
+                                      y: rearY - ry * vehicle.width / 2)))
+            right.append(carFrame(Vec2(x: rearX + rx * vehicle.width / 2,
+                                       y: rearY + ry * vehicle.width / 2)))
+            pose = Kinematics.advance(pose, ds: -step, delta: s.steer,
+                                      vehicle: vehicle)
         }
 
         // Faint fill between the guides.

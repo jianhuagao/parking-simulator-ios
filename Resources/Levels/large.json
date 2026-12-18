@@ -2,8 +2,8 @@
  {
   "id": "large-coach-station",
   "name": "客运站发车位",
-  "description": "大巴车头朝里停进发车位。注意车尾的摆动幅度。",
-  "par": 0,
+  "description": "两辆大巴之间只有 3.4 米间距，倒车挤进发车位，库角还有柱子、对面集装箱压缩摆头。",
+  "par": 1,
   "difficulty": "Easy",
   "group": "large",
   "bounds": {
@@ -14,17 +14,17 @@
   },
   "start": {
    "x": 14,
-   "y": 34,
+   "y": 24,
    "angle": 0.0
   },
   "target": {
    "x": 60,
    "y": 9,
    "w": 13,
-   "h": 3.6,
+   "h": 3.4,
    "angle": -1.5707963267948966,
    "headings": [
-    -1.5707963267948966
+    1.5707963267948966
    ],
    "tol": 8,
    "requireStop": true,
@@ -34,20 +34,20 @@
    {
     "id": "large-coach-station-1",
     "type": "bay",
-    "x": 45.6,
+    "x": 53.2,
     "y": 9,
     "w": 13,
-    "h": 3.6,
+    "h": 3.4,
     "angle": -1.5707963267948966,
     "color": "#f2efe6"
    },
    {
     "id": "large-coach-station-2",
     "type": "bay",
-    "x": 52.8,
+    "x": 56.6,
     "y": 9,
     "w": 13,
-    "h": 3.6,
+    "h": 3.4,
     "angle": -1.5707963267948966,
     "color": "#f2efe6"
    },
@@ -57,105 +57,155 @@
     "x": 60,
     "y": 9,
     "w": 13,
-    "h": 3.6,
+    "h": 3.4,
     "angle": -1.5707963267948966,
     "color": "#f2efe6"
    },
    {
     "id": "large-coach-station-4",
     "type": "bay",
-    "x": 67.2,
+    "x": 63.4,
     "y": 9,
     "w": 13,
-    "h": 3.6,
+    "h": 3.4,
     "angle": -1.5707963267948966,
     "color": "#f2efe6"
    },
    {
     "id": "large-coach-station-5",
     "type": "bay",
-    "x": 74.4,
+    "x": 66.8,
     "y": 9,
     "w": 13,
-    "h": 3.6,
+    "h": 3.4,
     "angle": -1.5707963267948966,
     "color": "#f2efe6"
    },
    {
     "id": "large-coach-station-6",
     "type": "car",
-    "x": 52.8,
-    "y": 9,
-    "w": 12.0,
-    "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#90caf9"
-   },
-   {
-    "id": "large-coach-station-7",
-    "type": "car",
-    "x": 67.2,
-    "y": 9,
-    "w": 12.0,
-    "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#a5d6a7"
-   },
-   {
-    "id": "large-coach-station-8",
-    "type": "car",
-    "x": 45.6,
-    "y": 9,
+    "x": 53.2,
+    "y": 9.4,
     "w": 12.0,
     "h": 2.55,
     "angle": -1.5707963267948966,
     "color": "#ffcc80"
    },
    {
+    "id": "large-coach-station-7",
+    "type": "car",
+    "x": 56.6,
+    "y": 9.9,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#90caf9"
+   },
+   {
+    "id": "large-coach-station-8",
+    "type": "car",
+    "x": 63.4,
+    "y": 9.9,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#a5d6a7"
+   },
+   {
     "id": "large-coach-station-9",
-    "type": "cone",
-    "x": 20,
-    "y": 24,
-    "w": 0.5,
-    "h": 0.5,
-    "angle": 0,
-    "color": "#e65100"
+    "type": "car",
+    "x": 66.8,
+    "y": 9.4,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#ce93d8"
    },
    {
     "id": "large-coach-station-10",
-    "type": "cone",
-    "x": 28,
-    "y": 24,
-    "w": 0.5,
-    "h": 0.5,
+    "type": "post",
+    "x": 61.79,
+    "y": 15.8,
+    "w": 0.4,
+    "h": 0.4,
     "angle": 0,
-    "color": "#e65100"
+    "color": "#ffca28"
    },
    {
     "id": "large-coach-station-11",
+    "type": "container",
+    "x": 40,
+    "y": 29,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#1565c0"
+   },
+   {
+    "id": "large-coach-station-12",
+    "type": "container",
+    "x": 52.4,
+    "y": 29,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "large-coach-station-13",
+    "type": "car",
+    "x": 72,
+    "y": 31,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#b0bec5"
+   },
+   {
+    "id": "large-coach-station-14",
     "type": "cone",
-    "x": 36,
-    "y": 24,
+    "x": 20,
+    "y": 22,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-coach-station-12",
+    "id": "large-coach-station-15",
+    "type": "cone",
+    "x": 28,
+    "y": 22,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-coach-station-16",
+    "type": "cone",
+    "x": 36,
+    "y": 22,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-coach-station-17",
     "type": "tree",
     "x": 84,
-    "y": 40,
+    "y": 42,
     "w": 3.4,
     "h": 3.4,
     "angle": 0,
     "color": "#2e7d32"
    },
    {
-    "id": "large-coach-station-13",
+    "id": "large-coach-station-18",
     "type": "tree",
     "x": 8,
-    "y": 42,
+    "y": 44,
     "w": 3.4,
     "h": 3.4,
     "angle": 0,
@@ -197,8 +247,8 @@
  {
   "id": "large-dock-reverse",
   "name": "货场月台倒车",
-  "description": "倒车靠上月台，车尾贴近月台边缘停稳。",
-  "par": 1,
+  "description": "两辆货车之间倒车靠上月台，对面集装箱压缩摆头空间，车尾贴近月台边缘停稳。",
+  "par": 2,
   "difficulty": "Medium",
   "group": "large",
   "bounds": {
@@ -209,14 +259,14 @@
   },
   "start": {
    "x": 14,
-   "y": 18,
+   "y": 16,
    "angle": 0.0
   },
   "target": {
    "x": 56,
    "y": 43,
    "w": 13,
-   "h": 3.6,
+   "h": 3.3,
    "angle": 1.5707963267948966,
    "headings": [
     -1.5707963267948966
@@ -227,7 +277,7 @@
   },
   "items": [
    {
-    "id": "large-dock-reverse-14",
+    "id": "large-dock-reverse-19",
     "type": "platform",
     "x": 45,
     "y": 52,
@@ -237,120 +287,180 @@
     "color": "#8d9299"
    },
    {
-    "id": "large-dock-reverse-15",
+    "id": "large-dock-reverse-20",
     "type": "bay",
-    "x": 41.6,
+    "x": 49.4,
     "y": 43,
     "w": 13,
-    "h": 3.6,
+    "h": 3.3,
     "angle": 1.5707963267948966,
     "color": "#f2efe6"
    },
    {
-    "id": "large-dock-reverse-16",
+    "id": "large-dock-reverse-21",
     "type": "bay",
-    "x": 48.8,
+    "x": 52.7,
     "y": 43,
     "w": 13,
-    "h": 3.6,
+    "h": 3.3,
     "angle": 1.5707963267948966,
     "color": "#f2efe6"
    },
    {
-    "id": "large-dock-reverse-17",
+    "id": "large-dock-reverse-22",
     "type": "bay",
     "x": 56,
     "y": 43,
     "w": 13,
-    "h": 3.6,
+    "h": 3.3,
     "angle": 1.5707963267948966,
     "color": "#f2efe6"
    },
    {
-    "id": "large-dock-reverse-18",
+    "id": "large-dock-reverse-23",
     "type": "bay",
-    "x": 63.2,
+    "x": 59.3,
     "y": 43,
     "w": 13,
-    "h": 3.6,
+    "h": 3.3,
     "angle": 1.5707963267948966,
     "color": "#f2efe6"
    },
    {
-    "id": "large-dock-reverse-19",
+    "id": "large-dock-reverse-24",
     "type": "bay",
-    "x": 70.4,
+    "x": 62.6,
     "y": 43,
     "w": 13,
-    "h": 3.6,
+    "h": 3.3,
     "angle": 1.5707963267948966,
     "color": "#f2efe6"
    },
    {
-    "id": "large-dock-reverse-20",
+    "id": "large-dock-reverse-25",
     "type": "car",
-    "x": 48.8,
-    "y": 44.6,
+    "x": 49.4,
+    "y": 43.4,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#ffe0b2"
+   },
+   {
+    "id": "large-dock-reverse-26",
+    "type": "car",
+    "x": 52.7,
+    "y": 40.9,
     "w": 9.6,
     "h": 2.55,
     "angle": -1.5707963267948966,
     "color": "#cfd8dc"
    },
    {
-    "id": "large-dock-reverse-21",
+    "id": "large-dock-reverse-27",
     "type": "car",
-    "x": 70.4,
-    "y": 44.6,
+    "x": 59.3,
+    "y": 40.9,
     "w": 9.6,
     "h": 2.55,
-    "angle": -1.5707963267948966,
+    "angle": 1.5707963267948966,
     "color": "#bcaaa4"
    },
    {
-    "id": "large-dock-reverse-22",
+    "id": "large-dock-reverse-28",
+    "type": "car",
+    "x": 62.6,
+    "y": 43.4,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#c8e6c9"
+   },
+   {
+    "id": "large-dock-reverse-29",
+    "type": "post",
+    "x": 57.79,
+    "y": 36.2,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-dock-reverse-30",
+    "type": "container",
+    "x": 37,
+    "y": 24,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "large-dock-reverse-31",
+    "type": "container",
+    "x": 49.4,
+    "y": 24,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#1565c0"
+   },
+   {
+    "id": "large-dock-reverse-32",
+    "type": "car",
+    "x": 68,
+    "y": 22,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 0.0,
+    "color": "#b0bec5"
+   },
+   {
+    "id": "large-dock-reverse-33",
     "type": "cone",
     "x": 24,
-    "y": 30,
+    "y": 31,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-dock-reverse-23",
+    "id": "large-dock-reverse-34",
     "type": "cone",
     "x": 32,
-    "y": 30,
+    "y": 31,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-dock-reverse-24",
+    "id": "large-dock-reverse-35",
     "type": "cone",
     "x": 40,
-    "y": 30,
+    "y": 31,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-dock-reverse-25",
+    "id": "large-dock-reverse-36",
     "type": "shelf",
     "x": 12,
-    "y": 10,
+    "y": 8,
     "w": 14,
     "h": 1.2,
     "angle": 0,
     "color": "#ef6c00"
    },
    {
-    "id": "large-dock-reverse-26",
+    "id": "large-dock-reverse-37",
     "type": "shelf",
     "x": 12,
-    "y": 14,
+    "y": 12,
     "w": 14,
     "h": 1.2,
     "angle": 0,
@@ -364,7 +474,7 @@
    {
     "type": "label",
     "x": 56,
-    "y": 34,
+    "y": 33,
     "text": "月台",
     "color": "#f5b83d"
    },
@@ -373,11 +483,11 @@
     "pts": [
      [
       8,
-      36.5
+      34.5
      ],
      [
       82,
-      36.5
+      34.5
      ]
     ],
     "color": "#f2efe6",
@@ -392,8 +502,8 @@
  {
   "id": "large-bus-stop",
   "name": "大巴侧方进站",
-  "description": "贴边停进公交站台，整车进框。",
-  "par": 1,
+  "description": "站台空位只比车长多 4 米，前后大巴贴紧，对面还有停放车辆压缩街道。整车进框。",
+  "par": 2,
   "difficulty": "Medium",
   "group": "large",
   "bounds": {
@@ -410,7 +520,7 @@
   "target": {
    "x": 60,
    "y": 5,
-   "w": 15,
+   "w": 15.8,
    "h": 3.4,
    "angle": 0.0,
    "headings": [
@@ -421,7 +531,7 @@
   },
   "items": [
    {
-    "id": "large-bus-stop-27",
+    "id": "large-bus-stop-38",
     "type": "curb",
     "x": 50,
     "y": 1.2,
@@ -431,9 +541,9 @@
     "color": "#cfcac0"
    },
    {
-    "id": "large-bus-stop-28",
+    "id": "large-bus-stop-39",
     "type": "car",
-    "x": 36,
+    "x": 46,
     "y": 5,
     "w": 12.0,
     "h": 2.55,
@@ -441,80 +551,90 @@
     "color": "#90caf9"
    },
    {
-    "id": "large-bus-stop-29",
+    "id": "large-bus-stop-40",
     "type": "car",
-    "x": 84,
+    "x": 74,
     "y": 5,
     "w": 12.0,
     "h": 2.55,
-    "angle": 0.0,
+    "angle": 3.141592653589793,
     "color": "#ffcc80"
    },
    {
-    "id": "large-bus-stop-30",
+    "id": "large-bus-stop-41",
     "type": "post",
     "x": 52,
-    "y": 10.5,
+    "y": 12.5,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
     "color": "#ffca28"
    },
    {
-    "id": "large-bus-stop-31",
-    "type": "post",
-    "x": 60,
-    "y": 10.5,
-    "w": 0.4,
-    "h": 0.4,
-    "angle": 0,
-    "color": "#ffca28"
-   },
-   {
-    "id": "large-bus-stop-32",
+    "id": "large-bus-stop-42",
     "type": "post",
     "x": 68,
-    "y": 10.5,
+    "y": 12.5,
     "w": 0.4,
     "h": 0.4,
     "angle": 0,
     "color": "#ffca28"
    },
    {
-    "id": "large-bus-stop-33",
+    "id": "large-bus-stop-43",
+    "type": "car",
+    "x": 48,
+    "y": 18,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": 0.0,
+    "color": "#a5d6a7"
+   },
+   {
+    "id": "large-bus-stop-44",
+    "type": "car",
+    "x": 61,
+    "y": 18,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": 0.0,
+    "color": "#ce93d8"
+   },
+   {
+    "id": "large-bus-stop-45",
     "type": "island",
     "x": 50,
-    "y": 30,
+    "y": 26,
     "w": 60,
     "h": 3,
     "angle": 0,
     "color": "#5f8a43"
    },
    {
-    "id": "large-bus-stop-34",
+    "id": "large-bus-stop-46",
     "type": "cone",
-    "x": 18,
-    "y": 16,
+    "x": 24,
+    "y": 20,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-bus-stop-35",
+    "id": "large-bus-stop-47",
     "type": "cone",
-    "x": 26,
-    "y": 16,
+    "x": 32,
+    "y": 20,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-bus-stop-36",
+    "id": "large-bus-stop-48",
     "type": "cone",
-    "x": 34,
-    "y": 16,
+    "x": 40,
+    "y": 20,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
@@ -528,7 +648,7 @@
    {
     "type": "label",
     "x": 60,
-    "y": 13.5,
+    "y": 9.2,
     "text": "公交站",
     "color": "#f5b83d"
    },
@@ -536,11 +656,11 @@
     "type": "line",
     "pts": [
      [
-      44,
+      50,
       8.6
      ],
      [
-      76,
+      70,
       8.6
      ]
     ],
@@ -552,8 +672,8 @@
  {
   "id": "large-logistics-row",
   "name": "物流园车位排",
-  "description": "两辆货车之间倒车入库，间距只有 3.8 米。",
-  "par": 1,
+  "description": "货车间距只有 3.35 米，对面集装箱把通道压到 13 米，倒车入库要分步平移。",
+  "par": 2,
   "difficulty": "Hard",
   "group": "large",
   "bounds": {
@@ -564,14 +684,14 @@
   },
   "start": {
    "x": 14,
-   "y": 32,
+   "y": 24,
    "angle": 0.0
   },
   "target": {
    "x": 60,
    "y": 9,
    "w": 13,
-   "h": 3.8,
+   "h": 3.35,
    "angle": -1.5707963267948966,
    "headings": [
     1.5707963267948966,
@@ -583,240 +703,230 @@
   },
   "items": [
    {
-    "id": "large-logistics-row-37",
-    "type": "bay",
-    "x": 41,
-    "y": 9,
-    "w": 13,
-    "h": 3.8,
-    "angle": -1.5707963267948966,
-    "color": "#f2efe6"
-   },
-   {
-    "id": "large-logistics-row-38",
-    "type": "car",
-    "x": 41,
-    "y": 10.2,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#cfd8dc"
-   },
-   {
-    "id": "large-logistics-row-39",
-    "type": "bay",
-    "x": 44.8,
-    "y": 9,
-    "w": 13,
-    "h": 3.8,
-    "angle": -1.5707963267948966,
-    "color": "#f2efe6"
-   },
-   {
-    "id": "large-logistics-row-40",
-    "type": "car",
-    "x": 44.8,
-    "y": 10.2,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#ffe0b2"
-   },
-   {
-    "id": "large-logistics-row-41",
-    "type": "bay",
-    "x": 48.6,
-    "y": 9,
-    "w": 13,
-    "h": 3.8,
-    "angle": -1.5707963267948966,
-    "color": "#f2efe6"
-   },
-   {
-    "id": "large-logistics-row-42",
-    "type": "car",
-    "x": 48.6,
-    "y": 10.2,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#c8e6c9"
-   },
-   {
-    "id": "large-logistics-row-43",
-    "type": "bay",
-    "x": 52.4,
-    "y": 9,
-    "w": 13,
-    "h": 3.8,
-    "angle": -1.5707963267948966,
-    "color": "#f2efe6"
-   },
-   {
-    "id": "large-logistics-row-44",
-    "type": "car",
-    "x": 52.4,
-    "y": 10.2,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#cfd8dc"
-   },
-   {
-    "id": "large-logistics-row-45",
-    "type": "bay",
-    "x": 56.2,
-    "y": 9,
-    "w": 13,
-    "h": 3.8,
-    "angle": -1.5707963267948966,
-    "color": "#f2efe6"
-   },
-   {
-    "id": "large-logistics-row-46",
-    "type": "car",
-    "x": 56.2,
-    "y": 10.2,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#ffe0b2"
-   },
-   {
-    "id": "large-logistics-row-47",
-    "type": "bay",
-    "x": 60,
-    "y": 9,
-    "w": 13,
-    "h": 3.8,
-    "angle": -1.5707963267948966,
-    "color": "#f2efe6"
-   },
-   {
-    "id": "large-logistics-row-48",
-    "type": "bay",
-    "x": 63.8,
-    "y": 9,
-    "w": 13,
-    "h": 3.8,
-    "angle": -1.5707963267948966,
-    "color": "#f2efe6"
-   },
-   {
     "id": "large-logistics-row-49",
-    "type": "car",
-    "x": 63.8,
-    "y": 10.2,
-    "w": 9.6,
-    "h": 2.55,
+    "type": "bay",
+    "x": 46.6,
+    "y": 9,
+    "w": 13,
+    "h": 3.35,
     "angle": -1.5707963267948966,
-    "color": "#cfd8dc"
+    "color": "#f2efe6"
    },
    {
     "id": "large-logistics-row-50",
-    "type": "bay",
-    "x": 67.6,
-    "y": 9,
-    "w": 13,
-    "h": 3.8,
+    "type": "car",
+    "x": 46.6,
+    "y": 9.6,
+    "w": 9.6,
+    "h": 2.55,
     "angle": -1.5707963267948966,
-    "color": "#f2efe6"
+    "color": "#cfd8dc"
    },
    {
     "id": "large-logistics-row-51",
-    "type": "car",
-    "x": 67.6,
-    "y": 10.2,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#ffe0b2"
-   },
-   {
-    "id": "large-logistics-row-52",
     "type": "bay",
-    "x": 71.4,
+    "x": 49.95,
     "y": 9,
     "w": 13,
-    "h": 3.8,
+    "h": 3.35,
     "angle": -1.5707963267948966,
     "color": "#f2efe6"
    },
    {
-    "id": "large-logistics-row-53",
+    "id": "large-logistics-row-52",
     "type": "car",
-    "x": 71.4,
-    "y": 10.2,
+    "x": 49.95,
+    "y": 9.6,
     "w": 9.6,
     "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#ffe0b2"
+   },
+   {
+    "id": "large-logistics-row-53",
+    "type": "bay",
+    "x": 53.3,
+    "y": 9,
+    "w": 13,
+    "h": 3.35,
     "angle": -1.5707963267948966,
-    "color": "#c8e6c9"
+    "color": "#f2efe6"
    },
    {
     "id": "large-logistics-row-54",
     "type": "car",
-    "x": 30,
-    "y": 47,
+    "x": 53.3,
+    "y": 9.6,
     "w": 9.6,
     "h": 2.55,
-    "angle": 1.5707963267948966,
-    "color": "#b0bec5"
+    "angle": -1.5707963267948966,
+    "color": "#c8e6c9"
    },
    {
     "id": "large-logistics-row-55",
-    "type": "car",
-    "x": 41.4,
-    "y": 47,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": 1.5707963267948966,
-    "color": "#b0bec5"
+    "type": "bay",
+    "x": 56.65,
+    "y": 9,
+    "w": 13,
+    "h": 3.35,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
    },
    {
     "id": "large-logistics-row-56",
     "type": "car",
-    "x": 52.8,
-    "y": 47,
+    "x": 56.65,
+    "y": 10.9,
     "w": 9.6,
     "h": 2.55,
     "angle": 1.5707963267948966,
-    "color": "#b0bec5"
+    "color": "#cfd8dc"
    },
    {
     "id": "large-logistics-row-57",
-    "type": "car",
-    "x": 64.2,
-    "y": 47,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": 1.5707963267948966,
-    "color": "#b0bec5"
+    "type": "bay",
+    "x": 60,
+    "y": 9,
+    "w": 13,
+    "h": 3.35,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
    },
    {
     "id": "large-logistics-row-58",
-    "type": "car",
-    "x": 75.6,
-    "y": 47,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": 1.5707963267948966,
-    "color": "#b0bec5"
+    "type": "bay",
+    "x": 63.35,
+    "y": 9,
+    "w": 13,
+    "h": 3.35,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
    },
    {
     "id": "large-logistics-row-59",
+    "type": "car",
+    "x": 63.35,
+    "y": 10.9,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#c8e6c9"
+   },
+   {
+    "id": "large-logistics-row-60",
+    "type": "bay",
+    "x": 66.7,
+    "y": 9,
+    "w": 13,
+    "h": 3.35,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-61",
+    "type": "car",
+    "x": 66.7,
+    "y": 9.6,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#cfd8dc"
+   },
+   {
+    "id": "large-logistics-row-62",
+    "type": "bay",
+    "x": 70.05,
+    "y": 9,
+    "w": 13,
+    "h": 3.35,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-63",
+    "type": "car",
+    "x": 70.05,
+    "y": 9.6,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#ffe0b2"
+   },
+   {
+    "id": "large-logistics-row-64",
+    "type": "bay",
+    "x": 73.4,
+    "y": 9,
+    "w": 13,
+    "h": 3.35,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-65",
+    "type": "car",
+    "x": 73.4,
+    "y": 9.6,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#c8e6c9"
+   },
+   {
+    "id": "large-logistics-row-66",
+    "type": "post",
+    "x": 61.79,
+    "y": 15.8,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-logistics-row-67",
+    "type": "container",
+    "x": 41,
+    "y": 30,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#1565c0"
+   },
+   {
+    "id": "large-logistics-row-68",
+    "type": "container",
+    "x": 53.4,
+    "y": 30,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "large-logistics-row-69",
+    "type": "container",
+    "x": 74,
+    "y": 30,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "large-logistics-row-70",
     "type": "cone",
     "x": 16,
-    "y": 30,
+    "y": 22,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-logistics-row-60",
+    "id": "large-logistics-row-71",
     "type": "cone",
     "x": 22,
-    "y": 30,
+    "y": 22,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
@@ -830,7 +940,7 @@
    {
     "type": "label",
     "x": 60,
-    "y": 21,
+    "y": 20,
     "text": "物流园",
     "color": "#f5b83d"
    }
@@ -839,8 +949,8 @@
  {
   "id": "large-alley-turn",
   "name": "窄巷掉头",
-  "description": "在院子里多把掉头，停进西侧车位。留意内轮差。",
-  "par": 2,
+  "description": "在院子里多把掉头，倒车挤进西侧两辆大巴之间的车位，库角有柱、对面有集装箱。留意内轮差。",
+  "par": 3,
   "difficulty": "Hard",
   "group": "large",
   "bounds": {
@@ -855,20 +965,21 @@
    "angle": 3.141592653589793
   },
   "target": {
-   "x": 16,
+   "x": 9,
    "y": 34,
-   "w": 16,
-   "h": 7,
+   "w": 13,
+   "h": 3.4,
    "angle": 3.141592653589793,
    "headings": [
-    3.141592653589793
+    0.0
    ],
-   "tol": 10,
-   "requireStop": true
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": 3.141592653589793
   },
   "items": [
    {
-    "id": "large-alley-turn-61",
+    "id": "large-alley-turn-72",
     "type": "wall",
     "x": 42,
     "y": 6,
@@ -878,7 +989,7 @@
     "color": "#7a7d82"
    },
    {
-    "id": "large-alley-turn-62",
+    "id": "large-alley-turn-73",
     "type": "wall",
     "x": 20,
     "y": 20,
@@ -888,7 +999,7 @@
     "color": "#7a7d82"
    },
    {
-    "id": "large-alley-turn-63",
+    "id": "large-alley-turn-74",
     "type": "container",
     "x": 74,
     "y": 24,
@@ -898,7 +1009,7 @@
     "color": "#2e7d32"
    },
    {
-    "id": "large-alley-turn-64",
+    "id": "large-alley-turn-75",
     "type": "container",
     "x": 74,
     "y": 28.5,
@@ -908,50 +1019,120 @@
     "color": "#ef6c00"
    },
    {
-    "id": "large-alley-turn-65",
+    "id": "large-alley-turn-76",
     "type": "container",
     "x": 12,
-    "y": 44,
+    "y": 47,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
     "color": "#6a1b9a"
    },
    {
-    "id": "large-alley-turn-66",
+    "id": "large-alley-turn-77",
+    "type": "bay",
+    "x": 9,
+    "y": 30.6,
+    "w": 13,
+    "h": 3.4,
+    "angle": 3.141592653589793,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-alley-turn-78",
+    "type": "bay",
+    "x": 9,
+    "y": 34,
+    "w": 13,
+    "h": 3.4,
+    "angle": 3.141592653589793,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-alley-turn-79",
+    "type": "bay",
+    "x": 9,
+    "y": 37.4,
+    "w": 13,
+    "h": 3.4,
+    "angle": 3.141592653589793,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-alley-turn-80",
+    "type": "car",
+    "x": 10,
+    "y": 30.6,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": 3.141592653589793,
+    "color": "#90caf9"
+   },
+   {
+    "id": "large-alley-turn-81",
+    "type": "car",
+    "x": 10,
+    "y": 37.4,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": 0.0,
+    "color": "#ffcc80"
+   },
+   {
+    "id": "large-alley-turn-82",
+    "type": "post",
+    "x": 15.8,
+    "y": 35.79,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-alley-turn-83",
+    "type": "container",
+    "x": 30,
+    "y": 28,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 1.5707963267948966,
+    "color": "#1565c0"
+   },
+   {
+    "id": "large-alley-turn-84",
     "type": "cone",
     "x": 44,
-    "y": 36,
+    "y": 40,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-alley-turn-67",
+    "id": "large-alley-turn-85",
     "type": "cone",
     "x": 52,
-    "y": 36,
+    "y": 40,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-alley-turn-68",
+    "id": "large-alley-turn-86",
     "type": "cone",
     "x": 60,
-    "y": 36,
+    "y": 40,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-alley-turn-69",
+    "id": "large-alley-turn-87",
     "type": "tree",
     "x": 80,
-    "y": 42,
+    "y": 44,
     "w": 3.4,
     "h": 3.4,
     "angle": 0,
@@ -964,8 +1145,8 @@
   "scenery": [
    {
     "type": "label",
-    "x": 16,
-    "y": 26,
+    "x": 24,
+    "y": 42,
     "text": "掉头区",
     "color": "#f5b83d"
    }
@@ -974,8 +1155,8 @@
  {
   "id": "large-warehouse-door",
   "name": "仓库卷帘门",
-  "description": "倒车穿过 4.4 米宽的卷帘门，停进库内车位。",
-  "par": 1,
+  "description": "倒车穿过 3.6 米宽的卷帘门，库内货架只留 4 米宽的口袋，对面货车压缩摆头。",
+  "par": 2,
   "difficulty": "Hard",
   "group": "large",
   "bounds": {
@@ -986,14 +1167,14 @@
   },
   "start": {
    "x": 16,
-   "y": 42,
+   "y": 44,
    "angle": 0.0
   },
   "target": {
-   "x": 62,
+   "x": 60,
    "y": 8.5,
    "w": 13,
-   "h": 3.8,
+   "h": 3.4,
    "angle": -1.5707963267948966,
    "headings": [
     1.5707963267948966
@@ -1004,29 +1185,29 @@
   },
   "items": [
    {
-    "id": "large-warehouse-door-70",
+    "id": "large-warehouse-door-88",
     "type": "wall",
-    "x": 29.9,
+    "x": 29.1,
     "y": 16,
-    "w": 59.8,
+    "w": 58.2,
     "h": 0.6,
     "angle": 0.0,
     "color": "#7a7d82"
    },
    {
-    "id": "large-warehouse-door-71",
+    "id": "large-warehouse-door-89",
     "type": "wall",
-    "x": 77.1,
+    "x": 76.9,
     "y": 16,
-    "w": 25.8,
+    "w": 30.2,
     "h": 0.6,
     "angle": 0.0,
     "color": "#7a7d82"
    },
    {
-    "id": "large-warehouse-door-72",
+    "id": "large-warehouse-door-90",
     "type": "post",
-    "x": 59.8,
+    "x": 58.2,
     "y": 16,
     "w": 0.4,
     "h": 0.4,
@@ -1034,9 +1215,9 @@
     "color": "#ffca28"
    },
    {
-    "id": "large-warehouse-door-73",
+    "id": "large-warehouse-door-91",
     "type": "post",
-    "x": 64.2,
+    "x": 61.8,
     "y": 16,
     "w": 0.4,
     "h": 0.4,
@@ -1044,27 +1225,27 @@
     "color": "#ffca28"
    },
    {
-    "id": "large-warehouse-door-74",
+    "id": "large-warehouse-door-92",
     "type": "shelf",
-    "x": 52,
+    "x": 57.4,
     "y": 8,
     "w": 13,
     "h": 1.2,
-    "angle": 90,
+    "angle": 1.5707963267948966,
     "color": "#ef6c00"
    },
    {
-    "id": "large-warehouse-door-75",
+    "id": "large-warehouse-door-93",
     "type": "shelf",
-    "x": 72,
+    "x": 62.6,
     "y": 8,
     "w": 13,
     "h": 1.2,
-    "angle": 90,
+    "angle": 1.5707963267948966,
     "color": "#ef6c00"
    },
    {
-    "id": "large-warehouse-door-76",
+    "id": "large-warehouse-door-94",
     "type": "shelf",
     "x": 20,
     "y": 6,
@@ -1074,7 +1255,7 @@
     "color": "#ef6c00"
    },
    {
-    "id": "large-warehouse-door-77",
+    "id": "large-warehouse-door-95",
     "type": "shelf",
     "x": 20,
     "y": 10,
@@ -1084,40 +1265,50 @@
     "color": "#ef6c00"
    },
    {
-    "id": "large-warehouse-door-78",
+    "id": "large-warehouse-door-96",
     "type": "car",
-    "x": 84,
-    "y": 40,
+    "x": 54,
+    "y": 34,
     "w": 9.6,
     "h": 2.55,
     "angle": 0.0,
     "color": "#cfd8dc"
    },
    {
-    "id": "large-warehouse-door-79",
+    "id": "large-warehouse-door-97",
+    "type": "container",
+    "x": 78,
+    "y": 30,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#1565c0"
+   },
+   {
+    "id": "large-warehouse-door-98",
     "type": "cone",
     "x": 30,
-    "y": 30,
+    "y": 26,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-warehouse-door-80",
+    "id": "large-warehouse-door-99",
     "type": "cone",
     "x": 38,
-    "y": 30,
+    "y": 26,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-warehouse-door-81",
+    "id": "large-warehouse-door-100",
     "type": "cone",
     "x": 46,
-    "y": 30,
+    "y": 26,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
@@ -1130,17 +1321,17 @@
   "scenery": [
    {
     "type": "rect",
-    "x": 62,
+    "x": 60,
     "y": 16,
-    "w": 4.4,
+    "w": 3.6,
     "h": 0.8,
     "angle": 0.0,
     "fill": "#b0bec5"
    },
    {
     "type": "label",
-    "x": 62,
-    "y": 24,
+    "x": 60,
+    "y": 21,
     "text": "卷帘门",
     "color": "#f5b83d"
    }
@@ -1149,8 +1340,8 @@
  {
   "id": "large-diagonal-45",
   "name": "斜列大车位",
-  "description": "45 度斜列车位，顺势驶入。",
-  "par": 0,
+  "description": "45 度斜列车位间距 3.4 米，两侧大巴探出库口，倒车斜插进位，小心库角柱。",
+  "par": 1,
   "difficulty": "Medium",
   "group": "large",
   "bounds": {
@@ -1168,10 +1359,10 @@
    "x": 62,
    "y": 15,
    "w": 13,
-   "h": 3.8,
+   "h": 3.4,
    "angle": -0.7853981633974483,
    "headings": [
-    -0.7853981633974483
+    2.356194490192345
    ],
    "tol": 8,
    "requireStop": true,
@@ -1179,131 +1370,161 @@
   },
   "items": [
    {
-    "id": "large-diagonal-45-82",
+    "id": "large-diagonal-45-101",
     "type": "bay",
-    "x": 56.0,
-    "y": 9.0,
+    "x": 57.2,
+    "y": 10.2,
     "w": 13,
-    "h": 3.8,
+    "h": 3.4,
     "angle": -0.7853981633974483,
     "color": "#f2efe6"
    },
    {
-    "id": "large-diagonal-45-83",
+    "id": "large-diagonal-45-102",
     "type": "car",
-    "x": 56.0,
-    "y": 9.0,
+    "x": 56.900000000000006,
+    "y": 10.5,
     "w": 12.0,
     "h": 2.55,
     "angle": -0.7853981633974483,
     "color": "#90caf9"
    },
    {
-    "id": "large-diagonal-45-84",
+    "id": "large-diagonal-45-103",
     "type": "bay",
-    "x": 59.0,
-    "y": 12.0,
+    "x": 59.6,
+    "y": 12.6,
     "w": 13,
-    "h": 3.8,
+    "h": 3.4,
     "angle": -0.7853981633974483,
     "color": "#f2efe6"
    },
    {
-    "id": "large-diagonal-45-85",
+    "id": "large-diagonal-45-104",
     "type": "car",
-    "x": 59.0,
-    "y": 12.0,
+    "x": 58.96,
+    "y": 13.24,
     "w": 12.0,
     "h": 2.55,
     "angle": -0.7853981633974483,
     "color": "#a5d6a7"
    },
    {
-    "id": "large-diagonal-45-86",
+    "id": "large-diagonal-45-105",
     "type": "bay",
     "x": 62.0,
     "y": 15.0,
     "w": 13,
-    "h": 3.8,
+    "h": 3.4,
     "angle": -0.7853981633974483,
     "color": "#f2efe6"
    },
    {
-    "id": "large-diagonal-45-87",
+    "id": "large-diagonal-45-106",
     "type": "bay",
-    "x": 65.0,
-    "y": 18.0,
+    "x": 64.4,
+    "y": 17.4,
     "w": 13,
-    "h": 3.8,
+    "h": 3.4,
     "angle": -0.7853981633974483,
     "color": "#f2efe6"
    },
    {
-    "id": "large-diagonal-45-88",
+    "id": "large-diagonal-45-107",
     "type": "car",
-    "x": 65.0,
-    "y": 18.0,
+    "x": 63.760000000000005,
+    "y": 18.04,
     "w": 12.0,
     "h": 2.55,
     "angle": -0.7853981633974483,
     "color": "#ffcc80"
    },
    {
-    "id": "large-diagonal-45-89",
+    "id": "large-diagonal-45-108",
     "type": "bay",
-    "x": 68.0,
-    "y": 21.0,
+    "x": 66.8,
+    "y": 19.8,
     "w": 13,
-    "h": 3.8,
+    "h": 3.4,
     "angle": -0.7853981633974483,
     "color": "#f2efe6"
    },
    {
-    "id": "large-diagonal-45-90",
+    "id": "large-diagonal-45-109",
     "type": "car",
-    "x": 68.0,
-    "y": 21.0,
+    "x": 66.5,
+    "y": 20.1,
     "w": 12.0,
     "h": 2.55,
     "angle": -0.7853981633974483,
     "color": "#ce93d8"
    },
    {
-    "id": "large-diagonal-45-91",
+    "id": "large-diagonal-45-110",
+    "type": "post",
+    "x": 58.5,
+    "y": 21.1,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-diagonal-45-111",
+    "type": "container",
+    "x": 46,
+    "y": 34,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": -0.7853981633974483,
+    "color": "#1565c0"
+   },
+   {
+    "id": "large-diagonal-45-112",
+    "type": "container",
+    "x": 66,
+    "y": 44,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "large-diagonal-45-113",
     "type": "cone",
     "x": 24,
-    "y": 40,
+    "y": 44,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-diagonal-45-92",
+    "id": "large-diagonal-45-114",
     "type": "cone",
     "x": 32,
-    "y": 40,
+    "y": 44,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-diagonal-45-93",
+    "id": "large-diagonal-45-115",
     "type": "cone",
     "x": 40,
-    "y": 40,
+    "y": 44,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-diagonal-45-94",
+    "id": "large-diagonal-45-116",
     "type": "island",
-    "x": 48,
-    "y": 50,
-    "w": 70,
+    "x": 40,
+    "y": 52,
+    "w": 56,
     "h": 3,
     "angle": 0,
     "color": "#5f8a43"
@@ -1325,8 +1546,8 @@
  {
   "id": "large-container-yard",
   "name": "集装箱堆场",
-  "description": "穿过集装箱堆场，停进东侧车位。",
-  "par": 1,
+  "description": "穿过集装箱堆场，挤进东侧两辆大巴之间的车位，对面箱墙只留 11 米通道。",
+  "par": 2,
   "difficulty": "Hard",
   "group": "large",
   "bounds": {
@@ -1344,7 +1565,7 @@
    "x": 90,
    "y": 12,
    "w": 13,
-   "h": 3.6,
+   "h": 3.3,
    "angle": -1.5707963267948966,
    "headings": [
     1.5707963267948966,
@@ -1356,7 +1577,7 @@
   },
   "items": [
    {
-    "id": "large-container-yard-95",
+    "id": "large-container-yard-117",
     "type": "container",
     "x": 24,
     "y": 12,
@@ -1366,7 +1587,7 @@
     "color": "#1565c0"
    },
    {
-    "id": "large-container-yard-96",
+    "id": "large-container-yard-118",
     "type": "container",
     "x": 38,
     "y": 12,
@@ -1376,7 +1597,7 @@
     "color": "#2e7d32"
    },
    {
-    "id": "large-container-yard-97",
+    "id": "large-container-yard-119",
     "type": "container",
     "x": 52,
     "y": 12,
@@ -1386,7 +1607,7 @@
     "color": "#ef6c00"
    },
    {
-    "id": "large-container-yard-98",
+    "id": "large-container-yard-120",
     "type": "container",
     "x": 38,
     "y": 34,
@@ -1396,7 +1617,7 @@
     "color": "#6a1b9a"
    },
    {
-    "id": "large-container-yard-99",
+    "id": "large-container-yard-121",
     "type": "container",
     "x": 52,
     "y": 34,
@@ -1406,37 +1627,87 @@
     "color": "#00838f"
    },
    {
-    "id": "large-container-yard-100",
+    "id": "large-container-yard-122",
+    "type": "bay",
+    "x": 86.7,
+    "y": 12,
+    "w": 13,
+    "h": 3.3,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-container-yard-123",
+    "type": "bay",
+    "x": 90,
+    "y": 12,
+    "w": 13,
+    "h": 3.3,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-container-yard-124",
+    "type": "bay",
+    "x": 93.3,
+    "y": 12,
+    "w": 13,
+    "h": 3.3,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-container-yard-125",
+    "type": "car",
+    "x": 86.7,
+    "y": 12.9,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#90caf9"
+   },
+   {
+    "id": "large-container-yard-126",
+    "type": "car",
+    "x": 93.3,
+    "y": 12.9,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#ffcc80"
+   },
+   {
+    "id": "large-container-yard-127",
+    "type": "post",
+    "x": 91.79,
+    "y": 18.8,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-container-yard-128",
     "type": "container",
-    "x": 66,
-    "y": 34,
+    "x": 70,
+    "y": 31,
     "w": 12.2,
     "h": 2.44,
     "angle": 0.0,
     "color": "#c62828"
    },
    {
-    "id": "large-container-yard-101",
-    "type": "bay",
-    "x": 90,
-    "y": 12,
-    "w": 13,
-    "h": 3.6,
-    "angle": -1.5707963267948966,
-    "color": "#f2efe6"
+    "id": "large-container-yard-129",
+    "type": "container",
+    "x": 82.4,
+    "y": 31,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#00838f"
    },
    {
-    "id": "large-container-yard-102",
-    "type": "car",
-    "x": 82.8,
-    "y": 12,
-    "w": 12.0,
-    "h": 2.55,
-    "angle": -1.5707963267948966,
-    "color": "#90caf9"
-   },
-   {
-    "id": "large-container-yard-103",
+    "id": "large-container-yard-130",
     "type": "cone",
     "x": 20,
     "y": 50,
@@ -1446,7 +1717,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-container-yard-104",
+    "id": "large-container-yard-131",
     "type": "cone",
     "x": 28,
     "y": 50,
@@ -1456,7 +1727,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-container-yard-105",
+    "id": "large-container-yard-132",
     "type": "cone",
     "x": 36,
     "y": 50,
@@ -1466,7 +1737,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-container-yard-106",
+    "id": "large-container-yard-133",
     "type": "cone",
     "x": 44,
     "y": 50,
@@ -1476,10 +1747,10 @@
     "color": "#e65100"
    },
    {
-    "id": "large-container-yard-107",
+    "id": "large-container-yard-134",
     "type": "tank",
-    "x": 96,
-    "y": 52,
+    "x": 98,
+    "y": 54,
     "w": 5,
     "h": 5,
     "angle": 0,
@@ -1502,8 +1773,8 @@
  {
   "id": "large-hairpin",
   "name": "山路发卡弯",
-  "description": "连续发卡弯上山，停进山顶车位。全程前进。",
-  "par": 0,
+  "description": "连续发卡弯上山，山顶车位两侧停满大巴、库角有柱，倒车进位。",
+  "par": 1,
   "difficulty": "Hard",
   "group": "large",
   "bounds": {
@@ -1514,25 +1785,25 @@
   },
   "start": {
    "x": 12,
-   "y": 60,
+   "y": 62,
    "angle": 0.0
   },
   "target": {
-   "x": 96,
-   "y": 10,
+   "x": 102,
+   "y": 12,
    "w": 13,
-   "h": 3.6,
-   "angle": -1.5707963267948966,
+   "h": 3.4,
+   "angle": 0.0,
    "headings": [
-    -1.5707963267948966
+    3.141592653589793
    ],
    "tol": 8,
    "requireStop": true,
-   "parkDeep": -1.5707963267948966
+   "parkDeep": 0.0
   },
   "items": [
    {
-    "id": "large-hairpin-108",
+    "id": "large-hairpin-135",
     "type": "wall",
     "x": 38,
     "y": 46,
@@ -1542,7 +1813,7 @@
     "color": "#5d6d5a"
    },
    {
-    "id": "large-hairpin-109",
+    "id": "large-hairpin-136",
     "type": "wall",
     "x": 72,
     "y": 24,
@@ -1552,37 +1823,37 @@
     "color": "#5d6d5a"
    },
    {
-    "id": "large-hairpin-110",
+    "id": "large-hairpin-137",
     "type": "tree",
     "x": 20,
-    "y": 58,
+    "y": 60,
     "w": 3.6,
     "h": 3.6,
     "angle": 0,
     "color": "#2e7d32"
    },
    {
-    "id": "large-hairpin-111",
+    "id": "large-hairpin-138",
     "type": "tree",
     "x": 40,
-    "y": 58,
+    "y": 60,
     "w": 3.6,
     "h": 3.6,
     "angle": 0,
     "color": "#2e7d32"
    },
    {
-    "id": "large-hairpin-112",
+    "id": "large-hairpin-139",
     "type": "tree",
     "x": 60,
-    "y": 58,
+    "y": 60,
     "w": 3.6,
     "h": 3.6,
     "angle": 0,
     "color": "#2e7d32"
    },
    {
-    "id": "large-hairpin-113",
+    "id": "large-hairpin-140",
     "type": "tree",
     "x": 16,
     "y": 13,
@@ -1592,7 +1863,7 @@
     "color": "#2e7d32"
    },
    {
-    "id": "large-hairpin-114",
+    "id": "large-hairpin-141",
     "type": "tree",
     "x": 30,
     "y": 13,
@@ -1602,27 +1873,77 @@
     "color": "#2e7d32"
    },
    {
-    "id": "large-hairpin-115",
+    "id": "large-hairpin-142",
     "type": "bay",
-    "x": 96,
-    "y": 10,
+    "x": 102,
+    "y": 8.6,
     "w": 13,
-    "h": 3.6,
-    "angle": -1.5707963267948966,
+    "h": 3.4,
+    "angle": 0.0,
     "color": "#f2efe6"
    },
    {
-    "id": "large-hairpin-116",
+    "id": "large-hairpin-143",
+    "type": "bay",
+    "x": 102,
+    "y": 12,
+    "w": 13,
+    "h": 3.4,
+    "angle": 0.0,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-hairpin-144",
+    "type": "bay",
+    "x": 102,
+    "y": 15.4,
+    "w": 13,
+    "h": 3.4,
+    "angle": 0.0,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-hairpin-145",
     "type": "car",
-    "x": 88.8,
-    "y": 10,
+    "x": 101,
+    "y": 8.6,
     "w": 12.0,
     "h": 2.55,
-    "angle": -1.5707963267948966,
+    "angle": 0.0,
     "color": "#a5d6a7"
    },
    {
-    "id": "large-hairpin-117",
+    "id": "large-hairpin-146",
+    "type": "car",
+    "x": 101,
+    "y": 15.4,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": 3.141592653589793,
+    "color": "#90caf9"
+   },
+   {
+    "id": "large-hairpin-147",
+    "type": "post",
+    "x": 95.2,
+    "y": 13.79,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hairpin-148",
+    "type": "container",
+    "x": 82,
+    "y": 9,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 1.5707963267948966,
+    "color": "#1565c0"
+   },
+   {
+    "id": "large-hairpin-149",
     "type": "cone",
     "x": 84,
     "y": 40,
@@ -1632,7 +1953,7 @@
     "color": "#e65100"
    },
    {
-    "id": "large-hairpin-118",
+    "id": "large-hairpin-150",
     "type": "cone",
     "x": 24,
     "y": 30,
@@ -1658,8 +1979,8 @@
  {
   "id": "large-hell-garage",
   "name": "地狱车库 · 大车版",
-  "description": "柱子之间穿行，倒进两辆大巴之间的车位。",
-  "par": 2,
+  "description": "柱子之间穿行，倒进两辆大巴之间 3.3 米的车位，对面集装箱墙压缩通道。",
+  "par": 3,
   "difficulty": "Expert",
   "group": "large",
   "bounds": {
@@ -1670,14 +1991,14 @@
   },
   "start": {
    "x": 12,
-   "y": 34,
+   "y": 38,
    "angle": 0.0
   },
   "target": {
    "x": 56.6,
    "y": 9,
    "w": 13,
-   "h": 3.8,
+   "h": 3.3,
    "angle": -1.5707963267948966,
    "headings": [
     1.5707963267948966
@@ -1688,137 +2009,147 @@
   },
   "items": [
    {
-    "id": "large-hell-garage-119",
+    "id": "large-hell-garage-151",
     "type": "bay",
-    "x": 45.2,
+    "x": 46.7,
     "y": 9,
     "w": 13,
-    "h": 3.8,
+    "h": 3.3,
     "angle": -1.5707963267948966,
     "color": "#f2efe6"
    },
    {
-    "id": "large-hell-garage-120",
+    "id": "large-hell-garage-152",
     "type": "car",
-    "x": 45.2,
-    "y": 9,
+    "x": 46.7,
+    "y": 9.4,
     "w": 12.0,
     "h": 2.55,
     "angle": -1.5707963267948966,
     "color": "#90caf9"
    },
    {
-    "id": "large-hell-garage-121",
+    "id": "large-hell-garage-153",
     "type": "bay",
-    "x": 49,
+    "x": 50,
     "y": 9,
     "w": 13,
-    "h": 3.8,
+    "h": 3.3,
     "angle": -1.5707963267948966,
     "color": "#f2efe6"
    },
    {
-    "id": "large-hell-garage-122",
+    "id": "large-hell-garage-154",
     "type": "car",
-    "x": 49,
-    "y": 9,
+    "x": 50,
+    "y": 9.4,
     "w": 12.0,
     "h": 2.55,
-    "angle": -1.5707963267948966,
+    "angle": 1.5707963267948966,
     "color": "#ffcc80"
    },
    {
-    "id": "large-hell-garage-123",
+    "id": "large-hell-garage-155",
     "type": "bay",
-    "x": 52.8,
+    "x": 53.3,
     "y": 9,
     "w": 13,
-    "h": 3.8,
+    "h": 3.3,
     "angle": -1.5707963267948966,
     "color": "#f2efe6"
    },
    {
-    "id": "large-hell-garage-124",
+    "id": "large-hell-garage-156",
     "type": "car",
-    "x": 52.8,
-    "y": 9,
+    "x": 53.3,
+    "y": 9.9,
     "w": 12.0,
     "h": 2.55,
     "angle": -1.5707963267948966,
     "color": "#a5d6a7"
    },
    {
-    "id": "large-hell-garage-125",
+    "id": "large-hell-garage-157",
     "type": "bay",
     "x": 56.6,
     "y": 9,
     "w": 13,
-    "h": 3.8,
+    "h": 3.3,
     "angle": -1.5707963267948966,
     "color": "#f2efe6"
    },
    {
-    "id": "large-hell-garage-126",
+    "id": "large-hell-garage-158",
     "type": "bay",
-    "x": 60.4,
+    "x": 59.9,
     "y": 9,
     "w": 13,
-    "h": 3.8,
+    "h": 3.3,
     "angle": -1.5707963267948966,
     "color": "#f2efe6"
    },
    {
-    "id": "large-hell-garage-127",
+    "id": "large-hell-garage-159",
     "type": "car",
-    "x": 60.4,
-    "y": 9,
+    "x": 59.9,
+    "y": 9.9,
     "w": 12.0,
     "h": 2.55,
     "angle": -1.5707963267948966,
     "color": "#ffcc80"
    },
    {
-    "id": "large-hell-garage-128",
+    "id": "large-hell-garage-160",
     "type": "bay",
-    "x": 64.2,
+    "x": 63.2,
     "y": 9,
     "w": 13,
-    "h": 3.8,
+    "h": 3.3,
     "angle": -1.5707963267948966,
     "color": "#f2efe6"
    },
    {
-    "id": "large-hell-garage-129",
+    "id": "large-hell-garage-161",
     "type": "car",
-    "x": 64.2,
-    "y": 9,
+    "x": 63.2,
+    "y": 9.4,
     "w": 12.0,
     "h": 2.55,
-    "angle": -1.5707963267948966,
+    "angle": 1.5707963267948966,
     "color": "#a5d6a7"
    },
    {
-    "id": "large-hell-garage-130",
+    "id": "large-hell-garage-162",
     "type": "bay",
-    "x": 68,
+    "x": 66.5,
     "y": 9,
     "w": 13,
-    "h": 3.8,
+    "h": 3.3,
     "angle": -1.5707963267948966,
     "color": "#f2efe6"
    },
    {
-    "id": "large-hell-garage-131",
+    "id": "large-hell-garage-163",
     "type": "car",
-    "x": 68,
-    "y": 9,
+    "x": 66.5,
+    "y": 9.4,
     "w": 12.0,
     "h": 2.55,
     "angle": -1.5707963267948966,
     "color": "#90caf9"
    },
    {
-    "id": "large-hell-garage-132",
+    "id": "large-hell-garage-164",
+    "type": "post",
+    "x": 58.39,
+    "y": 15.8,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hell-garage-165",
     "type": "post",
     "x": 18,
     "y": 26,
@@ -1828,7 +2159,7 @@
     "color": "#ffca28"
    },
    {
-    "id": "large-hell-garage-133",
+    "id": "large-hell-garage-166",
     "type": "post",
     "x": 18,
     "y": 42,
@@ -1838,7 +2169,7 @@
     "color": "#ffca28"
    },
    {
-    "id": "large-hell-garage-134",
+    "id": "large-hell-garage-167",
     "type": "post",
     "x": 36,
     "y": 26,
@@ -1848,7 +2179,7 @@
     "color": "#ffca28"
    },
    {
-    "id": "large-hell-garage-135",
+    "id": "large-hell-garage-168",
     "type": "post",
     "x": 36,
     "y": 42,
@@ -1858,27 +2189,7 @@
     "color": "#ffca28"
    },
    {
-    "id": "large-hell-garage-136",
-    "type": "post",
-    "x": 54,
-    "y": 26,
-    "w": 0.4,
-    "h": 0.4,
-    "angle": 0,
-    "color": "#ffca28"
-   },
-   {
-    "id": "large-hell-garage-137",
-    "type": "post",
-    "x": 54,
-    "y": 42,
-    "w": 0.4,
-    "h": 0.4,
-    "angle": 0,
-    "color": "#ffca28"
-   },
-   {
-    "id": "large-hell-garage-138",
+    "id": "large-hell-garage-169",
     "type": "post",
     "x": 72,
     "y": 26,
@@ -1888,7 +2199,7 @@
     "color": "#ffca28"
    },
    {
-    "id": "large-hell-garage-139",
+    "id": "large-hell-garage-170",
     "type": "post",
     "x": 72,
     "y": 42,
@@ -1898,7 +2209,7 @@
     "color": "#ffca28"
    },
    {
-    "id": "large-hell-garage-140",
+    "id": "large-hell-garage-171",
     "type": "post",
     "x": 90,
     "y": 26,
@@ -1908,7 +2219,7 @@
     "color": "#ffca28"
    },
    {
-    "id": "large-hell-garage-141",
+    "id": "large-hell-garage-172",
     "type": "post",
     "x": 90,
     "y": 42,
@@ -1918,60 +2229,60 @@
     "color": "#ffca28"
    },
    {
-    "id": "large-hell-garage-142",
+    "id": "large-hell-garage-173",
+    "type": "post",
+    "x": 54,
+    "y": 42,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hell-garage-174",
+    "type": "container",
+    "x": 38,
+    "y": 30,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#1565c0"
+   },
+   {
+    "id": "large-hell-garage-175",
+    "type": "container",
+    "x": 50.4,
+    "y": 30,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#c62828"
+   },
+   {
+    "id": "large-hell-garage-176",
     "type": "car",
-    "x": 27,
-    "y": 56,
+    "x": 78,
+    "y": 32,
     "w": 9.6,
     "h": 2.55,
     "angle": 1.5707963267948966,
     "color": "#b0bec5"
    },
    {
-    "id": "large-hell-garage-143",
-    "type": "car",
-    "x": 45.4,
-    "y": 56,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": 1.5707963267948966,
-    "color": "#b0bec5"
-   },
-   {
-    "id": "large-hell-garage-144",
-    "type": "car",
-    "x": 63.8,
-    "y": 56,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": 1.5707963267948966,
-    "color": "#b0bec5"
-   },
-   {
-    "id": "large-hell-garage-145",
-    "type": "car",
-    "x": 82.2,
-    "y": 56,
-    "w": 9.6,
-    "h": 2.55,
-    "angle": 1.5707963267948966,
-    "color": "#b0bec5"
-   },
-   {
-    "id": "large-hell-garage-146",
+    "id": "large-hell-garage-177",
     "type": "cone",
     "x": 24,
-    "y": 34,
+    "y": 36,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,
     "color": "#e65100"
    },
    {
-    "id": "large-hell-garage-147",
+    "id": "large-hell-garage-178",
     "type": "cone",
     "x": 66,
-    "y": 34,
+    "y": 36,
     "w": 0.5,
     "h": 0.5,
     "angle": 0,

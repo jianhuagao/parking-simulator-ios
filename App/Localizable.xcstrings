@@ -18,6 +18,23 @@
         }
       }
     },
+    "a11y.carHiddenToggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐形车模式"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invisible car"
+          }
+        }
+      }
+    },
     "a11y.cameraMode": {
       "extractionState": "manual",
       "localizations": {
@@ -3802,13 +3819,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "穿过缺口和雪糕筒阵，停进空车位。"
+            "value": "车位口有柱子和雪糕筒，两侧贴车，对面障碍压缩通道。极紧时分步平移。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thread the gap and the cone lines, then park in the empty bay."
+            "value": "Post and cones clip the bay mouth, cars tight on both sides, obstacles opposite. Shuffle in if needed."
           }
         }
       }
@@ -3819,13 +3836,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "穿过隔墙缺口，在杂乱的另一侧找到空车位。"
+            "value": "角落车位：一侧是墙，一侧贴车，对面障碍挡摆头，角度不正慢慢修正。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thread the gap in the wall and find the empty bay in the clutter beyond."
+            "value": "Corner bay: wall on one side, car tight on the other, opposite obstacles block the swing."
           }
         }
       }
@@ -3836,13 +3853,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "穿过隔墙缺口，侧方停进另一侧的空档。"
+            "value": "紧侧方：前后车距很小，对面一排车压着街道宽度。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thread the gap in the wall and parallel-park in the space beyond."
+            "value": "Tight parallel gap: little room fore and aft, opposite row compresses the street."
           }
         }
       }
@@ -3853,13 +3870,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "穿过隔墙缺口，在杂乱的另一侧找到空车位停进去。"
+            "value": "目标车位两侧贴着车，对面还有车压缩摆头空间，慢慢修正角度停进去。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thread the gap in the wall and park in the empty bay in the clutter beyond."
+            "value": "Cars tight on both sides of the bay, opposite row compresses the swing. Correct the angle slowly."
           }
         }
       }
@@ -4455,57 +4472,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Simple"
-          }
-        }
-      }
-    },
-    "game.foldWarning": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fold angle %d° — straighten up!"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "折叠角 %d°，快折叠了，往前拉直！"
-          }
-        }
-      }
-    },
-    "game.jackknifed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jackknifed"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "挂车折叠了"
-          }
-        }
-      }
-    },
-    "game.jackknifedHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fold angle passed 75°. Steer in small corrections while reversing."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "折叠角超过 75°，这次尝试失败。倒车时小幅度修正方向。"
           }
         }
       }

@@ -48,7 +48,6 @@ struct MainMenuView: View {
             ThumbnailCache.shared.prewarmSprites(vehicle: appState.vehicle)
             let worldLevels = appState.campaignLevels
                 + (appState.currentClass == .car
-                   && !appState.vehicle.isArticulated
                    ? appState.sampleLevels : [])
                 + appState.customLevels(for: appState.currentClass)
             // Only the first screenful of cards needs to be warm;
@@ -182,7 +181,7 @@ struct MainMenuView: View {
                        systemImage: "dice.fill", minHeight: 56) {
                 appState.startRandomChallenge()
             }
-            if appState.currentClass == .car, !appState.vehicle.isArticulated {
+            if appState.currentClass == .car {
                 MenuButton(titleKey: "menu.exam",
                            systemImage: "checkmark.seal.fill", minHeight: 56) {
                     appState.startExam()

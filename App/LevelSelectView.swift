@@ -19,8 +19,7 @@ struct LevelSelectView: View {
                     vehicleBanner
                     section(titleKey: mapType == .large ? "levels.largeCampaign" : "levels.campaign",
                             levels: campaignLevels, source: .builtin)
-                    if mapType == .car, !vehicle.isArticulated,
-                       !appState.sampleLevels.isEmpty {
+                    if mapType == .car, !appState.sampleLevels.isEmpty {
                         section(titleKey: "levels.samples", levels: appState.sampleLevels,
                                 source: .sample)
                     }

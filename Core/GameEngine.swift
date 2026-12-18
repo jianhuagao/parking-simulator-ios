@@ -33,10 +33,6 @@ public enum GameEvent: Equatable, Sendable {
     /// Advanced to stage `index` (0-based) of a multi-stage level.
     case stageComplete(index: Int)
     case success(stars: Int, time: Double, crashes: Int)
-    /// Articulation crossed the warning fold (55°); re-arms below 50°.
-    case articulationWarning(foldDeg: Double)
-    /// Jackknifed past 75°: attempt failed, restart to retry.
-    case jackknifeFailed(foldDeg: Double)
 }
 
 /// Fixed-timestep simulation core (web game.js step/checkTargets/
@@ -46,11 +42,6 @@ public final class GameEngine {
     public let vehicle: Vehicle
 
     public private(set) var pose: Pose
-    /// Trailer heading (articulated outfits; = pose.theta otherwise).
-    public private(set) var trailerTheta: Double
-    /// Jackknife failure latch (fold > 75°): simulation stops.
-    public private(set) var jackknifeFailed = false
-    private var articulationWarned = false
     public private(set) var speed: Double = 0 // m/s, + forward (web v)
     public private(set) var steer: Double = 0 // front-wheel angle, rad
     public private(set) var crashes: Int = 0
@@ -88,18 +79,7 @@ public final class GameEngine {
     /// the tail has even started to swing.
     public var sensorRange: Double { vehicle.vehicleClass == .large ? 2.5 : Self.sensorRange }
     public var predictDist: Double {
-        if vehicle.id == "semi" { return 7.0 }
-        if vehicle.isArticulated { return 3.0 }
-        return vehicle.vehicleClass == .large ? 4.5 : Self.predictDist
-    }
-    /// Current articulation fold in degrees (0 for rigid vehicles).
-    public var foldDeg: Double {
-        vehicle.isArticulated
-            ? abs(Articulated.foldAngle(articulatedState)) * Geometry.rad2deg
-            : 0
-    }
-    public var articulatedState: ArticulatedState {
-        ArticulatedState(pose: pose, trailerTheta: trailerTheta)
+        vehicle.vehicleClass == .large ? 4.5 : Self.predictDist
     }
     public var dynamics: Dynamics.Profile { Dynamics.profile(for: vehicle) }
 
@@ -107,7 +87,6 @@ public final class GameEngine {
         self.scenario = scenario
         self.vehicle = vehicle
         self.pose = scenario.startPose
-        self.trailerTheta = scenario.startPose.theta
         self.wheelZones = Kinematics.wheelPositions(pose, vehicle: vehicle)
             .map { zonesAt($0) }
         self.sensors = computeSensors()
@@ -137,19 +116,8 @@ public final class GameEngine {
                                vehicle: vehicle)
     }
 
-    /// Trailer swept guide paths ([tailL, tailR, axleL, axleR] per
-    /// step); empty for rigid vehicles.
-    public func predictedTrailerPaths(forward: Bool) -> [[Vec2]] {
-        Articulated.predictTrailerPath(
-            articulatedState, delta: steer,
-            dist: forward ? predictDist : -predictDist, vehicle: vehicle)
-    }
-
     public func reset() {
         pose = scenario.startPose
-        trailerTheta = scenario.startPose.theta
-        jackknifeFailed = false
-        articulationWarned = false
         steer = 0; speed = 0; braking = false; lastDir = 1
         crashes = 0; reversals = 0; moveDir = 0; elapsed = 0
         finished = false; blockedDir = 0; distSinceBlock = 0
@@ -165,7 +133,7 @@ public final class GameEngine {
 
     @discardableResult
     public func step(input: DriveInput, dt: Double) -> [GameEvent] {
-        guard !finished, !jackknifeFailed, dt > 0 else { return [] }
+        guard !finished, dt > 0 else { return [] }
         var events: [GameEvent] = []
         elapsed += dt
         sensorClock += dt
@@ -175,8 +143,7 @@ public final class GameEngine {
             steer += input.steerDelta
         } else if let rawTarget = input.steerTarget {
             // Centre dead-zone (~1.2° of front-wheel angle): a wheel
-            // resting a hair off centre must read as straight, or an
-            // outfit reversing "straight" quietly folds.
+            // resting a hair off centre must read as straight.
             let target = abs(rawTarget) < 1.2 * Geometry.deg2rad ? 0 : rawTarget
             let maxDelta = dynamics.steerRate * dt
             steer += max(-maxDelta, min(maxDelta, target - steer))
@@ -215,24 +182,19 @@ public final class GameEngine {
         // Integrate + collide.
         if speed != 0 {
             let ds = speed * dt
-            let startState = articulatedState
-            func stateAt(_ fraction: Double) -> ArticulatedState {
-                Articulated.advance(startState, ds: ds * fraction,
-                                    delta: steer, vehicle: vehicle)
+            let startPose = pose
+            func poseAt(_ fraction: Double) -> Pose {
+                Kinematics.advance(startPose, ds: ds * fraction,
+                                   delta: steer, vehicle: vehicle)
             }
-            func hitsAt(_ state: ArticulatedState) -> [Obstacle] {
-                let bodies = [CarBody.shape(pose: state.pose, vehicle: vehicle)]
-                    + (vehicle.isArticulated
-                       ? [Articulated.trailerShape(state, vehicle: vehicle)]
-                       : [])
-                return scenario.obstacles.filter { obstacle in
-                    bodies.contains {
-                        Collision.shapesOverlap($0, obstacle.collisionShape)
-                    }
+            func hitsAt(_ p: Pose) -> [Obstacle] {
+                let body = CarBody.shape(pose: p, vehicle: vehicle)
+                return scenario.obstacles.filter {
+                    Collision.shapesOverlap(body, $0.collisionShape)
                 }
             }
-            let nextState = stateAt(1)
-            let hits = hitsAt(nextState)
+            let nextPose = poseAt(1)
+            let hits = hitsAt(nextPose)
             if !hits.isEmpty {
                 // Advance to (just before) the contact point: binary-search
                 // the largest collision-free fraction of this frame's travel
@@ -240,7 +202,7 @@ public final class GameEngine {
                 var lo = 0.0, hi = 1.0
                 for _ in 0..<8 {
                     let mid = (lo + hi) / 2
-                    if !hitsAt(stateAt(mid)).isEmpty {
+                    if !hitsAt(poseAt(mid)).isEmpty {
                         hi = mid
                     } else { lo = mid }
                 }
@@ -248,26 +210,15 @@ public final class GameEngine {
                     let md = ds > 0 ? 1.0 : -1.0
                     if moveDir != 0 && md != moveDir { reversals += 1 }
                     moveDir = md
-                    let advanced = stateAt(lo)
-                    pose = advanced.pose
-                    trailerTheta = advanced.trailerTheta
+                    pose = poseAt(lo)
                 }
-                let contactState = Articulated.advance(
-                    articulatedState, ds: ds * (hi - lo),
-                    delta: steer, vehicle: vehicle)
-                let body = CarBody.shape(pose: contactState.pose, vehicle: vehicle)
-                let trailerBody = vehicle.isArticulated
-                    ? Articulated.trailerShape(contactState, vehicle: vehicle)
-                    : body
+                let contactPose = Kinematics.advance(
+                    pose, ds: ds * (hi - lo), delta: steer, vehicle: vehicle)
+                let body = CarBody.shape(pose: contactPose, vehicle: vehicle)
                 lastCrashContacts = hits.map { obstacle in
-                    // Contact on whichever body actually touched.
-                    let hitBody = Collision.shapesOverlap(
-                        trailerBody, obstacle.collisionShape)
-                        && !Collision.shapesOverlap(body, obstacle.collisionShape)
-                        ? trailerBody : body
-                    return (obstacleIndex: obstacle.index,
-                            point: Collision.contactPoint(
-                                hitBody, obstacle.collisionShape))
+                    (obstacleIndex: obstacle.index,
+                     point: Collision.contactPoint(
+                        body, obstacle.collisionShape))
                 }
                 let dir = speed > 0 ? 1.0 : -1.0
                 if blockedDir != dir {
@@ -278,8 +229,7 @@ public final class GameEngine {
                 distSinceBlock = 0
                 speed = 0
             } else {
-                pose = nextState.pose
-                trailerTheta = nextState.trailerTheta
+                pose = nextPose
                 let md = ds > 0 ? 1.0 : -1.0
                 if moveDir != 0 && md != moveDir { reversals += 1 }
                 moveDir = md
@@ -294,23 +244,6 @@ public final class GameEngine {
             }
         }
 
-        // Jackknife: warn past 55° (re-arm below 50°), fail past 75°.
-        if vehicle.isArticulated {
-            let fold = foldDeg
-            if fold > Articulated.failFoldDeg {
-                jackknifeFailed = true
-                speed = 0
-                events.append(.jackknifeFailed(foldDeg: fold))
-                sensors = computeSensors()
-                return events
-            }
-            if fold > Articulated.warnFoldDeg, !articulationWarned {
-                articulationWarned = true
-                events.append(.articulationWarning(foldDeg: fold))
-            } else if fold < Articulated.warnFoldDeg - 5 {
-                articulationWarned = false
-            }
-        }
         sensors = computeSensors()
         if let tick = sensorTickEvent() { events.append(tick) }
         events.append(contentsOf: checkTargets(dt: dt))
@@ -352,16 +285,13 @@ public final class GameEngine {
     // MARK: targets
 
     private func checkTargets(dt: Double) -> [GameEvent] {
-        // Articulated outfits are judged by the trailer body: its
-        // tail/sides in the bay, tractor free to stick out / fold.
-        let judged = judgedBody()
-        let body = judged.rect
+        let body = CarBody.rect(pose: pose, vehicle: vehicle)
         var bestIndex = -1, bestOk = false
         for (i, spec) in stageTargets.enumerated() {
-            guard targetInside(body: body, theta: judged.theta, spec: spec, vehicleLength: vehicle.judgedLength) else { continue }
+            guard targetInside(body: body, theta: pose.theta, spec: spec, vehicleLength: vehicle.length) else { continue }
             let tol = spec.tol * Geometry.deg2rad
             let headingOk = spec.headings.contains {
-                abs(Geometry.wrapAngle(judged.theta - $0)) <= tol
+                abs(Geometry.wrapAngle(pose.theta - $0)) <= tol
             }
             let stopped = spec.requireStop == false || abs(speed) < Self.stopSpeed
             let ok = headingOk && stopped
@@ -396,17 +326,9 @@ public final class GameEngine {
     }
 
     /// Is the car currently inside any current-stage target (any heading)?
-    /// Body judged against targets (trailer for articulated).
-    func judgedBody() -> (rect: CollisionShape, theta: Double) {
-        vehicle.isArticulated
-            ? (Articulated.trailerRect(articulatedState, vehicle: vehicle),
-               trailerTheta)
-            : (CarBody.rect(pose: pose, vehicle: vehicle), pose.theta)
-    }
-
     public var isInTarget: Bool {
-        let judged = judgedBody()
-        if stageTargets.contains(where: { targetInside(body: judged.rect, theta: judged.theta, spec: $0, vehicleLength: vehicle.judgedLength) }) {
+        let body = CarBody.rect(pose: pose, vehicle: vehicle)
+        if stageTargets.contains(where: { targetInside(body: body, theta: pose.theta, spec: $0, vehicleLength: vehicle.length) }) {
             return true
         }
         return vehicle.id == "lil6" && stageTargets.contains { touchesTargetFrame($0) }
@@ -499,19 +421,11 @@ public final class GameEngine {
     public func computeSensors() -> [Double?] {
         let body = CarBody.rect(pose: pose, vehicle: vehicle)
         let c = cos(body.angle), s = sin(body.angle)
-        // Rear sensors live on the trailer tail for articulated
-        // outfits (that is the end that hits things in reverse).
-        let rearBody = vehicle.isArticulated
-            ? Articulated.trailerRect(articulatedState, vehicle: vehicle)
-            : body
-        let rc = cos(rearBody.angle), rs = sin(rearBody.angle)
         // Custom levels have a visible perimeter wall; built-ins keep the
         // original sensor behaviour (bounds invisible to sensors).
         let near = scenario.obstacles.filter {
             ($0.type != "bound" || scenario.custom)
-                && (hypot($0.x - body.x, $0.y - body.y) < hypot($0.hw, $0.hh) + 5
-                    || hypot($0.x - rearBody.x, $0.y - rearBody.y)
-                        < hypot($0.hw, $0.hh) + 5)
+                && hypot($0.x - body.x, $0.y - body.y) < hypot($0.hw, $0.hh) + 5
         }
         func zone(_ rays: [(Double, Double, Double)],
                   origin: CollisionShape, oc: Double, os: Double) -> Double? {
@@ -529,11 +443,7 @@ public final class GameEngine {
             return best < sensorRange ? best : nil
         }
         let r = sensorRays()
-        // Rear ray geometry follows the judged (trailer) body size.
-        let rearRays = sensorRays(length: vehicle.judgedLength,
-                                  width: vehicle.judgedWidth).rear
-        _ = r.rear
         return r.front.map { zone($0, origin: body, oc: c, os: s) }
-            + rearRays.map { zone($0, origin: rearBody, oc: rc, os: rs) }
+            + r.rear.map { zone($0, origin: body, oc: c, os: s) }
     }
 }
