@@ -1,0 +1,13 @@
+{
+  "images": [
+    {
+      "filename": "car-bus105.png",
+      "idiom": "universal",
+      "scale": "1x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
