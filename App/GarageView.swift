@@ -169,6 +169,9 @@ struct GarageView: View {
                     .frame(maxHeight: 340 * vehicle.length / total)
                 CarSpriteView(vehicleId: trailer.spriteId)
                     .frame(maxHeight: 340 * trailer.spriteLength / total)
+                    // Semi box over tractor rear at 92%, same as
+                    // in-game, so tyres don't paste over the box.
+                    .opacity(vehicle.id == "semi" ? 0.92 : 1)
             }
         } else {
             CarSpriteView(vehicleId: vehicle.spriteId)

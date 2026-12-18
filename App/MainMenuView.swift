@@ -38,7 +38,12 @@ struct MainMenuView: View {
             // thumbnail per frame-ish slice, after a short delay so the
             // home screen's own first frames stay clean; cancelled when
             // leaving home or switching vehicle.
-            try? await Task.sleep(for: .milliseconds(350))
+            // Let the home screen paint first, then pay the
+            // deferred catalogue/audio load, then prewarm.
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            appState.ensureDeferredData()
+            try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled else { return }
             ThumbnailCache.shared.prewarmSprites(vehicle: appState.vehicle)
             let worldLevels = appState.campaignLevels
@@ -46,11 +51,14 @@ struct MainMenuView: View {
                    && !appState.vehicle.isArticulated
                    ? appState.sampleLevels : [])
                 + appState.customLevels(for: appState.currentClass)
-            for level in worldLevels {
+            // Only the first screenful of cards needs to be warm;
+            // rendering every level back-to-back at 16 ms slices
+            // itself hitched the home screen on cold start.
+            for level in worldLevels.prefix(12) {
                 guard !Task.isCancelled else { return }
                 ThumbnailCache.shared.render(
                     level: level, vehicle: appState.vehicle)
-                try? await Task.sleep(for: .milliseconds(16))
+                try? await Task.sleep(for: .milliseconds(50))
             }
         }
     }

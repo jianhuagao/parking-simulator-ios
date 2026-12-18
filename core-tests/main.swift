@@ -1528,8 +1528,17 @@ do {
                                trailerTheta: -0.08)
     let fold0 = abs(Articulated.foldAngle(rev))
     rev = Articulated.advance(rev, ds: -2, delta: 0, vehicle: rig)
-    check(abs(Articulated.foldAngle(rev)) > fold0 * 2,
-          "reverse amplifies fold")
+    // Damped growth: still amplifies (jackknife retained) but
+    // ~1.5x over 2 m instead of the raw-physics 2.3x.
+    check(abs(Articulated.foldAngle(rev)) > fold0 * 1.4,
+          "reverse amplifies fold (damped)")
+    check(semi.maxSteerDeg == 32, "semi max steer 32 (real ~31.5)")
+    check(Dynamics.profile(for: semi).maxFwd == 4.2
+          && Dynamics.profile(for: semi).maxRev == 1.8,
+          "semi fwd up, reverse unchanged")
+    check(Dynamics.profile(for: Vehicles.byId("bus12")).maxFwd == 4.8
+          && Dynamics.profile(for: Vehicles.byId("bus12")).maxRev == 2.4,
+          "large fwd up, reverse unchanged")
     // Opposite lock catches it: steering into the fold reduces growth.
     var caught = ArticulatedState(pose: Pose(x: 40, y: 30, theta: 0),
                                   trailerTheta: -0.08)

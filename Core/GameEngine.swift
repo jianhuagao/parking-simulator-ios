@@ -173,7 +173,11 @@ public final class GameEngine {
         // Steering.
         if input.steerDelta != 0 {
             steer += input.steerDelta
-        } else if let target = input.steerTarget {
+        } else if let rawTarget = input.steerTarget {
+            // Centre dead-zone (~1.2° of front-wheel angle): a wheel
+            // resting a hair off centre must read as straight, or an
+            // outfit reversing "straight" quietly folds.
+            let target = abs(rawTarget) < 1.2 * Geometry.deg2rad ? 0 : rawTarget
             let maxDelta = dynamics.steerRate * dt
             steer += max(-maxDelta, min(maxDelta, target - steer))
         } else {

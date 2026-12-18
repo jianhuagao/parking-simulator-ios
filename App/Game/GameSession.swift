@@ -79,7 +79,12 @@ final class GameSession {
 
     static let wheelLock: Double = 2.35 // ~135 degrees of wheel travel
     private static let step: Double = 1.0 / 60.0
-    private static let steerRate: Double = Dynamics.steerRate
+    /// Button steering winds at the vehicle's own profile rate
+    /// (large/articulated slower); it used to always use the car
+    /// 60°/s, which made outfits twitchy on button corrections.
+    private var buttonSteerRate: Double {
+        Dynamics.profile(for: vehicle).steerRate
+    }
 
     private var lastTick: Date?
     private var accumulator: Double = 0
@@ -363,8 +368,8 @@ final class GameSession {
                               steerDelta: 0)
         case .buttons:
             var delta = 0.0
-            if steerLeftHeld { delta -= Self.steerRate * Self.step }
-            if steerRightHeld { delta += Self.steerRate * Self.step }
+            if steerLeftHeld { delta -= buttonSteerRate * Self.step }
+            if steerRightHeld { delta += buttonSteerRate * Self.step }
             return DriveInput(throttle: gasHeld ? 1 : 0,
                               brake: brakeHeld ? 1 : 0,
                               steerTarget: nil,

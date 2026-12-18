@@ -153,7 +153,10 @@ struct SideMirrorsView: View {
 
     private var margin: CGFloat { landscape ? 14 : 10 }
     private var centreY: CGFloat {
-        size.height * (landscape ? 0.44 : 0.40)
+        // +16pt: the mirror tops used to kiss the reverse-camera
+        // window's lower corners; a small drop clears it without
+        // reaching the bottom controls in either orientation.
+        size.height * (landscape ? 0.44 : 0.40) + 16
     }
     private var mirrorSize: CGSize {
         let width = landscape ? min(150, size.width * 0.185)

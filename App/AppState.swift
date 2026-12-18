@@ -143,6 +143,12 @@ final class AppState {
     private(set) var sampleLevels: [Level] = []
     private(set) var customLevels: [Level] = []
     private(set) var catalogError: String?
+    /// Bundled catalogues / records / custom / drafts load after
+    /// the home screen's first frame (see ensureDeferredData):
+    /// decoding ~180 KB of level JSON plus touching the audio
+    /// engine in init made cold-start home visibly hitch, while
+    /// nothing on the home screen needs any of it.
+    private var deferredLoaded = false
 
     // Best records keyed by "<levelId>|<vehicleId>"
     private(set) var records: [String: BestRecord] = [:]
@@ -237,6 +243,16 @@ final class AppState {
         sideMirrorsEnabled = d.object(forKey: Keys.sideMirrors) as? Bool ?? true
         randomClears = d.integer(forKey: Keys.randomClears)
         examBestScore = d.integer(forKey: Keys.examBest)
+        // Deferred: catalogues/records/custom/drafts + audio and
+        // haptics singletons load in ensureDeferredData(), called
+        // by the home screen after its first frame (and by every
+        // entry point below, so a fast tap still sees full data).
+    }
+
+    /// Idempotent deferred load; safe to call from any entry point.
+    func ensureDeferredData() {
+        guard !deferredLoaded else { return }
+        deferredLoaded = true
         loadCatalogs()
         loadRecords()
         loadCustomLevels()
@@ -266,13 +282,15 @@ final class AppState {
         selectedVehicleId = vehicle.id
     }
     func customLevels(for mapType: VehicleClass) -> [Level] {
-        customLevels.filter { $0.mapType == mapType }
+        ensureDeferredData()
+        return customLevels.filter { $0.mapType == mapType }
     }
 
     /// Campaign levels for the selected vehicle: articulated
     /// outfits get their own themed sets, rigid vehicles the class
     /// campaign. Records stay keyed level|vehicle either way.
     var campaignLevels: [Level] {
+        ensureDeferredData()
         switch vehicle.id {
         case "semi": return semiLevels
         case "cartrailer": return trailerLevels
@@ -282,6 +300,7 @@ final class AppState {
     }
 
     func levels(for source: LevelSource) -> [Level] {
+        ensureDeferredData()
         switch source {
         case .builtin:
             return builtinLevels + largeLevels + semiLevels + trailerLevels
@@ -362,6 +381,7 @@ final class AppState {
 
     /// Next campaign level after `id`, if any (samples/custom have no chain).
     func nextBuiltin(after id: String) -> Level? {
+        ensureDeferredData()
         // Chain stays inside the level's own set (campaign / semi /
         // trailer), never crossing into another family's levels.
         let sets = [builtinLevels, largeLevels, semiLevels, trailerLevels]
@@ -376,6 +396,7 @@ final class AppState {
     // MARK: Records
 
     func record(levelId: String, vehicleId: String) -> BestRecord? {
+        ensureDeferredData()
         records["\(levelId)|\(vehicleId)"]
     }
 
@@ -517,15 +538,18 @@ final class AppState {
     }
 
     func editorDraft(for launch: EditorLaunch) -> EditorDraft? {
+        ensureDeferredData()
         editorDrafts[launch.draftKey]
     }
 
     func saveEditorDraft(_ draft: EditorDraft, for launch: EditorLaunch) {
+        ensureDeferredData()
         editorDrafts[launch.draftKey] = draft
         persistEditorDrafts()
     }
 
     func clearEditorDraft(key: String) {
+        ensureDeferredData()
         if editorDrafts.removeValue(forKey: key) != nil {
             persistEditorDrafts()
         }

@@ -1086,10 +1086,12 @@ enum SceneRenderer {
     private static func drawCarSprite(ctx: GraphicsContext, centre: Vec2, angle: Double,
                                       length: Double, width: Double, vehicleId: String,
                                       tintHex: String?, shadow: Bool,
-                                      fracOverride: Double? = nil) {
+                                      fracOverride: Double? = nil,
+                                      opacity: Double = 1) {
         let frac = fracOverride ?? Vehicles.byId(vehicleId).spriteBodyFrac
         let drawW = width / max(0.5, frac)
         var c = ctx
+        c.opacity = opacity
         c.translateBy(x: CGFloat(centre.x), y: CGFloat(centre.y))
         c.rotate(by: .radians(angle + .pi / 2))
         let rect = CGRect(x: -drawW / 2, y: -length / 2, width: drawW, height: length)
@@ -1148,8 +1150,20 @@ enum SceneRenderer {
                                               : .white.opacity(0.92)))
             }
         }
-        // Trailer body under the tractor (semi box overlaps the
-        // tractor rear), hitch bar for the small trailer's drawbar.
+        // Semi: the box overlaps the tractor's rear axles (kingpin
+        // inset). Drawing the tractor on top put its rear tyres
+        // over the box front, reading as wheels pasted on the
+        // trailer. Instead the box goes on top at 92% opacity:
+        // the overlap zone shows the tractor structure ghosting
+        // through the box front, like the real fifth-wheel area
+        // tucked under the trailer. Small trailer has no overlap
+        // (drawbar gap) and keeps trailer-under-tractor order.
+        let semiOverlap = (v.trailer?.frontAheadOfHitch ?? -1) >= 0
+        if semiOverlap {
+            drawCarSprite(ctx: ctx, centre: s.carCentre, angle: s.carAngle,
+                          length: v.length, width: v.width,
+                          vehicleId: v.spriteId, tintHex: nil, shadow: true)
+        }
         if let trailer = v.trailer, let tc = s.trailerCentre {
             if let hitch = s.hitchPoint, trailer.frontAheadOfHitch < 0 {
                 var bar = Path()
@@ -1164,12 +1178,15 @@ enum SceneRenderer {
                           length: trailer.spriteLength,
                           width: trailer.bodyWidth,
                           vehicleId: trailer.spriteId,
-                          tintHex: nil, shadow: true,
-                          fracOverride: trailer.spriteBodyFrac)
+                          tintHex: nil, shadow: !semiOverlap,
+                          fracOverride: trailer.spriteBodyFrac,
+                          opacity: semiOverlap ? 0.92 : 1)
         }
-        drawCarSprite(ctx: ctx, centre: s.carCentre, angle: s.carAngle,
-                      length: v.length, width: v.width, vehicleId: v.spriteId,
-                      tintHex: nil, shadow: true)
+        if !semiOverlap {
+            drawCarSprite(ctx: ctx, centre: s.carCentre, angle: s.carAngle,
+                          length: v.length, width: v.width,
+                          vehicleId: v.spriteId, tintHex: nil, shadow: true)
+        }
     }
 
     // MARK: Overlays

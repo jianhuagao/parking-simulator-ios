@@ -146,7 +146,8 @@ public enum Articulated {
             let thetaMid = state.pose.theta
                 + 0.5 * step * tan(delta) / vehicle.wheelbase
             let dPhi = foldRate(theta: thetaMid, phi: state.trailerTheta,
-                                delta: delta, vehicle: vehicle, trailer: t)
+                                delta: delta, vehicle: vehicle, trailer: t,
+                                reversing: ds < 0)
                 * step
             state.pose = Kinematics.advance(state.pose, ds: step,
                                             delta: delta, vehicle: vehicle)
@@ -158,8 +159,22 @@ public enum Articulated {
     /// dφ/ds (per metre of tractor travel, signed with ds).
     /// v_H per unit ds: u(θ) − h·(tanδ/wheelbase)·perp(θ), where
     /// h = hitch offset behind the rear axle. φ' = v_H·perp(φ)/L.
+    /// Game-feel hitch damping while reversing: real fold growth is
+    /// exponential at v/Lt, which on a phone (no seat-of-pants cue,
+    /// coarse touch steering) reads as twitchy — the trailer seems
+    /// to wander unless perfectly straight. Scaling only the
+    /// instability term (sin fold) by this factor stretches the
+    /// 3°→20° run by ~1/factor while keeping the steering coupling
+    /// at full strength, so opposite-lock corrections stay
+    /// authoritative and the fold still grows if ignored. Forward
+    /// self-alignment is untouched (factor 1).
+    static func reverseFoldDamping(trailer t: TrailerSpec) -> Double {
+        t.hitchToAxle >= 5 ? 0.60 : 0.52
+    }
+
     static func foldRate(theta: Double, phi: Double, delta: Double,
-                         vehicle: Vehicle, trailer t: TrailerSpec) -> Double {
+                         vehicle: Vehicle, trailer t: TrailerSpec,
+                         reversing: Bool = false) -> Double {
         let yawPerMetre = tan(delta) / vehicle.wheelbase
         // v_H components along u(θ) / perp(θ):
         let along = 1.0
@@ -169,7 +184,8 @@ public enum Articulated {
         // the axle dφ/ds = sin(θ−φ)/L — forward self-aligns,
         // reversing amplifies the fold (jackknife).
         let fold = theta - phi
-        let vPerpPhi = along * sin(fold) + across * cos(fold)
+        let damp = reversing ? reverseFoldDamping(trailer: t) : 1.0
+        let vPerpPhi = damp * along * sin(fold) + across * cos(fold)
         return vPerpPhi / t.hitchToAxle
     }
 

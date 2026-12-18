@@ -27,7 +27,7 @@ extension Vehicles {
         // (0.9 m drawbar + 2.6 m body), hitch-to-axle 2.4 m.
         // Sprites: user-approved art, cut out + traced by
         // tools/articulated-sprites.py (fracs calibrated there).
-        Vehicle(id: "semi", label: "半挂", ref: "牵引车头+13.75 米挂车", bodyType: "semi", length: 6.8, width: 2.55, wheelbase: 3.8, rearOverhang: 1.7, track: 2.05, maxSteerDeg: 38, tireLen: 1.02, tireWid: 0.29, spriteBodyFrac: 0.74, vehicleClass: .large,
+        Vehicle(id: "semi", label: "半挂", ref: "牵引车头+13.75 米挂车", bodyType: "semi", length: 6.8, width: 2.55, wheelbase: 3.8, rearOverhang: 1.7, track: 2.05, maxSteerDeg: 32, tireLen: 1.02, tireWid: 0.29, spriteBodyFrac: 0.74, vehicleClass: .large,
                 trailer: TrailerSpec(bodyLength: 13.75, bodyWidth: 2.55, hitchBehindRearAxle: -0.2, frontAheadOfHitch: 1.6, hitchToAxle: 8.6, tireLen: 1.02, tireWid: 0.29, spriteId: "trailer-semi", spriteBodyFrac: 0.894)),
         Vehicle(id: "cartrailer", label: "两厢+小拖车", ref: "城市两厢+3.5 米小拖车", bodyType: "cartrailer", length: 4.38, width: 1.83, wheelbase: 2.7, rearOverhang: 0.78, track: 1.56, maxSteerDeg: 35, tireLen: 0.64, tireWid: 0.22, spriteBodyFrac: 0.92,
                 trailer: TrailerSpec(bodyLength: 2.6, bodyWidth: 1.8, hitchBehindRearAxle: 1.03, frontAheadOfHitch: -0.9, hitchToAxle: 2.4, tireLen: 0.56, tireWid: 0.20, spriteId: "trailer-small", spriteBodyFrac: 0.75, spriteLength: 3.5)),

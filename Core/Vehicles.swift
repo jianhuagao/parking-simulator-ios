@@ -189,16 +189,17 @@ public enum Dynamics {
             // Reversing an outfit is a creep-speed manoeuvre; the
             // semi also pulls away like a loaded truck.
             return vehicle.vehicleClass == .large
-                ? Profile(steerRate: 42 * Geometry.deg2rad,
-                          maxFwd: 3.6, maxRev: 1.8,
-                          accel: 1.2, brake: 4.0, coast: 1.4)
-                : Profile(steerRate: steerRate, maxFwd: 4.0, maxRev: 2.4,
+                ? Profile(steerRate: 34 * Geometry.deg2rad,
+                          maxFwd: 4.2, maxRev: 1.8,
+                          accel: 1.35, brake: 4.0, coast: 1.4)
+                : Profile(steerRate: 44 * Geometry.deg2rad,
+                          maxFwd: 4.0, maxRev: 2.4,
                           accel: 2.4, brake: 7.0, coast: 2.2)
         }
         if vehicle.vehicleClass == .large {
             return Profile(steerRate: 42 * Geometry.deg2rad,
-                           maxFwd: 4.0, maxRev: 2.4,
-                           accel: 1.5, brake: 4.5, coast: 1.6)
+                           maxFwd: 4.8, maxRev: 2.4,
+                           accel: 1.7, brake: 4.5, coast: 1.6)
         }
         return Profile(steerRate: steerRate, maxFwd: maxFwd,
                        maxRev: maxRev, accel: accel,

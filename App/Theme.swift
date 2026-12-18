@@ -73,6 +73,8 @@ extension View {
 
 struct AsphaltBackground: View {
     var body: some View {
+        // drawingGroup: the 420-speckle canvas rasterises once
+        // instead of redrawing on every home-screen body pass.
         Canvas { context, size in
             context.fill(Path(CGRect(origin: .zero, size: size)),
                          with: .linearGradient(
@@ -119,6 +121,7 @@ struct AsphaltBackground: View {
             context.stroke(dashes, with: .color(Theme.accent.opacity(0.13)),
                            style: StrokeStyle(lineWidth: 4, lineCap: .round))
         }
+        .drawingGroup()
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }

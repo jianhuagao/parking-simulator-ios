@@ -10,6 +10,7 @@ struct GameView: View {
     @State private var session: GameSession
     @State private var loop = GameLoopDriver()
     @State private var showHint = true
+    @State private var topExpanded = false
     @State private var showSettings = false
     @State private var starsShown = 0
     @State private var insets = EdgeInsets()
@@ -67,7 +68,8 @@ struct GameView: View {
                             onRestart: {
                                 session.restart()
                                 starsShown = 0
-                            })
+                            },
+                            topExpanded: $topExpanded)
                 if showHint, !session.finished { hintBanner }
                 if session.stageToastUntil != nil, !session.finished {
                     stageToast
@@ -178,7 +180,8 @@ struct GameView: View {
 
     private var hintBanner: some View {
         VStack {
-            Spacer().frame(height: insets.top + (source == .exam ? 150 : 84))
+            Spacer().frame(height: insets.top + (source == .exam ? 150 : 84)
+                           + (topExpanded ? 132 : 0))
             HStack(spacing: 10) {
                 Image(systemName: "flag.checkered")
                     .foregroundStyle(Theme.accent)
@@ -198,6 +201,7 @@ struct GameView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.spring(duration: 0.35, bounce: 0.2), value: topExpanded)
         .transition(.opacity)
     }
 
@@ -293,7 +297,11 @@ struct GameView: View {
     /// score, and remaining time on timed items.
     private var examBar: some View {
         VStack {
-            Spacer().frame(height: insets.top + 84)
+            // Expanded top-left panel pushes the exam card down
+            // (spring, same curve as the panel) instead of sliding
+            // underneath it; collapsing lets it float back up.
+            Spacer().frame(height: insets.top + 84
+                           + (topExpanded ? 132 : 0))
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(examItemKey)
@@ -326,12 +334,14 @@ struct GameView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.spring(duration: 0.35, bounce: 0.2), value: topExpanded)
         .allowsHitTesting(false)
     }
 
     private var examToast: some View {
         VStack {
-            Spacer().frame(height: insets.top + 170)
+            Spacer().frame(height: insets.top + 170
+                           + (topExpanded ? 132 : 0))
             Label(session.examToast ?? "", systemImage: "minus.circle.fill")
                 .font(.headline)
                 .foregroundStyle(.white)
@@ -900,7 +910,7 @@ private struct GameHUDView: View {
     var insets: EdgeInsets
     var onPause: () -> Void
     var onRestart: () -> Void
-    @State private var topExpanded = false
+    @Binding var topExpanded: Bool
 
     var body: some View {
         VStack(spacing: 0) {
