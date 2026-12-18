@@ -1,0 +1,1161 @@
+[
+ {
+  "id": "semi-dock-intro",
+  "name": "月台倒车入门",
+  "description": "把挂车尾倒向月台。先感受倒车时挂车往哪边折。",
+  "par": 1,
+  "difficulty": "Easy",
+  "group": "semi",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 110,
+   "h": 64
+  },
+  "start": {
+   "x": 32,
+   "y": 20,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 76,
+   "y": 47.5,
+   "w": 14.5,
+   "h": 3.8,
+   "angle": 1.5707963267948966,
+   "headings": [
+    -1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": 1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "semi-dock-intro-1",
+    "type": "bay",
+    "x": 62,
+    "y": 47.5,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-dock-intro-2",
+    "type": "bay",
+    "x": 69,
+    "y": 47.5,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-dock-intro-3",
+    "type": "bay",
+    "x": 76,
+    "y": 47.5,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-dock-intro-4",
+    "type": "bay",
+    "x": 83,
+    "y": 47.5,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-dock-intro-5",
+    "type": "bay",
+    "x": 90,
+    "y": 47.5,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-dock-intro-6",
+    "type": "car",
+    "x": 69,
+    "y": 47.5,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#78909c"
+   },
+   {
+    "id": "semi-dock-intro-7",
+    "type": "car",
+    "x": 83,
+    "y": 47.5,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#a1887f"
+   },
+   {
+    "id": "semi-dock-intro-8",
+    "type": "platform",
+    "x": 76,
+    "y": 57.5,
+    "w": 44,
+    "h": 5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-dock-intro-9",
+    "type": "cone",
+    "x": 20,
+    "y": 34,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-dock-intro-10",
+    "type": "cone",
+    "x": 34,
+    "y": 34,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-dock-intro-11",
+    "type": "cone",
+    "x": 48,
+    "y": 34,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large"
+ },
+ {
+  "id": "semi-container-yard",
+  "name": "集装箱堆场",
+  "description": "穿过集装箱之间的通道，把挂车倒进顶排车位。",
+  "par": 2,
+  "difficulty": "Medium",
+  "group": "semi",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 124,
+   "h": 72
+  },
+  "start": {
+   "x": 30,
+   "y": 58,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 96,
+   "y": 10,
+   "w": 14.5,
+   "h": 3.8,
+   "angle": -1.5707963267948966,
+   "headings": [
+    1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": -1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "semi-container-yard-1",
+    "type": "bay",
+    "x": 82,
+    "y": 10,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-container-yard-2",
+    "type": "bay",
+    "x": 89,
+    "y": 10,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-container-yard-3",
+    "type": "bay",
+    "x": 96,
+    "y": 10,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-container-yard-4",
+    "type": "bay",
+    "x": 103,
+    "y": 10,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-container-yard-5",
+    "type": "bay",
+    "x": 110,
+    "y": 10,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-container-yard-6",
+    "type": "car",
+    "x": 89,
+    "y": 10,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#8d6e63"
+   },
+   {
+    "id": "semi-container-yard-7",
+    "type": "car",
+    "x": 103,
+    "y": 10,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#607d8b"
+   },
+   {
+    "id": "semi-container-yard-8",
+    "type": "container",
+    "x": 34,
+    "y": 38,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#1565c0"
+   },
+   {
+    "id": "semi-container-yard-9",
+    "type": "container",
+    "x": 52,
+    "y": 38,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "semi-container-yard-10",
+    "type": "container",
+    "x": 70,
+    "y": 38,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "semi-container-yard-11",
+    "type": "container",
+    "x": 52,
+    "y": 22,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#6a1b9a"
+   },
+   {
+    "id": "semi-container-yard-12",
+    "type": "container",
+    "x": 34,
+    "y": 22,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#ad1457"
+   },
+   {
+    "id": "semi-container-yard-13",
+    "type": "container",
+    "x": 88,
+    "y": 40,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 1.5707963267948966,
+    "color": "#00838f"
+   },
+   {
+    "id": "semi-container-yard-14",
+    "type": "cone",
+    "x": 44,
+    "y": 58,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-container-yard-15",
+    "type": "cone",
+    "x": 52,
+    "y": 58,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-container-yard-16",
+    "type": "cone",
+    "x": 104,
+    "y": 58,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-container-yard-17",
+    "type": "cone",
+    "x": 112,
+    "y": 58,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large"
+ },
+ {
+  "id": "semi-logistics-row",
+  "name": "物流园车位排",
+  "description": "车位间距只有 4.2 米，两边都是挂车，慢慢折进去。",
+  "par": 2,
+  "difficulty": "Hard",
+  "group": "semi",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 116,
+   "h": 66
+  },
+  "start": {
+   "x": 30,
+   "y": 16,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 72,
+   "y": 50,
+   "w": 14.5,
+   "h": 3.6,
+   "angle": 1.5707963267948966,
+   "headings": [
+    -1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": 1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "semi-logistics-row-1",
+    "type": "bay",
+    "x": 59.4,
+    "y": 50,
+    "w": 14.5,
+    "h": 3.6,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-logistics-row-2",
+    "type": "car",
+    "x": 59.4,
+    "y": 50,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#78909c"
+   },
+   {
+    "id": "semi-logistics-row-3",
+    "type": "bay",
+    "x": 63.6,
+    "y": 50,
+    "w": 14.5,
+    "h": 3.6,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-logistics-row-4",
+    "type": "car",
+    "x": 63.6,
+    "y": 50,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#a1887f"
+   },
+   {
+    "id": "semi-logistics-row-5",
+    "type": "bay",
+    "x": 67.8,
+    "y": 50,
+    "w": 14.5,
+    "h": 3.6,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-logistics-row-6",
+    "type": "car",
+    "x": 67.8,
+    "y": 50,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#90a4ae"
+   },
+   {
+    "id": "semi-logistics-row-7",
+    "type": "bay",
+    "x": 72,
+    "y": 50,
+    "w": 14.5,
+    "h": 3.6,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-logistics-row-8",
+    "type": "bay",
+    "x": 76.2,
+    "y": 50,
+    "w": 14.5,
+    "h": 3.6,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-logistics-row-9",
+    "type": "car",
+    "x": 76.2,
+    "y": 50,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#8d6e63"
+   },
+   {
+    "id": "semi-logistics-row-10",
+    "type": "bay",
+    "x": 80.4,
+    "y": 50,
+    "w": 14.5,
+    "h": 3.6,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-logistics-row-11",
+    "type": "car",
+    "x": 80.4,
+    "y": 50,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#607d8b"
+   },
+   {
+    "id": "semi-logistics-row-12",
+    "type": "bay",
+    "x": 84.6,
+    "y": 50,
+    "w": 14.5,
+    "h": 3.6,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-logistics-row-13",
+    "type": "car",
+    "x": 84.6,
+    "y": 50,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#78909c"
+   },
+   {
+    "id": "semi-logistics-row-14",
+    "type": "platform",
+    "x": 72,
+    "y": 61,
+    "w": 40,
+    "h": 4,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-logistics-row-15",
+    "type": "shelf",
+    "x": 24,
+    "y": 52,
+    "w": 16,
+    "h": 1.2,
+    "angle": 0.0,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "semi-logistics-row-16",
+    "type": "shelf",
+    "x": 24,
+    "y": 56,
+    "w": 16,
+    "h": 1.2,
+    "angle": 0.0,
+    "color": "#ef6c00"
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large"
+ },
+ {
+  "id": "semi-narrow-bend",
+  "name": "窄弯驶出",
+  "description": "向前开过窄弯，注意挂车内轮差，别让挂车蹭墙。",
+  "par": 0,
+  "difficulty": "Medium",
+  "group": "semi",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 120,
+   "h": 72
+  },
+  "start": {
+   "x": 28,
+   "y": 58,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 102,
+   "y": 14,
+   "w": 16,
+   "h": 5,
+   "angle": 0.0,
+   "headings": [
+    0.0
+   ],
+   "tol": 8,
+   "requireStop": false,
+   "label": "EXIT"
+  },
+  "items": [
+   {
+    "id": "semi-narrow-bend-1",
+    "type": "wall",
+    "x": 62,
+    "y": 40,
+    "w": 44,
+    "h": 1.2,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-narrow-bend-2",
+    "type": "wall",
+    "x": 84,
+    "y": 52,
+    "w": 1.2,
+    "h": 26,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-narrow-bend-3",
+    "type": "container",
+    "x": 40,
+    "y": 30,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#1565c0"
+   },
+   {
+    "id": "semi-narrow-bend-4",
+    "type": "container",
+    "x": 58,
+    "y": 30,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "semi-narrow-bend-5",
+    "type": "container",
+    "x": 76,
+    "y": 30,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "semi-narrow-bend-6",
+    "type": "post",
+    "x": 96,
+    "y": 58,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-narrow-bend-7",
+    "type": "post",
+    "x": 104,
+    "y": 58,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-narrow-bend-8",
+    "type": "post",
+    "x": 96,
+    "y": 34,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-narrow-bend-9",
+    "type": "post",
+    "x": 104,
+    "y": 34,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0.0
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large"
+ },
+ {
+  "id": "semi-diagonal-45",
+  "name": "斜列大车位",
+  "description": "45° 斜列车位，挂车尾朝右上倒进去。",
+  "par": 1,
+  "difficulty": "Medium",
+  "group": "semi",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 118,
+   "h": 70
+  },
+  "start": {
+   "x": 30,
+   "y": 56,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 84,
+   "y": 20,
+   "w": 14.5,
+   "h": 3.8,
+   "angle": -0.7853981633974483,
+   "headings": [
+    2.356194490192345
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": -0.7853981633974483
+  },
+  "items": [
+   {
+    "id": "semi-diagonal-45-1",
+    "type": "bay",
+    "x": 78.96,
+    "y": 14.96,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": -0.7853981633974483,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-diagonal-45-2",
+    "type": "bay",
+    "x": 89.04,
+    "y": 25.04,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": -0.7853981633974483,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-diagonal-45-3",
+    "type": "bay",
+    "x": 94.08,
+    "y": 30.08,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": -0.7853981633974483,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-diagonal-45-4",
+    "type": "car",
+    "x": 79.0,
+    "y": 15.0,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": -0.7853981633974483,
+    "color": "#78909c"
+   },
+   {
+    "id": "semi-diagonal-45-5",
+    "type": "car",
+    "x": 89.0,
+    "y": 25.0,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": -0.7853981633974483,
+    "color": "#a1887f"
+   },
+   {
+    "id": "semi-diagonal-45-6",
+    "type": "bay",
+    "x": 84,
+    "y": 20,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": -0.7853981633974483,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-diagonal-45-7",
+    "type": "cone",
+    "x": 24,
+    "y": 40,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-diagonal-45-8",
+    "type": "cone",
+    "x": 40,
+    "y": 40,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-diagonal-45-9",
+    "type": "cone",
+    "x": 56,
+    "y": 40,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-diagonal-45-10",
+    "type": "tank",
+    "x": 108,
+    "y": 56,
+    "w": 5,
+    "h": 5,
+    "angle": 0.0
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large"
+ },
+ {
+  "id": "semi-warehouse-door",
+  "name": "仓库卷帘门",
+  "description": "倒车穿过卷帘门，把挂车停进库内车位。",
+  "par": 2,
+  "difficulty": "Hard",
+  "group": "semi",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 118,
+   "h": 72
+  },
+  "start": {
+   "x": 30,
+   "y": 18,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 78,
+   "y": 52,
+   "w": 14.5,
+   "h": 3.8,
+   "angle": 1.5707963267948966,
+   "headings": [
+    -1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": 1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "semi-warehouse-door-1",
+    "type": "wall",
+    "x": 39,
+    "y": 40,
+    "w": 78,
+    "h": 1.0,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-warehouse-door-2",
+    "type": "wall",
+    "x": 99.5,
+    "y": 40,
+    "w": 37,
+    "h": 1.0,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-warehouse-door-3",
+    "type": "shutter",
+    "x": 72.8,
+    "y": 40,
+    "w": 4.4,
+    "h": 0.5,
+    "angle": 0.0,
+    "color": "#b0bec5"
+   },
+   {
+    "id": "semi-warehouse-door-4",
+    "type": "shutter",
+    "x": 83.2,
+    "y": 40,
+    "w": 4.4,
+    "h": 0.5,
+    "angle": 0.0,
+    "color": "#b0bec5"
+   },
+   {
+    "id": "semi-warehouse-door-5",
+    "type": "bay",
+    "x": 78,
+    "y": 52,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-warehouse-door-6",
+    "type": "shelf",
+    "x": 30,
+    "y": 56,
+    "w": 20,
+    "h": 1.2,
+    "angle": 0.0,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "semi-warehouse-door-7",
+    "type": "shelf",
+    "x": 30,
+    "y": 62,
+    "w": 20,
+    "h": 1.2,
+    "angle": 0.0,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "semi-warehouse-door-8",
+    "type": "shelf",
+    "x": 104,
+    "y": 56,
+    "w": 16,
+    "h": 1.2,
+    "angle": 1.5707963267948966,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "semi-warehouse-door-9",
+    "type": "car",
+    "x": 96,
+    "y": 52,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#607d8b"
+   },
+   {
+    "id": "semi-warehouse-door-10",
+    "type": "bay",
+    "x": 96,
+    "y": 52,
+    "w": 14.5,
+    "h": 3.8,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large"
+ },
+ {
+  "id": "semi-hell-yard",
+  "name": "地狱堆场",
+  "description": "柱子阵里穿行，最后停进两辆挂车之间的窄位。",
+  "par": 3,
+  "difficulty": "Expert",
+  "group": "semi",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 130,
+   "h": 76
+  },
+  "start": {
+   "x": 28,
+   "y": 62,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 104,
+   "y": 16,
+   "w": 14.5,
+   "h": 3.5,
+   "angle": -1.5707963267948966,
+   "headings": [
+    1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": -1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "semi-hell-yard-1",
+    "type": "bay",
+    "x": 96.6,
+    "y": 16,
+    "w": 14.5,
+    "h": 3.5,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-hell-yard-2",
+    "type": "car",
+    "x": 96.6,
+    "y": 16,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#78909c"
+   },
+   {
+    "id": "semi-hell-yard-3",
+    "type": "bay",
+    "x": 100.3,
+    "y": 16,
+    "w": 14.5,
+    "h": 3.5,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-hell-yard-4",
+    "type": "car",
+    "x": 100.3,
+    "y": 16,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#78909c"
+   },
+   {
+    "id": "semi-hell-yard-5",
+    "type": "bay",
+    "x": 104,
+    "y": 16,
+    "w": 14.5,
+    "h": 3.5,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-hell-yard-6",
+    "type": "bay",
+    "x": 107.7,
+    "y": 16,
+    "w": 14.5,
+    "h": 3.5,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-hell-yard-7",
+    "type": "car",
+    "x": 107.7,
+    "y": 16,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#78909c"
+   },
+   {
+    "id": "semi-hell-yard-8",
+    "type": "bay",
+    "x": 111.4,
+    "y": 16,
+    "w": 14.5,
+    "h": 3.5,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "semi-hell-yard-9",
+    "type": "car",
+    "x": 111.4,
+    "y": 16,
+    "w": 13.75,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#78909c"
+   },
+   {
+    "id": "semi-hell-yard-10",
+    "type": "post",
+    "x": 44,
+    "y": 28,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-hell-yard-11",
+    "type": "post",
+    "x": 44,
+    "y": 44,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-hell-yard-12",
+    "type": "post",
+    "x": 44,
+    "y": 60,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-hell-yard-13",
+    "type": "post",
+    "x": 60,
+    "y": 28,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-hell-yard-14",
+    "type": "post",
+    "x": 60,
+    "y": 44,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-hell-yard-15",
+    "type": "post",
+    "x": 60,
+    "y": 60,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-hell-yard-16",
+    "type": "post",
+    "x": 76,
+    "y": 28,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-hell-yard-17",
+    "type": "post",
+    "x": 76,
+    "y": 44,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "semi-hell-yard-18",
+    "type": "container",
+    "x": 30,
+    "y": 24,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#1565c0"
+   },
+   {
+    "id": "semi-hell-yard-19",
+    "type": "container",
+    "x": 58,
+    "y": 14,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#ad1457"
+   },
+   {
+    "id": "semi-hell-yard-20",
+    "type": "tank",
+    "x": 118,
+    "y": 62,
+    "w": 6,
+    "h": 6,
+    "angle": 0.0
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large"
+ }
+]

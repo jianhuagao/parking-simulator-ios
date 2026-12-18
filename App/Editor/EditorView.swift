@@ -198,7 +198,7 @@ struct EditorView: View {
     private func canvas(size: CGSize) -> some View {
         Canvas(opaque: true) { context, canvasSize in
             let level = editor.level
-            let snapshot = SceneSnapshot(
+            var snapshot = SceneSnapshot(
                 level: level,
                 scenario: ScenarioBuilder.build(level, vehicle: editorVehicle),
                 vehicle: editorVehicle,
@@ -207,6 +207,7 @@ struct EditorView: View {
                 targets: [TargetSpec(level.target)],
                 editorMode: true,
                 editorSelection: editor.selection)
+            snapshot.setTrailerAtStart()
             SceneRenderer.drawEditor(context: context, size: canvasSize,
                                      snapshot: snapshot, centre: centre, ppm: ppm)
         }

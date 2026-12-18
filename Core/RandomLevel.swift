@@ -45,15 +45,30 @@ public enum RandomLevelGenerator {
 
     /// Generate a validated random level for `vehicle`.
     public static func generate(seed: UInt64, vehicle: Vehicle) -> Level {
+        // Articulated outfits: size the yard for the trailer body
+        // (the judged end) via a rigid surrogate, then validate
+        // against the real outfit so the trailer start is clear.
+        let sizing = sizingVehicle(for: vehicle)
         for attempt in 0..<40 {
             var rng = SplitMix64(seed: seed &+ UInt64(attempt) &* 0x9E3779B97F4A7C15)
-            let level = build(rng: &rng, seed: seed, vehicle: vehicle)
+            let level = build(rng: &rng, seed: seed, vehicle: sizing)
             if LevelCodec.validateDetailed(level: level, vehicle: vehicle)
                 .errors.isEmpty {
                 return level
             }
         }
-        return fallback(seed: seed, vehicle: vehicle)
+        return fallback(seed: seed, vehicle: sizing)
+    }
+
+    static func sizingVehicle(for vehicle: Vehicle) -> Vehicle {
+        guard let trailer = vehicle.trailer else { return vehicle }
+        var surrogate = vehicle
+        surrogate.trailer = nil
+        surrogate.length = trailer.bodyLength
+        surrogate.width = trailer.bodyWidth
+        surrogate.wheelbase = max(2.0, trailer.hitchToAxle * 0.8)
+        surrogate.rearOverhang = max(0.6, trailer.rearOverhang)
+        return surrogate
     }
 
     // MARK: - RNG

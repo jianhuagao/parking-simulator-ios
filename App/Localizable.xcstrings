@@ -4458,6 +4458,57 @@
           }
         }
       }
+    },
+    "game.foldWarning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fold angle %d° — straighten up!"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折叠角 %d°，快折叠了，往前拉直！"
+          }
+        }
+      }
+    },
+    "game.jackknifed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jackknifed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "挂车折叠了"
+          }
+        }
+      }
+    },
+    "game.jackknifedHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fold angle passed 75°. Steer in small corrections while reversing."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折叠角超过 75°，这次尝试失败。倒车时小幅度修正方向。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

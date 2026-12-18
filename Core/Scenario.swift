@@ -130,7 +130,15 @@ public enum ScenarioBuilder {
         if level.custom {
             // A longer vehicle may not fit at the authored start pose; nudge
             // the body just inside the bounds (web Game.reset).
-            let cs = Collision.corners(CarBody.rect(pose: pose, vehicle: vehicle))
+            var cs = Collision.corners(CarBody.rect(pose: pose, vehicle: vehicle))
+            if vehicle.isArticulated {
+                // Trailer starts aligned behind the tractor; keep the
+                // whole outfit inside the bounds too.
+                let state = ArticulatedState(pose: pose,
+                                             trailerTheta: pose.theta)
+                cs += Collision.corners(
+                    Articulated.trailerRect(state, vehicle: vehicle))
+            }
             let m = 0.02
             let minX = cs.map(\.x).min() ?? 0, maxX = cs.map(\.x).max() ?? 0
             let minY = cs.map(\.y).min() ?? 0, maxY = cs.map(\.y).max() ?? 0
@@ -188,7 +196,7 @@ public enum CarBody {
         -> CollisionShape {
         var body = rect(pose: pose, vehicle: vehicle)
         if silhouette {
-            let pts = Silhouettes.points(vehicleId: vehicle.id,
+            let pts = Silhouettes.points(vehicleId: vehicle.spriteId,
                                          length: vehicle.length, width: vehicle.width)
             if !pts.isEmpty {
                 body.kind = .poly

@@ -116,7 +116,7 @@ struct GarageView: View {
         Group {
             if landscape {
                 HStack(spacing: 18) {
-                    CarSpriteView(vehicleId: vehicle.id)
+                    vehicleSprite(vehicle)
                         .frame(maxWidth: 260, maxHeight: .infinity)
                         .shadow(color: .black.opacity(0.45), radius: 16, y: 10)
                         .accessibilityHidden(true)
@@ -130,7 +130,7 @@ struct GarageView: View {
             } else {
                 VStack(spacing: 14) {
                     cardHeader(vehicle, selected: selected)
-                    CarSpriteView(vehicleId: vehicle.id)
+                    vehicleSprite(vehicle)
                         .frame(maxHeight: 300)
                         .shadow(color: .black.opacity(0.45), radius: 16, y: 10)
                         .accessibilityHidden(true)
@@ -156,6 +156,23 @@ struct GarageView: View {
         .onTapGesture { if !selected { select(vehicle) } }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: "\(vehicle.label), \(vehicle.ref)"))
+    }
+
+    /// Outfit card art: tractor over trailer, straight and joined
+    /// at the hitch (sprites nose-up, trailer below the tractor).
+    @ViewBuilder
+    private func vehicleSprite(_ vehicle: Vehicle) -> some View {
+        if let trailer = vehicle.trailer {
+            let total = vehicle.totalLength
+            VStack(spacing: vehicle.id == "semi" ? -26 : 2) {
+                CarSpriteView(vehicleId: vehicle.spriteId)
+                    .frame(maxHeight: 340 * vehicle.length / total)
+                CarSpriteView(vehicleId: trailer.spriteId)
+                    .frame(maxHeight: 340 * trailer.spriteLength / total)
+            }
+        } else {
+            CarSpriteView(vehicleId: vehicle.spriteId)
+        }
     }
 
     private func cardHeader(_ vehicle: Vehicle, selected: Bool,
@@ -206,7 +223,7 @@ struct GarageView: View {
     private func specGrid(_ vehicle: Vehicle, compact: Bool = false) -> some View {
         Grid(horizontalSpacing: 12, verticalSpacing: compact ? 8 : 10) {
             GridRow {
-                spec(label: "garage.length", value: Format.metres(vehicle.length), compact: compact)
+                spec(label: "garage.length", value: Format.metres(vehicle.totalLength), compact: compact)
                 spec(label: "garage.width", value: Format.metres(vehicle.width), compact: compact)
             }
             GridRow {

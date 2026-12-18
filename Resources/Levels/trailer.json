@@ -1,0 +1,461 @@
+[
+ {
+  "id": "trailer-bay-intro",
+  "name": "小拖车倒车入库",
+  "description": "拖着小拖车倒进车位，拖车尾贴近后线。",
+  "par": 1,
+  "difficulty": "Easy",
+  "group": "trailer",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 56,
+   "h": 36
+  },
+  "start": {
+   "x": 16,
+   "y": 12,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 40,
+   "y": 29,
+   "w": 3.4,
+   "h": 2.5,
+   "angle": 1.5707963267948966,
+   "headings": [
+    -1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": 1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "trailer-bay-intro-1",
+    "type": "bay",
+    "x": 34.8,
+    "y": 29,
+    "w": 3.4,
+    "h": 2.5,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "trailer-bay-intro-2",
+    "type": "bay",
+    "x": 37.4,
+    "y": 29,
+    "w": 3.4,
+    "h": 2.5,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "trailer-bay-intro-3",
+    "type": "bay",
+    "x": 40,
+    "y": 29,
+    "w": 3.4,
+    "h": 2.5,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "trailer-bay-intro-4",
+    "type": "bay",
+    "x": 42.6,
+    "y": 29,
+    "w": 3.4,
+    "h": 2.5,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "trailer-bay-intro-5",
+    "type": "bay",
+    "x": 45.2,
+    "y": 29,
+    "w": 3.4,
+    "h": 2.5,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "trailer-bay-intro-6",
+    "type": "car",
+    "x": 37.4,
+    "y": 29.4,
+    "w": 4.38,
+    "h": 1.83,
+    "angle": 1.5707963267948966,
+    "color": "#c62828"
+   },
+   {
+    "id": "trailer-bay-intro-7",
+    "type": "car",
+    "x": 42.6,
+    "y": 29.4,
+    "w": 4.38,
+    "h": 1.83,
+    "angle": 1.5707963267948966,
+    "color": "#1565c0"
+   },
+   {
+    "id": "trailer-bay-intro-8",
+    "type": "cone",
+    "x": 14,
+    "y": 20,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-bay-intro-9",
+    "type": "cone",
+    "x": 22,
+    "y": 20,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-bay-intro-10",
+    "type": "cone",
+    "x": 30,
+    "y": 20,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "car"
+ },
+ {
+  "id": "trailer-parallel",
+  "name": "拖车侧方停车",
+  "description": "把小拖车完整停进两车之间的侧方位。",
+  "par": 1,
+  "difficulty": "Medium",
+  "group": "trailer",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 54,
+   "h": 30
+  },
+  "start": {
+   "x": 14,
+   "y": 10,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 38,
+   "y": 24.5,
+   "w": 4.6,
+   "h": 2.3,
+   "angle": 0.0,
+   "headings": [
+    0.0
+   ],
+   "tol": 8,
+   "requireStop": true
+  },
+  "items": [
+   {
+    "id": "trailer-parallel-1",
+    "type": "car",
+    "x": 31.5,
+    "y": 24.5,
+    "w": 4.38,
+    "h": 1.83,
+    "angle": 0.0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "trailer-parallel-2",
+    "type": "car",
+    "x": 44.5,
+    "y": 24.5,
+    "w": 4.38,
+    "h": 1.83,
+    "angle": 0.0,
+    "color": "#6a1b9a"
+   },
+   {
+    "id": "trailer-parallel-3",
+    "type": "bay",
+    "x": 38,
+    "y": 24.5,
+    "w": 4.6,
+    "h": 2.3,
+    "angle": 0.0,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "trailer-parallel-4",
+    "type": "curb",
+    "x": 38,
+    "y": 27.2,
+    "w": 30,
+    "h": 0.25,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-parallel-5",
+    "type": "tree",
+    "x": 16,
+    "y": 22,
+    "w": 2.2,
+    "h": 2.2,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-parallel-6",
+    "type": "tree",
+    "x": 24,
+    "y": 22,
+    "w": 2.2,
+    "h": 2.2,
+    "angle": 0.0
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "car"
+ },
+ {
+  "id": "trailer-cone-slalom",
+  "name": "蛇形绕桩入库",
+  "description": "绕过雪糕筒，再把拖车倒进车位。",
+  "par": 1,
+  "difficulty": "Medium",
+  "group": "trailer",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 60,
+   "h": 38
+  },
+  "start": {
+   "x": 13,
+   "y": 30,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 48,
+   "y": 9,
+   "w": 3.4,
+   "h": 2.5,
+   "angle": -1.5707963267948966,
+   "headings": [
+    1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": -1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "trailer-cone-slalom-1",
+    "type": "cone",
+    "x": 22,
+    "y": 22,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-cone-slalom-2",
+    "type": "cone",
+    "x": 22,
+    "y": 30,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-cone-slalom-3",
+    "type": "cone",
+    "x": 30,
+    "y": 14,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-cone-slalom-4",
+    "type": "cone",
+    "x": 30,
+    "y": 22,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-cone-slalom-5",
+    "type": "cone",
+    "x": 38,
+    "y": 22,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-cone-slalom-6",
+    "type": "cone",
+    "x": 38,
+    "y": 30,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-cone-slalom-7",
+    "type": "bay",
+    "x": 43.4,
+    "y": 9,
+    "w": 3.4,
+    "h": 2.5,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "trailer-cone-slalom-8",
+    "type": "bay",
+    "x": 48,
+    "y": 9,
+    "w": 3.4,
+    "h": 2.5,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "trailer-cone-slalom-9",
+    "type": "bay",
+    "x": 52.6,
+    "y": 9,
+    "w": 3.4,
+    "h": 2.5,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "trailer-cone-slalom-10",
+    "type": "car",
+    "x": 43.4,
+    "y": 8.6,
+    "w": 4.38,
+    "h": 1.83,
+    "angle": -1.5707963267948966,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "trailer-cone-slalom-11",
+    "type": "car",
+    "x": 52.6,
+    "y": 8.6,
+    "w": 4.38,
+    "h": 1.83,
+    "angle": -1.5707963267948966,
+    "color": "#00838f"
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "car"
+ },
+ {
+  "id": "trailer-alley-exit",
+  "name": "窄巷拖车驶出",
+  "description": "在窄巷里把拖车带出去，别折叠过度。",
+  "par": 2,
+  "difficulty": "Hard",
+  "group": "trailer",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 58,
+   "h": 34
+  },
+  "start": {
+   "x": 14,
+   "y": 26,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 48,
+   "y": 9,
+   "w": 5.5,
+   "h": 3.2,
+   "angle": 0.0,
+   "headings": [
+    0.0
+   ],
+   "tol": 8,
+   "requireStop": false,
+   "label": "EXIT"
+  },
+  "items": [
+   {
+    "id": "trailer-alley-exit-1",
+    "type": "wall",
+    "x": 30,
+    "y": 18,
+    "w": 34,
+    "h": 0.6,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-alley-exit-2",
+    "type": "wall",
+    "x": 40,
+    "y": 26,
+    "w": 0.6,
+    "h": 16,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-alley-exit-3",
+    "type": "hedge",
+    "x": 18,
+    "y": 8,
+    "w": 10,
+    "h": 1,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-alley-exit-4",
+    "type": "hedge",
+    "x": 30,
+    "y": 8,
+    "w": 8,
+    "h": 1,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-alley-exit-5",
+    "type": "post",
+    "x": 46,
+    "y": 20,
+    "w": 0.35,
+    "h": 0.35,
+    "angle": 0.0
+   },
+   {
+    "id": "trailer-alley-exit-6",
+    "type": "post",
+    "x": 52,
+    "y": 20,
+    "w": 0.35,
+    "h": 0.35,
+    "angle": 0.0
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "car"
+ }
+]

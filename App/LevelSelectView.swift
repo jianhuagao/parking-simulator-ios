@@ -8,9 +8,7 @@ struct LevelSelectView: View {
     /// this grid becomes the large-vehicle campaign.
     private var mapType: VehicleClass { appState.currentClass }
     private var vehicle: Vehicle { appState.vehicle }
-    private var campaignLevels: [Level] {
-        (mapType == .large ? appState.largeLevels : appState.builtinLevels)
-    }
+    private var campaignLevels: [Level] { appState.campaignLevels }
 
     private let columns = [GridItem(.adaptive(minimum: 168, maximum: 260), spacing: 16)]
 
@@ -21,7 +19,8 @@ struct LevelSelectView: View {
                     vehicleBanner
                     section(titleKey: mapType == .large ? "levels.largeCampaign" : "levels.campaign",
                             levels: campaignLevels, source: .builtin)
-                    if mapType == .car, !appState.sampleLevels.isEmpty {
+                    if mapType == .car, !vehicle.isArticulated,
+                       !appState.sampleLevels.isEmpty {
                         section(titleKey: "levels.samples", levels: appState.sampleLevels,
                                 source: .sample)
                     }

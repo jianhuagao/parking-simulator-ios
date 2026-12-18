@@ -138,6 +138,8 @@ final class AppState {
     // Catalogues
     private(set) var builtinLevels: [Level] = []
     private(set) var largeLevels: [Level] = []
+    private(set) var semiLevels: [Level] = []
+    private(set) var trailerLevels: [Level] = []
     private(set) var sampleLevels: [Level] = []
     private(set) var customLevels: [Level] = []
     private(set) var catalogError: String?
@@ -265,9 +267,22 @@ final class AppState {
         customLevels.filter { $0.mapType == mapType }
     }
 
+    /// Campaign levels for the selected vehicle: articulated
+    /// outfits get their own themed sets, rigid vehicles the class
+    /// campaign. Records stay keyed level|vehicle either way.
+    var campaignLevels: [Level] {
+        switch vehicle.id {
+        case "semi": return semiLevels
+        case "cartrailer": return trailerLevels
+        default:
+            return currentClass == .large ? largeLevels : builtinLevels
+        }
+    }
+
     func levels(for source: LevelSource) -> [Level] {
         switch source {
-        case .builtin: return builtinLevels + largeLevels
+        case .builtin:
+            return builtinLevels + largeLevels + semiLevels + trailerLevels
         case .sample: return sampleLevels
         case .custom: return customLevels
         case .random: return currentRandomLevel.map { [$0] } ?? []
@@ -345,10 +360,12 @@ final class AppState {
 
     /// Next campaign level after `id`, if any (samples/custom have no chain).
     func nextBuiltin(after id: String) -> Level? {
-        // Chain stays inside the level's own family.
-        let all = builtinLevels + largeLevels
-        guard let current = all.first(where: { $0.id == id }) else { return nil }
-        let chain = all.filter { $0.mapType == current.mapType }
+        // Chain stays inside the level's own set (campaign / semi /
+        // trailer), never crossing into another family's levels.
+        let sets = [builtinLevels, largeLevels, semiLevels, trailerLevels]
+        guard let chain = sets.first(where: { set in
+            set.contains { $0.id == id }
+        }) else { return nil }
         guard let i = chain.firstIndex(where: { $0.id == id }),
               i + 1 < chain.count else { return nil }
         return chain[i + 1]
@@ -385,6 +402,8 @@ final class AppState {
     private func loadCatalogs() {
         builtinLevels = loadBundled("builtin")
         largeLevels = loadBundled("large")
+        semiLevels = loadBundled("semi")
+        trailerLevels = loadBundled("trailer")
         sampleLevels = loadBundled("samples")
         if builtinLevels.isEmpty && sampleLevels.isEmpty {
             catalogError = String(localized: "error.catalogMissing")

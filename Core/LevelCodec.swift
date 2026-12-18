@@ -501,10 +501,23 @@ public enum LevelCodec {
 
         let startRect = rect(level.start.x, level.start.y,
                              vehicle.length, vehicle.width, level.start.angle)
-        if !cornersInside(startRect) {
+        // Articulated: trailer starts aligned behind the tractor and
+        // must also fit / be clear; targets are judged on the trailer.
+        var startRects = [startRect]
+        if vehicle.isArticulated {
+            let pose = Kinematics.centerToRear(
+                x: level.start.x, y: level.start.y,
+                angle: level.start.angle, vehicle: vehicle)
+            let state = ArticulatedState(pose: pose,
+                                         trailerTheta: level.start.angle)
+            startRects.append(Articulated.trailerRect(state, vehicle: vehicle))
+        }
+        if !startRects.allSatisfy(cornersInside) {
             errors.append("The starting position extends outside the map.")
         }
-        for item in solid where Collision.rectsOverlap(startRect, itemRect(item)) {
+        for item in solid where startRects.contains(where: {
+            Collision.rectsOverlap($0, itemRect(item))
+        }) {
             errors.append("The starting position overlaps a \(itemName(item)).")
         }
 
@@ -522,11 +535,11 @@ public enum LevelCodec {
         let across = cs.map { -($0.x - t.x) * uy + ($0.y - t.y) * ux }
         let depth = (along.max() ?? 0) - (along.min() ?? 0)
         let bayWidth = (across.max() ?? 0) - (across.min() ?? 0)
-        if bayWidth < vehicle.width - eps {
+        if bayWidth < vehicle.judgedWidth - eps {
             errors.append("The target space is too narrow for the car at the required heading.")
         } else if depth < 1.0 {
             errors.append("The target space is too small for the car at the required heading.")
-        } else if depth < vehicle.length {
+        } else if depth < vehicle.judgedLength {
             warnings.append("The target space is shorter than your car — the nose will stick out of the bay.")
         }
         for item in solid where Collision.rectsOverlap(targetRect, itemRect(item)) {
@@ -540,7 +553,7 @@ public enum LevelCodec {
         }
         for item in drivable {
             let r = rect(item.x, item.y, item.w, item.h, item.angle)
-            if Collision.rectsOverlap(startRect, r) {
+            if startRects.contains(where: { Collision.rectsOverlap($0, r) }) {
                 warnings.append("The starting position is on a \(itemName(item)).")
             }
             if Collision.rectsOverlap(targetRect, r) {

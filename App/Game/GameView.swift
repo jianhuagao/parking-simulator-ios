@@ -78,6 +78,12 @@ struct GameView: View {
                 if session.examToastUntil != nil, !session.finished {
                     examToast
                 }
+                if session.foldToastUntil != nil, !session.finished {
+                    foldToast
+                }
+                if session.jackknifed {
+                    jackknifeOverlay(landscape: landscape, size: geo.size)
+                }
                 if session.paused {
                     pauseOverlay(landscape: landscape, size: geo.size)
                 }
@@ -138,6 +144,13 @@ struct GameView: View {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(2.3))
                 session.expireExamToast()
+            }
+        }
+        .onChange(of: session.foldToastUntil) { _, until in
+            guard until != nil else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2.5))
+                session.expireFoldToast()
             }
         }
         .onChange(of: session.stageToastUntil) { _, until in
@@ -203,6 +216,53 @@ struct GameView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .transition(.move(edge: .top).combined(with: .opacity))
         .allowsHitTesting(false)
+    }
+
+    /// Articulation warning: fold past 55°, straighten up.
+    private var foldToast: some View {
+        VStack {
+            Spacer().frame(height: insets.top + 84)
+            Label(String(format: String(localized: "game.foldWarning"),
+                         session.displayFoldDeg),
+                  systemImage: "exclamationmark.triangle.fill")
+                .font(.headline)
+                .foregroundStyle(Theme.paint)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .glassPanel(cornerRadius: 18, tint: Theme.danger)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .allowsHitTesting(false)
+    }
+
+    private func jackknifeOverlay(landscape: Bool, size: CGSize) -> some View {
+        overlayCard(landscape: landscape, size: size) {
+            VStack(spacing: 14) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.largeTitle)
+                    .foregroundStyle(Theme.danger)
+                Text("game.jackknifed")
+                    .font(.title.weight(.bold))
+                    .foregroundStyle(Theme.paint)
+                Text("game.jackknifedHint")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.paintDim)
+                    .multilineTextAlignment(.center)
+                overlayButton("game.restart",
+                              systemImage: "arrow.counterclockwise",
+                              prominent: true, compact: landscape) {
+                    session.restart()
+                    starsShown = 0
+                }
+                overlayButton(onExit == nil ? "game.quit" : "editor.backToEditor",
+                              systemImage: onExit == nil ? "house.fill" : "hammer.fill",
+                              compact: landscape) {
+                    quitToMenu()
+                }
+            }
+        }
     }
 
     // MARK: 科目二 exam HUD / toast / result

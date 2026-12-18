@@ -41,9 +41,10 @@ struct MainMenuView: View {
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
             ThumbnailCache.shared.prewarmSprites(vehicle: appState.vehicle)
-            let worldLevels = (appState.currentClass == .large
-                ? appState.largeLevels
-                : appState.builtinLevels + appState.sampleLevels)
+            let worldLevels = appState.campaignLevels
+                + (appState.currentClass == .car
+                   && !appState.vehicle.isArticulated
+                   ? appState.sampleLevels : [])
                 + appState.customLevels(for: appState.currentClass)
             for level in worldLevels {
                 guard !Task.isCancelled else { return }
@@ -173,7 +174,7 @@ struct MainMenuView: View {
                        systemImage: "dice.fill", minHeight: 56) {
                 appState.startRandomChallenge()
             }
-            if appState.currentClass == .car {
+            if appState.currentClass == .car, !appState.vehicle.isArticulated {
                 MenuButton(titleKey: "menu.exam",
                            systemImage: "checkmark.seal.fill", minHeight: 56) {
                     appState.startExam()

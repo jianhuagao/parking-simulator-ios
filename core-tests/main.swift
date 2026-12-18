@@ -56,11 +56,11 @@ let expected: [String: (Int, Int, Int, Double)] = [
     "gls": (5210, 2030, 3135, 32.5), "lexuslm": (5125, 1890, 3000, 33),
     "lil6": (4925, 1960, 2920, 34),
 ]
-check(Vehicles.all.count == 16, "16 vehicles")
-check(Vehicles.all(in: .car).count == 11, "11 cars")
-check(Vehicles.all(in: .large).count == 5, "5 large vehicles")
-check(Set(Vehicles.all.map(\.id)).count == 16, "vehicle ids unique")
-for v in Vehicles.all(in: .car) {
+check(Vehicles.all.count == 18, "18 vehicles")
+check(Vehicles.all(in: .car).count == 12, "12 cars")
+check(Vehicles.all(in: .large).count == 6, "6 large vehicles")
+check(Set(Vehicles.all.map(\.id)).count == 18, "vehicle ids unique")
+for v in Vehicles.all(in: .car) where !v.isArticulated {
     let e = expected[v.id]!
     check(Int((v.length * 1000).rounded()) == e.0, "\(v.id) length")
     check(Int((v.width * 1000).rounded()) == e.1, "\(v.id) width")
@@ -1108,8 +1108,8 @@ do {
             }
             if level.mapType != .large { typeOK = false }
             // Yard scale: bigger than any car map, inside large limits.
-            if level.bounds.w < 33 || level.bounds.w > 60
-                || level.bounds.h < 24 || level.bounds.h > 58 {
+            if level.bounds.w < 33 || level.bounds.w > 70
+                || level.bounds.h < 24 || level.bounds.h > 70 {
                 sizesOK = false
                 print("large random size \(vehicle.id) \(level.bounds.w)x\(level.bounds.h)")
             }
@@ -1360,9 +1360,9 @@ do {
     check(miniBus.length == 6.8 && miniBus.width == 2.2, "minibus68 dimensions")
     // Five-vehicle ladder, garage order by length.
     let ladder = Vehicles.all(in: .large)
-    check(ladder.map(\.id) == ["minibus68", "truck76", "truck96", "bus105", "bus12"],
+    check(ladder.map(\.id) == ["minibus68", "truck76", "truck96", "bus105", "bus12", "semi"],
           "large ladder order")
-    check(ladder.map(\.length) == ladder.map(\.length).sorted(), "large sorted by length")
+    check(ladder.map(\.totalLength) == ladder.map(\.totalLength).sorted(), "large sorted by length")
     let truck76 = Vehicles.byId("truck76"), bus105 = Vehicles.byId("bus105")
     check(truck76.length == 7.6 && truck76.width == 2.45 && truck76.wheelbase == 4.2
           && truck76.maxSteerDeg == 37, "truck76 dimensions")
@@ -1482,6 +1482,162 @@ do { // editor + codec by map type
           "large map clamp")
     level = editor.level
     check(level.mapType == .large, "editor keeps mapType")
+}
+
+
+// MARK: Articulated outfits (phase 2)
+do {
+    let semi = Vehicles.byId("semi")
+    let rig = Vehicles.byId("cartrailer")
+    check(semi.isArticulated && semi.vehicleClass == .large, "semi in large group")
+    check(rig.isArticulated && rig.vehicleClass == .car, "car trailer in car group")
+    checkClose(semi.totalLength, 17.05, "semi outfit length", tol: 0.01)
+    checkClose(rig.totalLength, 8.13, "car trailer outfit length", tol: 0.01)
+    check(rig.spriteId == "hatchback", "car trailer reuses hatchback sprite")
+    check(Silhouettes.has("semi") && Silhouettes.has("trailer-semi")
+          && Silhouettes.has("trailer-small"), "articulated silhouettes traced")
+    check(!Silhouettes.points(spriteId: "trailer-semi", length: 13.75,
+                              width: 2.55, frac: 0.894).isEmpty,
+          "trailer silhouette points")
+    // Parked matching never picks an outfit.
+    check(Vehicles.nearestId(length: 6.8, width: 2.55) != "semi",
+          "nearest excludes semi")
+    check(Vehicles.nearestId(length: 4.38, width: 1.83) == "hatchback",
+          "nearest excludes car trailer")
+
+    // Forward straight: fold stays zero, trailer tracks behind.
+    var state = ArticulatedState(pose: Pose(x: 30, y: 30, theta: 0),
+                                 trailerTheta: 0)
+    state = Articulated.advance(state, ds: 10, delta: 0, vehicle: semi)
+    checkClose(Articulated.foldAngle(state), 0, "straight fold zero", tol: 1e-9)
+    checkClose(Articulated.trailerTail(state, vehicle: semi).x,
+               40 + 0.2 - 12.15, "trailer tail behind hitch", tol: 0.01)
+
+    // Forward turn: trailer lags, then self-aligns on straightening.
+    var turn = ArticulatedState(pose: Pose(x: 30, y: 30, theta: 0),
+                                trailerTheta: 0)
+    turn = Articulated.advance(turn, ds: 12, delta: 0.4, vehicle: semi)
+    check(abs(Articulated.foldAngle(turn)) > 0.1, "forward turn folds")
+    let foldAfterTurn = abs(Articulated.foldAngle(turn))
+    turn = Articulated.advance(turn, ds: 30, delta: 0, vehicle: semi)
+    check(abs(Articulated.foldAngle(turn)) < foldAfterTurn * 0.3,
+          "forward self-aligns")
+
+    // Reverse with a small fold: fold amplifies (jackknife physics).
+    var rev = ArticulatedState(pose: Pose(x: 40, y: 30, theta: 0),
+                               trailerTheta: -0.08)
+    let fold0 = abs(Articulated.foldAngle(rev))
+    rev = Articulated.advance(rev, ds: -2, delta: 0, vehicle: rig)
+    check(abs(Articulated.foldAngle(rev)) > fold0 * 2,
+          "reverse amplifies fold")
+    // Opposite lock catches it: steering into the fold reduces growth.
+    var caught = ArticulatedState(pose: Pose(x: 40, y: 30, theta: 0),
+                                  trailerTheta: -0.08)
+    caught = Articulated.advance(caught, ds: -2, delta: 0.15, vehicle: rig)
+    check(abs(Articulated.foldAngle(caught))
+          < abs(Articulated.foldAngle(rev)), "opposite lock catches fold")
+
+    // Hitch constraint: trailer axle stays hitchToAxle from hitch.
+    let h = Articulated.hitch(turn, vehicle: semi)
+    let a = Articulated.trailerAxle(turn, vehicle: semi)
+    checkClose(hypot(h.x - a.x, h.y - a.y), 8.6, "hitch-axle constraint",
+               tol: 1e-9)
+
+    // Engine: jackknife warning then failure when reversing folded.
+    let openLevel = fakeLevel(
+        items: [], start: StartPose(x: 24, y: 20, angle: 0),
+        bounds: Bounds(x: 0, y: 0, w: 60, h: 40), custom: true)
+    let engine = GameEngine(
+        scenario: ScenarioBuilder.build(openLevel, vehicle: rig),
+        vehicle: rig)
+    var sawWarning = false, sawFail = false
+    for _ in 0..<60 * 30 {
+        // Full reverse + full lock folds it past 75 degrees.
+        let events = engine.step(
+            input: DriveInput(brake: 1, steerDelta: 1), dt: 1.0 / 60)
+        for e in events {
+            if case .articulationWarning = e { sawWarning = true }
+            if case .jackknifeFailed = e { sawFail = true }
+        }
+        if sawFail { break }
+    }
+    check(sawWarning, "articulation warning emitted")
+    check(sawFail && engine.jackknifeFailed, "jackknife failure emitted")
+    engine.reset()
+    check(!engine.jackknifeFailed && engine.foldDeg == 0, "reset clears fold")
+
+    // Dual-body collision: wall behind trailer tail blocks reversing
+    // even though the tractor is metres away.
+    let wallLevel = fakeLevel(
+        items: [item("wall", 12.2, 20, 0.4, 8)],
+        start: StartPose(x: 24, y: 20, angle: 0),
+        bounds: Bounds(x: 0, y: 0, w: 60, h: 40), custom: true)
+    let wallEngine = GameEngine(
+        scenario: ScenarioBuilder.build(wallLevel, vehicle: rig),
+        vehicle: rig)
+    var crashed = false
+    for _ in 0..<60 * 10 {
+        let events = wallEngine.step(input: DriveInput(brake: 1),
+                                     dt: 1.0 / 60)
+        if events.contains(where: { if case .crash = $0 { return true }
+                                    return false }) { crashed = true; break }
+    }
+    check(crashed, "trailer body collides")
+
+    // Pass judged on trailer: trailer in bay, tractor folded out.
+    let bayTarget = Target(x: 40, y: 32, w: 3.4, h: 2.5,
+                           angle: .pi / 2, headings: [-.pi / 2], tol: 8,
+                           requireStop: true, parkDeep: .pi / 2)
+    // Trailer centre at bay centre heading up (-y): hitch above it.
+    let trailerCentre = Vec2(x: 40, y: 32)
+    let judged = CollisionShape(x: trailerCentre.x, y: trailerCentre.y,
+                                hw: 1.3, hh: 0.9, angle: -.pi / 2, kind: .car)
+    check(targetInside(body: judged, theta: -.pi / 2,
+                       spec: TargetSpec(bayTarget), vehicleLength: 2.6),
+          "trailer satisfies bay target")
+
+    // Campaign sets validate with their outfit; starts clear.
+    let semiLevels = loadLevels("semi.json")
+    let trailerLevels = loadLevels("trailer.json")
+    check(semiLevels.count == 7, "7 semi levels")
+    check(trailerLevels.count == 4, "4 trailer levels")
+    for level in semiLevels {
+        check(level.mapType == .large && level.group == "semi",
+              "\(level.id) semi family")
+        check(LevelCodec.validateDetailed(level: level, vehicle: semi)
+              .errors.isEmpty, "\(level.id) validates for semi")
+        check(level.bounds.w >= 110, "\(level.id) yard scale")
+    }
+    for level in trailerLevels {
+        check(level.mapType == .car && level.group == "trailer",
+              "\(level.id) trailer family")
+        check(LevelCodec.validateDetailed(level: level, vehicle: rig)
+              .errors.isEmpty, "\(level.id) validates for car trailer")
+    }
+    // Wrong-family validation still rejects.
+    check(!LevelCodec.validateDetailed(level: semiLevels[0], vehicle: rig)
+          .errors.isEmpty, "semi level rejects car trailer")
+
+    // Random maps for outfits validate against the real outfit.
+    for (vehicle, name) in [(semi, "semi"), (rig, "car trailer")] {
+        var okCount = 0
+        for seed: UInt64 in 0..<30 {
+            let level = RandomLevelGenerator.generate(
+                seed: seed &* 7919 &+ 13, vehicle: vehicle)
+            if LevelCodec.validateDetailed(level: level, vehicle: vehicle)
+                .errors.isEmpty { okCount += 1 }
+        }
+        check(okCount == 30, "\(name) random maps validate (\(okCount)/30)")
+    }
+
+    // Predicted trailer path exists and bends when reversing folded.
+    let pred = Articulated.predictTrailerPath(
+        ArticulatedState(pose: Pose(x: 30, y: 20, theta: 0),
+                         trailerTheta: -0.2),
+        delta: 0, dist: -3, vehicle: rig)
+    check(pred.count > 10 && pred[0].count == 4, "trailer prediction shape")
+    check(engine.predictedTrailerPaths(forward: false).count > 1,
+          "engine trailer prediction")
 }
 
 print("passed: \(passed), failed: \(failed)")

@@ -25,6 +25,12 @@ struct SceneSnapshot {
     var sensors: [Double?] = []
     var showSensors: Bool = false
     var predictedPath: [[Vec2]] = []
+    /// Articulated outfit: trailer sprite centre/heading, hitch
+    /// point and trailer swept paths (nil/empty when rigid).
+    var trailerCentre: Vec2? = nil
+    var trailerAngle: Double = 0
+    var hitchPoint: Vec2? = nil
+    var predictedTrailerPath: [[Vec2]] = []
     var targets: [TargetSpec]? = nil // nil = scenario first-stage targets
     var holdProgress: Double = 0
     var inTarget: Bool = false
@@ -40,6 +46,25 @@ struct SceneSnapshot {
     // Editor overlays (same pipeline, extra guides).
     var editorMode: Bool = false
     var editorSelection: EditorSelection = .none
+}
+
+extension SceneSnapshot {
+    /// Fill trailer fields from an articulated state (no-op rigid).
+    mutating func setTrailer(state: ArticulatedState) {
+        guard vehicle.isArticulated else { return }
+        trailerCentre = Articulated.trailerSpriteCentre(state, vehicle: vehicle)
+        trailerAngle = state.trailerTheta
+        hitchPoint = Articulated.hitch(state, vehicle: vehicle)
+    }
+
+    /// Trailer aligned behind the level start pose (editor/thumbnail).
+    mutating func setTrailerAtStart() {
+        let pose = Kinematics.centerToRear(
+            x: level.start.x, y: level.start.y,
+            angle: level.start.angle, vehicle: vehicle)
+        setTrailer(state: ArticulatedState(
+            pose: pose, trailerTheta: level.start.angle))
+    }
 }
 
 // MARK: - Tinted sprite cache (web tintedSprite/shadowedSprite equivalent)
@@ -99,7 +124,7 @@ final class SpriteCache: @unchecked Sendable {
 
     /// Nearest catalogue vehicle by size (web nearestVehicleId) for parked cars.
     static func nearestVehicleId(length: Double, width: Double) -> String {
-        Vehicles.all.min {
+        Vehicles.all.filter { !$0.isArticulated }.min {
             abs($0.length - length) + abs($0.width - width)
                 < abs($1.length - length) + abs($1.width - width)
         }?.id ?? Vehicles.defaultId
@@ -123,10 +148,11 @@ struct SceneCamera {
     /// the bay mouth (span ~40 m vs the car's 21 m).
     static func followPPM(size: CGSize, vehicle: Vehicle? = nil) -> Double {
         let base = Double(min(size.width, size.height)) / 21
-        guard let vehicle, vehicle.vehicleClass == .large else {
+        guard let vehicle, vehicle.vehicleClass == .large
+                || vehicle.isArticulated else {
             return max(14, min(42, base))
         }
-        let span = 21 * pow(vehicle.length / 4.38, 0.65)
+        let span = 21 * pow(vehicle.totalLength / 4.38, 0.65)
         return max(7, min(42, Double(min(size.width, size.height)) / span))
     }
 }
@@ -256,7 +282,7 @@ enum SceneRenderer {
                 // ~0.66 at 8.5 m, ~0.84 at 10 m, ~0.95 at 11.5 m,
                 // pure black from 14 m out (sides/rear; the beams
                 // below reach further ahead). Many stops, no banding.
-                let radius = max(14.0, v.length * 1.5)
+                let radius = max(14.0, v.totalLength * 1.15)
                 w.fill(Path(ellipseIn: CGRect(x: car.x - radius, y: car.y - radius,
                                               width: radius * 2, height: radius * 2)),
                        with: .radialGradient(
@@ -1059,8 +1085,9 @@ enum SceneRenderer {
     /// (image includes mirrors) — identical to web spriteDrawSize.
     private static func drawCarSprite(ctx: GraphicsContext, centre: Vec2, angle: Double,
                                       length: Double, width: Double, vehicleId: String,
-                                      tintHex: String?, shadow: Bool) {
-        let frac = Vehicles.byId(vehicleId).spriteBodyFrac
+                                      tintHex: String?, shadow: Bool,
+                                      fracOverride: Double? = nil) {
+        let frac = fracOverride ?? Vehicles.byId(vehicleId).spriteBodyFrac
         let drawW = width / max(0.5, frac)
         var c = ctx
         c.translateBy(x: CGFloat(centre.x), y: CGFloat(centre.y))
@@ -1121,14 +1148,49 @@ enum SceneRenderer {
                                               : .white.opacity(0.92)))
             }
         }
+        // Trailer body under the tractor (semi box overlaps the
+        // tractor rear), hitch bar for the small trailer's drawbar.
+        if let trailer = v.trailer, let tc = s.trailerCentre {
+            if let hitch = s.hitchPoint, trailer.frontAheadOfHitch < 0 {
+                var bar = Path()
+                bar.move(to: CGPoint(x: hitch.x, y: hitch.y))
+                bar.addLine(to: CGPoint(
+                    x: tc.x + trailer.spriteLength / 2 * cos(s.trailerAngle),
+                    y: tc.y + trailer.spriteLength / 2 * sin(s.trailerAngle)))
+                ctx.stroke(bar, with: .color(Color(white: 0.25)),
+                           lineWidth: 0.09)
+            }
+            drawCarSprite(ctx: ctx, centre: tc, angle: s.trailerAngle,
+                          length: trailer.spriteLength,
+                          width: trailer.bodyWidth,
+                          vehicleId: trailer.spriteId,
+                          tintHex: nil, shadow: true,
+                          fracOverride: trailer.spriteBodyFrac)
+        }
         drawCarSprite(ctx: ctx, centre: s.carCentre, angle: s.carAngle,
-                      length: v.length, width: v.width, vehicleId: v.id,
+                      length: v.length, width: v.width, vehicleId: v.spriteId,
                       tintHex: nil, shadow: true)
     }
 
     // MARK: Overlays
 
     private static func drawPredicted(ctx: GraphicsContext, snapshot s: SceneSnapshot) {
+        // Trailer swept lines (tail corners + axle) in amber, under
+        // the tractor tyre paths.
+        if s.predictedTrailerPath.count > 1 {
+            for wheel in 0..<4 {
+                var path = Path()
+                var started = false
+                for sample in s.predictedTrailerPath where sample.count > wheel {
+                    let p = CGPoint(x: sample[wheel].x, y: sample[wheel].y)
+                    if started { path.addLine(to: p) } else { path.move(to: p); started = true }
+                }
+                ctx.stroke(path, with: .color(Color.orange.opacity(0.65)),
+                           style: StrokeStyle(lineWidth: 0.08, lineCap: .round,
+                                              lineJoin: .round,
+                                              dash: [0.3, 0.18]))
+            }
+        }
         guard s.predictedPath.count > 1 else { return }
         for wheel in 0..<4 {
             var path = Path()
@@ -1154,12 +1216,15 @@ enum SceneRenderer {
     /// zone spans -62...-22 / -19...19 / 22...62 degrees, bars = level.
     private static func drawSensorArcs(ctx: GraphicsContext, snapshot s: SceneSnapshot) {
         guard s.sensors.count >= 6 else { return }
-        var c = ctx
-        c.translateBy(x: CGFloat(s.carCentre.x), y: CGFloat(s.carCentre.y))
-        c.rotate(by: .radians(s.carAngle))
-        let hl = s.vehicle.length / 2
         let spans: [(Double, Double)] = [(-62, -22), (-19, 19), (22, 62)]
         for side in 0..<2 {
+            // Rear arcs sit on the trailer tail when articulated.
+            let rear = side == 1 && s.trailerCentre != nil
+            var c = ctx
+            let centre = rear ? s.trailerCentre! : s.carCentre
+            c.translateBy(x: CGFloat(centre.x), y: CGFloat(centre.y))
+            c.rotate(by: .radians(rear ? s.trailerAngle : s.carAngle))
+            let hl = (rear ? s.vehicle.judgedLength : s.vehicle.length) / 2
             let dir = side == 0 ? 1.0 : -1.0
             let cx = dir * (hl - 1.2)
             for i in 0..<3 {
@@ -1260,12 +1325,13 @@ private struct LevelThumbnailCanvas: View {
 
     var body: some View {
         Canvas { context, size in
-            let snapshot = SceneSnapshot(
+            var snapshot = SceneSnapshot(
                 level: level,
                 scenario: ScenarioBuilder.build(level, vehicle: vehicle),
                 vehicle: vehicle,
                 carCentre: Vec2(x: level.start.x, y: level.start.y),
                 carAngle: level.start.angle)
+            snapshot.setTrailerAtStart()
             SceneRenderer.draw(context: context, size: size, snapshot: snapshot,
                                viewport: CGRect(origin: .zero, size: size))
         }
