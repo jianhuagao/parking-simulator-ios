@@ -9,13 +9,15 @@ import UIKit
 enum EditorTool: String, CaseIterable, Identifiable {
     case select, pan, start, target
     case car, wall, cone, barrier, tree, hedge, post, curb, island
+    case container, platform, shutter, shelf, tank
     case bayRow, bayColumn
     case eraser
 
     var id: String { rawValue }
     var itemType: String? {
         switch self {
-        case .car, .wall, .cone, .barrier, .tree, .hedge, .post, .curb, .island:
+        case .car, .wall, .cone, .barrier, .tree, .hedge, .post, .curb, .island,
+             .container, .platform, .shutter, .shelf, .tank:
             return rawValue
         default:
             return nil
@@ -37,6 +39,11 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .post: return "mappin.circle.fill"
         case .curb: return "rectangle.split.3x1.fill"
         case .island: return "mountain.2.fill"
+        case .container: return "shippingbox.fill"
+        case .platform: return "rectangle.stack.fill"
+        case .shutter: return "door.garage.closed"
+        case .shelf: return "archivebox.fill"
+        case .tank: return "cylinder.fill"
         case .bayRow: return "car.2.fill"
         case .bayColumn: return "rectangle.split.1x2.fill"
         case .eraser: return "eraser.fill"
@@ -98,8 +105,13 @@ struct EditorView: View {
         }
     }
 
+    /// Reference vehicle for this map's family (validation, start
+    /// marker size, playtest) — never the other garage's selection.
+    private var editorVehicle: Vehicle {
+        appState.vehicle(for: editor.level.mapType)
+    }
     private var validation: (errors: [String], warnings: [String]) {
-        editor.validation(vehicle: appState.vehicle)
+        editor.validation(vehicle: editorVehicle)
     }
     private var isDirty: Bool { savedSnapshot != editor.level }
 
@@ -188,8 +200,8 @@ struct EditorView: View {
             let level = editor.level
             let snapshot = SceneSnapshot(
                 level: level,
-                scenario: ScenarioBuilder.build(level, vehicle: appState.vehicle),
-                vehicle: appState.vehicle,
+                scenario: ScenarioBuilder.build(level, vehicle: editorVehicle),
+                vehicle: editorVehicle,
                 carCentre: Vec2(x: level.start.x, y: level.start.y),
                 carAngle: level.start.angle,
                 targets: [TargetSpec(level.target)],
@@ -233,7 +245,7 @@ struct EditorView: View {
     // MARK: Gestures
 
     private func rotateHandleHit(_ point: CGPoint, size: CGSize) -> Bool {
-        guard let frame = editor.selectionFrame(vehicle: appState.vehicle)
+        guard let frame = editor.selectionFrame(vehicle: editorVehicle)
         else { return false }
         let local = Vec2(x: 0, y: -(frame.height / 2 + 1.0))
         let c = cos(frame.angle), s = sin(frame.angle)
@@ -263,7 +275,7 @@ struct EditorView: View {
                     editor.moveSelection(to: target)
                     snapTick(at: target)
                 case .rotate:
-                    if let frame = editor.selectionFrame(vehicle: appState.vehicle) {
+                    if let frame = editor.selectionFrame(vehicle: editorVehicle) {
                         let angle = atan2(point.y - frame.centre.y,
                                           point.x - frame.centre.x) + .pi / 2
                         editor.rotateSelection(to: angle)
@@ -320,7 +332,7 @@ struct EditorView: View {
         switch tool {
         case .eraser:
             if case .item(let id) = editor.selection(at: point,
-                                                     vehicle: appState.vehicle) {
+                                                     vehicle: editorVehicle) {
                 _ = editor.deleteItem(id: id)
                 Haptics.shared.editorTick()
             }
@@ -333,14 +345,14 @@ struct EditorView: View {
             editor.moveSelection(to: point)
             dragMode = .move
         case .select:
-            let hit = editor.selection(at: point, vehicle: appState.vehicle)
+            let hit = editor.selection(at: point, vehicle: editorVehicle)
             if hit == .none {
                 editor.selection = .none
                 dragMode = .pan
             } else {
                 editor.selection = hit
                 showInspector = true
-                if let frame = editor.selectionFrame(vehicle: appState.vehicle) {
+                if let frame = editor.selectionFrame(vehicle: editorVehicle) {
                     grabOffset = Vec2(x: point.x - frame.centre.x,
                                       y: point.y - frame.centre.y)
                 }
@@ -743,7 +755,12 @@ struct EditorView: View {
 
     @ViewBuilder
     private var toolButtons: some View {
-        ForEach(EditorTool.allCases) { candidate in
+        // Yard props (container/platform/…) only on large maps.
+        ForEach(EditorTool.allCases.filter { candidate in
+            editor.level.mapType == .large
+                || ![.container, .platform, .shutter, .shelf, .tank]
+                    .contains(candidate)
+        }) { candidate in
             Button {
                 tool = candidate
                 Haptics.shared.buttonTap()
@@ -831,7 +848,7 @@ struct EditorView: View {
                 set: { v in editor.updateStart { $0.x = v } }), range: -20...100)
             numberRow("editor.y", value: binding(
                 get: { editor.level.start.y },
-                set: { v in editor.updateStart { $0.y = v } }), range: -20...80)
+                set: { v in editor.updateStart { $0.y = v } }), range: -20...140)
             angleRow(value: binding(
                 get: { editor.level.start.angle * Geometry.rad2deg },
                 set: { v in editor.updateStart { $0.angle = v * Geometry.deg2rad } }))
@@ -842,7 +859,7 @@ struct EditorView: View {
                 set: { v in editor.updateTarget { $0.x = v } }), range: -20...100)
             numberRow("editor.y", value: binding(
                 get: { editor.level.target.y },
-                set: { v in editor.updateTarget { $0.y = v } }), range: -20...80)
+                set: { v in editor.updateTarget { $0.y = v } }), range: -20...140)
             angleRow(value: binding(
                 get: { editor.level.target.angle * Geometry.rad2deg },
                 set: { v in
@@ -867,7 +884,7 @@ struct EditorView: View {
                     set: { v in editor.updateSelectedItem { $0.x = v } }), range: -20...100)
                 numberRow("editor.y", value: binding(
                     get: { editor.selectedItem?.y ?? item.y },
-                    set: { v in editor.updateSelectedItem { $0.y = v } }), range: -20...80)
+                    set: { v in editor.updateSelectedItem { $0.y = v } }), range: -20...140)
                 angleRow(value: binding(
                     get: { (editor.selectedItem?.angle ?? 0) * Geometry.rad2deg },
                     set: { v in editor.updateSelectedItem { $0.angle = v * Geometry.deg2rad } }))
@@ -906,7 +923,7 @@ struct EditorView: View {
         HStack(spacing: 8) {
             ForEach([-15.0, -1.0, 1.0, 15.0], id: \.self) { delta in
                 Button {
-                    if let frame = editor.selectionFrame(vehicle: appState.vehicle) {
+                    if let frame = editor.selectionFrame(vehicle: editorVehicle) {
                         editor.rotateSelection(
                             to: frame.angle + delta * Geometry.deg2rad)
                         Haptics.shared.buttonTap()
@@ -1034,14 +1051,14 @@ struct EditorView: View {
                     Stepper(value: binding(
                         get: { editor.level.bounds.w },
                         set: { editor.updateLevelProperties(mapWidth: $0) }),
-                            in: 12...80, step: 1) {
+                            in: LevelCodec.mapLimits(editor.level.mapType).minW...LevelCodec.mapLimits(editor.level.mapType).maxW, step: 1) {
                         Text(String(format: String(localized: "editor.mapWidth"),
                                     editor.level.bounds.w))
                     }
                     Stepper(value: binding(
                         get: { editor.level.bounds.h },
                         set: { editor.updateLevelProperties(mapHeight: $0) }),
-                            in: 10...60, step: 1) {
+                            in: LevelCodec.mapLimits(editor.level.mapType).minH...LevelCodec.mapLimits(editor.level.mapType).maxH, step: 1) {
                         Text(String(format: String(localized: "editor.mapHeight"),
                                     editor.level.bounds.h))
                     }
@@ -1192,8 +1209,8 @@ struct EditorView: View {
         // Rebuild from the launch source, ignoring the discarded draft.
         let fresh: EditorState?
         switch launch {
-        case .new:
-            var level = LevelCodec.newCustomLevel()
+        case .new(let mapType):
+            var level = LevelCodec.newCustomLevel(mapType: mapType)
             level.name = String(localized: "editor.defaultName")
             level.description = String(localized: "editor.defaultDescription")
             fresh = EditorState(level: level)

@@ -13,6 +13,14 @@ public enum LevelCodec {
     public static let maxItems = 300
     static let maxImportLength = 1024 * 1024
     static let trunk = 0.6
+    /// Map size limits per family (large yards need real room).
+    public static func mapLimits(_ mapType: VehicleClass)
+        -> (minW: Double, maxW: Double, minH: Double, maxH: Double) {
+        mapType == .large ? (24, 140, 18, 100) : (12, 80, 10, 60)
+    }
+    public static func targetMax(_ mapType: VehicleClass) -> Double {
+        mapType == .large ? 20 : 15
+    }
 
     public struct CodecError: Error, Equatable, Sendable {
         public var errors: [String]
@@ -157,12 +165,21 @@ public enum LevelCodec {
         } else {
             errors.append("Par must be an integer between 0 and 20.")
         }
+        var mapType: VehicleClass = .car
+        if let mt = raw["mapType"], !(mt is NSNull) {
+            if let rawType = mt as? String, let parsed = VehicleClass(rawValue: rawType) {
+                mapType = parsed
+            } else {
+                errors.append("Unknown map type: \(jsonRepr(mt)). Expected \"car\" or \"large\".")
+            }
+        }
+        let limits = mapLimits(mapType)
         var mapW = 0.0, mapH = 0.0, bg = "#474b52"
         if let map = raw["map"] as? [String: Any] {
-            if let w = num(map["w"]), w >= 12, w <= 80 { mapW = round3(w) }
-            else { errors.append("Map width must be a number between 12 and 80.") }
-            if let h = num(map["h"]), h >= 10, h <= 60 { mapH = round3(h) }
-            else { errors.append("Map height must be a number between 10 and 60.") }
+            if let w = num(map["w"]), w >= limits.minW, w <= limits.maxW { mapW = round3(w) }
+            else { errors.append("Map width must be a number between \(Int(limits.minW)) and \(Int(limits.maxW)).") }
+            if let h = num(map["h"]), h >= limits.minH, h <= limits.maxH { mapH = round3(h) }
+            else { errors.append("Map height must be a number between \(Int(limits.minH)) and \(Int(limits.maxH)).") }
             if let s = map["bg"] as? String, isColor(s) { bg = s.lowercased() }
             else { errors.append("Map background must be a #rrggbb colour.") }
         } else {
@@ -187,9 +204,9 @@ public enum LevelCodec {
                 } else { errors.append("Target \(key) must be a finite number.") }
             }
             for key in ["w", "h"] {
-                if let v = num(t[key]), v >= 1, v <= 15 {
+                if let v = num(t[key]), v >= 1, v <= targetMax(mapType) {
                     if key == "w" { target.w = round3(v) } else { target.h = round3(v) }
-                } else { errors.append("Target \(key) must be a number between 1 and 15.") }
+                } else { errors.append("Target \(key) must be a number between 1 and \(Int(targetMax(mapType))).") }
             }
             for key in ["angle", "heading"] {
                 if let v = num(t[key]) {
@@ -229,10 +246,10 @@ public enum LevelCodec {
                         }
                     }
                     for key in ["w", "h"] {
-                        if let v = num(rawItem[key]), v >= 0.1, v <= 40 {
+                        if let v = num(rawItem[key]), v >= 0.1, v <= 60 {
                             if key == "w" { item.w = round3(v) } else { item.h = round3(v) }
                         } else {
-                            errors.append("\(label) (\(type)) \(key) must be a number between 0.1 and 40.")
+                            errors.append("\(label) (\(type)) \(key) must be a number between 0.1 and 60.")
                             valid = false
                         }
                     }
@@ -278,7 +295,8 @@ public enum LevelCodec {
             items: items, background: bg, custom: true,
             difficulty: "Custom", group: "custom",
             createdAt: cleanTimestamp(raw["createdAt"], fallback: now),
-            updatedAt: cleanTimestamp(raw["updatedAt"], fallback: now))
+            updatedAt: cleanTimestamp(raw["updatedAt"], fallback: now),
+            mapType: mapType)
     }
 
     // MARK: export
@@ -291,6 +309,7 @@ public enum LevelCodec {
         let headingDeg = normalizeAngleDeg((level.target.headings.first ?? level.target.angle) * Geometry.rad2deg)
         return [
             "schemaVersion": schemaVersion,
+            "mapType": level.mapType.rawValue,
             "id": level.id,
             "name": level.name,
             "description": level.description,
@@ -331,18 +350,23 @@ public enum LevelCodec {
 
     public static func makeItem(type: String, x: Double, y: Double,
                                 angleDeg: Double = 0, color: String? = nil,
-                                w: Double? = nil, h: Double? = nil) -> LevelItem? {
-        guard let def = ItemDefs.all[type] else { return nil }
+                                w: Double? = nil, h: Double? = nil,
+                                mapType: VehicleClass = .car) -> LevelItem? {
+        guard let def = ItemDefs.all[type],
+              let size = ItemDefs.defaultSize(type: type, mapType: mapType)
+        else { return nil }
         return LevelItem(
             id: makeId(prefix: "item"), type: type,
             x: round3(x), y: round3(y),
-            w: round3(w ?? def.w), h: round3(h ?? def.h),
+            w: round3(w ?? size.w), h: round3(h ?? size.h),
             angle: normalizeAngleDeg(angleDeg) * Geometry.deg2rad,
             color: color ?? def.color)
     }
 
-    /// A playable default level (web newCustomLevel).
-    public static func newCustomLevel() -> Level {
+    /// A playable default level (web newCustomLevel), or the large-
+    /// vehicle yard equivalent when mapType is .large.
+    public static func newCustomLevel(mapType: VehicleClass = .car) -> Level {
+        if mapType == .large { return newLargeCustomLevel() }
         let now = nowISO()
         func item(_ type: String, _ x: Double, _ y: Double,
                    angleDeg: Double = 0, color: String? = nil) -> LevelItem {
@@ -366,6 +390,42 @@ public enum LevelCodec {
             background: "#474b52", custom: true,
             difficulty: "Custom", group: "custom",
             createdAt: now, updatedAt: now)
+    }
+
+    /// Default large-vehicle custom yard: 100×64 m, a bus bay between
+    /// two parked buses, containers and a loading platform for scale.
+    static func newLargeCustomLevel() -> Level {
+        let now = nowISO()
+        func item(_ type: String, _ x: Double, _ y: Double,
+                   angleDeg: Double = 0, color: String? = nil,
+                   w: Double? = nil, h: Double? = nil) -> LevelItem {
+            makeItem(type: type, x: x, y: y, angleDeg: angleDeg,
+                     color: color, w: w, h: h, mapType: .large)!
+        }
+        return Level(
+            id: makeId(), name: "我的大型车关卡",
+            description: "把大车停进标记的车位。", par: 1,
+            bounds: Bounds(x: 0, y: 0, w: 100, h: 64),
+            start: StartPose(x: 14, y: 40, angle: 0),
+            target: Target(x: 78, y: 12, w: 13, h: 3.5,
+                           angle: -90 * Geometry.deg2rad,
+                           headings: [-90 * Geometry.deg2rad], tol: 8,
+                           requireStop: true, parkDeep: 90 * Geometry.deg2rad),
+            items: [
+                item("bay", 70, 12, angleDeg: -90),
+                item("car", 70, 12, angleDeg: -90),
+                item("bay", 78, 12, angleDeg: -90),
+                item("bay", 86, 12, angleDeg: -90),
+                item("car", 86, 12, angleDeg: -90, color: "#c62828"),
+                item("container", 30, 10, color: "#2e7d32"),
+                item("container", 30, 14, color: "#ef6c00"),
+                item("platform", 50, 58),
+                item("cone", 40, 34), item("cone", 46, 34), item("cone", 52, 34),
+                item("tree", 10, 10, w: 3, h: 3),
+            ],
+            background: "#474b52", custom: true,
+            difficulty: "Custom", group: "custom",
+            createdAt: now, updatedAt: now, mapType: .large)
     }
 
     public static func cloneLevel(_ level: Level, newId: Bool = true,
@@ -392,11 +452,15 @@ public enum LevelCodec {
         var warnings: [String] = []
         let eps = 1e-9
         let b = level.bounds
-        if b.w < 12 || b.w > 80 {
-            errors.append("Map width must be between 12 and 80 metres.")
+        let limits = mapLimits(level.mapType)
+        if b.w < limits.minW || b.w > limits.maxW {
+            errors.append("Map width must be between \(Int(limits.minW)) and \(Int(limits.maxW)) metres.")
         }
-        if b.h < 10 || b.h > 60 {
-            errors.append("Map height must be between 10 and 60 metres.")
+        if b.h < limits.minH || b.h > limits.maxH {
+            errors.append("Map height must be between \(Int(limits.minH)) and \(Int(limits.maxH)) metres.")
+        }
+        if vehicle.vehicleClass != level.mapType {
+            errors.append("This is a \(level.mapType == .large ? "large-vehicle" : "car") level; the selected vehicle does not belong to it.")
         }
         if level.par < 0 || level.par > 20 {
             errors.append("Par must be an integer between 0 and 20.")

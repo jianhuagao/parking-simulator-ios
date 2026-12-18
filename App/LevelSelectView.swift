@@ -4,17 +4,22 @@ import SwiftUI
 /// currently selected vehicle, plus sample levels and the custom entry.
 struct LevelSelectView: View {
     @Bindable var appState: AppState
+    var mapType: VehicleClass = .car
+    private var vehicle: Vehicle { appState.vehicle(for: mapType) }
+    private var campaignLevels: [Level] {
+        (mapType == .large ? appState.largeLevels : appState.builtinLevels)
+    }
 
     private let columns = [GridItem(.adaptive(minimum: 168, maximum: 260), spacing: 16)]
 
     var body: some View {
-        MenuScreen(titleKey: "menu.campaign") {
+        MenuScreen(titleKey: mapType == .large ? "menu.largeMode" : "menu.campaign") {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     vehicleBanner
-                    section(titleKey: "levels.campaign", levels: appState.builtinLevels,
-                            source: .builtin)
-                    if !appState.sampleLevels.isEmpty {
+                    section(titleKey: mapType == .large ? "levels.largeCampaign" : "levels.campaign",
+                            levels: campaignLevels, source: .builtin)
+                    if mapType == .car, !appState.sampleLevels.isEmpty {
                         section(titleKey: "levels.samples", levels: appState.sampleLevels,
                                 source: .sample)
                     }
@@ -30,12 +35,12 @@ struct LevelSelectView: View {
     private var vehicleBanner: some View {
         Button {
             Haptics.shared.buttonTap()
-            appState.path.append(.garage)
+            appState.path.append(.garage(mapType))
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "car.fill").foregroundStyle(Theme.accent)
                 Text(String(format: String(localized: "levels.recordsFor"),
-                            appState.vehicle.label))
+                            vehicle.label))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.paint)
                 Spacer()
@@ -64,9 +69,9 @@ struct LevelSelectView: View {
             } else {
                 LazyVGrid(columns: columns, spacing: 16) {
                     ForEach(levels, id: \.id) { level in
-                        LevelCard(level: level, vehicle: appState.vehicle,
+                        LevelCard(level: level, vehicle: vehicle,
                                   record: appState.record(levelId: level.id,
-                                                          vehicleId: appState.vehicle.id)) {
+                                                          vehicleId: vehicle.id)) {
                             appState.path.append(.game(source: source, levelId: level.id))
                         }
                         .contextMenu {
@@ -93,7 +98,7 @@ struct LevelSelectView: View {
     private var customEntry: some View {
         MenuButton(titleKey: "menu.custom", subtitleKey: "levels.customSubtitle",
                    systemImage: "square.and.pencil") {
-            appState.path.append(.customLevels)
+            appState.path.append(.customLevels(mapType))
         }
     }
 }

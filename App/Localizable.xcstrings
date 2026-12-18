@@ -681,6 +681,22 @@
         }
       }
     },
+    "custom.importedOtherType": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported into the other map family's library."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已导入到另一类地图的关卡库。"
+          }
+        }
+      }
+    },
     "custom.pasteHint": {
       "extractionState": "manual",
       "localizations": {
@@ -813,6 +829,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Drag to move the selection, pinch to zoom"
+          }
+        }
+      }
+    },
+    "editor.chooseType": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Level Type"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建关卡类型"
           }
         }
       }
@@ -1735,6 +1767,22 @@
         }
       }
     },
+    "editor.tool.container": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Container"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "集装箱"
+          }
+        }
+      }
+    },
     "editor.tool.curb": {
       "extractionState": "manual",
       "localizations": {
@@ -1820,6 +1868,22 @@
         }
       }
     },
+    "editor.tool.platform": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Platform"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "月台"
+          }
+        }
+      }
+    },
     "editor.tool.post": {
       "extractionState": "manual",
       "localizations": {
@@ -1854,6 +1918,38 @@
         }
       }
     },
+    "editor.tool.shelf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shelf"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "货架"
+          }
+        }
+      }
+    },
+    "editor.tool.shutter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shutter"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卷帘门"
+          }
+        }
+      }
+    },
     "editor.tool.start": {
       "extractionState": "manual",
       "localizations": {
@@ -1867,6 +1963,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start"
+          }
+        }
+      }
+    },
+    "editor.tool.tank": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tank"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "油罐"
           }
         }
       }
@@ -1918,6 +2030,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wall"
+          }
+        }
+      }
+    },
+    "editor.typeCar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Car Map"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轿车地图"
+          }
+        }
+      }
+    },
+    "editor.typeLarge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large Vehicle Map"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大型车地图"
           }
         }
       }
@@ -3197,6 +3341,22 @@
         }
       }
     },
+    "levels.largeCampaign": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large Vehicle Levels"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大型车关卡"
+          }
+        }
+      }
+    },
     "levels.notPlayed": {
       "extractionState": "manual",
       "localizations": {
@@ -3448,6 +3608,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "10 real-size vehicles"
+          }
+        }
+      }
+    },
+    "menu.largeCustom": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large Custom Levels"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大型车自定义关卡"
+          }
+        }
+      }
+    },
+    "menu.largeGarage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large Garage"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大型车库"
+          }
+        }
+      }
+    },
+    "menu.largeMode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large Vehicles"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大型车模式"
           }
         }
       }

@@ -36,6 +36,7 @@ final class SoundEngine: @unchecked Sendable {
     private var enabled = true
     private var activeOwners: Set<UUID> = []
     private var speedFrac: Double = 0
+    private var pitchScale: Double = 1.0
     private var throttle: Double = 0
     private var sensorDistance: Double = .infinity
 
@@ -104,8 +105,10 @@ final class SoundEngine: @unchecked Sendable {
 
     /// Called every frame while playing. sensorDistance = nearest relevant
     /// sensor reading in metres (.infinity when out of range / disabled).
-    func update(speedFrac: Double, throttle: Double, sensorDistance: Double) {
+    func update(speedFrac: Double, throttle: Double, sensorDistance: Double,
+                pitchScale: Double = 1.0) {
         lock.lock()
+        self.pitchScale = pitchScale
         self.speedFrac = min(1, max(0, speedFrac))
         self.throttle = throttle
         self.sensorDistance = sensorDistance
@@ -216,6 +219,7 @@ final class SoundEngine: @unchecked Sendable {
         let targetThrottle = throttle
         let level = Self.sensorLevel(sensorDistance)
         let sr = sampleRate
+        let pitch = pitchScale
         lock.unlock()
 
         let dt = 1.0 / sr
@@ -237,7 +241,8 @@ final class SoundEngine: @unchecked Sendable {
                 smoothSpeedFrac += controlAlpha * (targetSpeedFrac - smoothSpeedFrac)
                 smoothThrottle += controlAlpha * (targetThrottle - smoothThrottle)
                 let rpm = 0.25 + smoothSpeedFrac * 0.55 + smoothThrottle * 0.2
-                let engFreq = 22 + rpm * 45
+                // Large diesel idles/revs lower than a car engine.
+                let engFreq = (22 + rpm * 45) * pitch
                 let cutoff = 150 + rpm * 350 + smoothThrottle * 120
                 let engGain = 0.0455 + rpm * 0.065 + smoothThrottle * 0.0325
                 let lpAlpha = 1 - exp(-2 * Double.pi * cutoff * dt)

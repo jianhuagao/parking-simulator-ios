@@ -12,6 +12,14 @@ extension Vehicles {
         Vehicle(id: "bmwx5", label: "豪华长轴 SUV", ref: "中大型长轴 SUV", bodyType: "suv", length: 5.06, width: 2.004, wheelbase: 3.105, rearOverhang: 1.02, track: 1.69, maxSteerDeg: 34, tireLen: 0.73, tireWid: 0.275, spriteBodyFrac: 0.88),
         Vehicle(id: "gls", label: "全尺寸 SUV", ref: "大型 SUV", bodyType: "suv", length: 5.21, width: 2.03, wheelbase: 3.135, rearOverhang: 1.08, track: 1.72, maxSteerDeg: 32.5, tireLen: 0.75, tireWid: 0.275, spriteBodyFrac: 0.9),
         Vehicle(id: "lexuslm", label: "豪华 MPV", ref: "大型 MPV", bodyType: "mpv", length: 5.125, width: 1.89, wheelbase: 3, rearOverhang: 1.1, track: 1.62, maxSteerDeg: 33, tireLen: 0.68, tireWid: 0.235, spriteBodyFrac: 0.82),
+        // Large vehicles (phase 1), garage order by length. Real
+        // published dimensions; sprites traced from approved AI art
+        // (truck76 reuses truck96 art, bus105 reuses bus12 art).
+        Vehicle(id: "minibus68", label: "中巴", ref: "6.8 米中型客车", bodyType: "minibus", length: 6.8, width: 2.2, wheelbase: 3.8, rearOverhang: 1.8, track: 1.9, maxSteerDeg: 38, tireLen: 0.85, tireWid: 0.26, spriteBodyFrac: 0.951, vehicleClass: .large),
+        Vehicle(id: "truck76", label: "中型厢货", ref: "7.6 米厢式货车", bodyType: "truck", length: 7.6, width: 2.45, wheelbase: 4.2, rearOverhang: 2.0, track: 1.95, maxSteerDeg: 37, tireLen: 0.95, tireWid: 0.27, spriteBodyFrac: 0.836, vehicleClass: .large),
+        Vehicle(id: "truck96", label: "大型厢货", ref: "9.6 米厢式货车", bodyType: "truck", length: 9.6, width: 2.55, wheelbase: 5.3, rearOverhang: 2.8, track: 2.05, maxSteerDeg: 36, tireLen: 1.02, tireWid: 0.28, spriteBodyFrac: 0.836, vehicleClass: .large),
+        Vehicle(id: "bus105", label: "中型大巴", ref: "10.5 米客车", bodyType: "bus", length: 10.5, width: 2.55, wheelbase: 5.3, rearOverhang: 2.9, track: 2.05, maxSteerDeg: 38, tireLen: 1.02, tireWid: 0.29, spriteBodyFrac: 0.834, vehicleClass: .large),
+        Vehicle(id: "bus12", label: "大型大巴", ref: "12 米大型客车", bodyType: "bus", length: 12.0, width: 2.55, wheelbase: 6.05, rearOverhang: 3.34, track: 2.05, maxSteerDeg: 38, tireLen: 1.05, tireWid: 0.295, spriteBodyFrac: 0.834, vehicleClass: .large),
         Vehicle(id: "lil6", label: "理貌 L6", ref: "中大型 SUV", bodyType: "suv", length: 4.925, width: 1.96, wheelbase: 2.92, rearOverhang: 1.05, track: 1.66, maxSteerDeg: 34, tireLen: 0.72, tireWid: 0.255, spriteBodyFrac: 0.91),
     ]
 }

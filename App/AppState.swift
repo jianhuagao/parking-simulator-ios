@@ -44,9 +44,9 @@ enum LevelSource: String, Hashable {
 }
 
 enum Route: Hashable {
-    case garage
-    case levels
-    case customLevels
+    case garage(VehicleClass)
+    case levels(VehicleClass)
+    case customLevels(VehicleClass)
     case settings
     case game(source: LevelSource, levelId: String)
     case editor(EditorLaunch)
@@ -55,13 +55,13 @@ enum Route: Hashable {
 /// How an editor session was opened; also the autosaved-draft key, so
 /// leaving and re-entering the same entry point restores the draft.
 enum EditorLaunch: Hashable {
-    case new
+    case new(VehicleClass)
     case custom(levelId: String)
     case copy(source: LevelSource, levelId: String)
 
     var draftKey: String {
         switch self {
-        case .new: return "new"
+        case .new(let mapType): return mapType == .large ? "new-large" : "new"
         case .custom(let id): return "custom:\(id)"
         case .copy(let source, let id): return "copy:\(source.rawValue):\(id)"
         }
@@ -76,6 +76,11 @@ final class AppState {
 
     // Settings (persisted)
     var selectedVehicleId: String { didSet { defaults.set(selectedVehicleId, forKey: Keys.vehicle) } }
+    /// Large-vehicle garage selection, kept apart from the car one so
+    /// entering large mode never disturbs the car setup (and vice versa).
+    var selectedLargeVehicleId: String {
+        didSet { defaults.set(selectedLargeVehicleId, forKey: Keys.largeVehicle) }
+    }
     var steeringMode: SteeringMode { didSet { defaults.set(steeringMode.rawValue, forKey: Keys.steering) } }
     var hapticsEnabled: Bool {
         didSet {
@@ -127,6 +132,7 @@ final class AppState {
 
     // Catalogues
     private(set) var builtinLevels: [Level] = []
+    private(set) var largeLevels: [Level] = []
     private(set) var sampleLevels: [Level] = []
     private(set) var customLevels: [Level] = []
     private(set) var catalogError: String?
@@ -151,6 +157,7 @@ final class AppState {
 
     private enum Keys {
         static let vehicle = "parksim.vehicleId"
+        static let largeVehicle = "parksim.largeVehicleId"
         static let steering = "parksim.steeringMode"
         static let haptics = "parksim.haptics"
         /// Legacy on/off button-haptics switch, read once for migration.
@@ -172,6 +179,8 @@ final class AppState {
     init() {
         let d = UserDefaults.standard
         selectedVehicleId = d.string(forKey: Keys.vehicle) ?? Vehicles.defaultId
+        selectedLargeVehicleId = d.string(forKey: Keys.largeVehicle)
+            ?? Vehicles.defaultLargeId
         steeringMode = SteeringMode(rawValue: d.string(forKey: Keys.steering) ?? "") ?? .wheel
         hapticsEnabled = d.object(forKey: Keys.haptics) as? Bool ?? true
         // Button haptics used to be an on/off switch: migrate off -> .off,
@@ -207,13 +216,31 @@ final class AppState {
         Haptics.shared.buttonLevel = buttonHapticsLevel
     }
 
+    /// Currently selected car (home chip, settings, random, exam).
     var vehicle: Vehicle {
-        Vehicles.byId(selectedVehicleId)
+        Vehicles.selected(id: selectedVehicleId, in: .car)
+    }
+    /// Selected vehicle for a map family — the only way game/editor
+    /// code should resolve a vehicle, so classes cannot leak.
+    func vehicle(for mapType: VehicleClass) -> Vehicle {
+        mapType == .large
+            ? Vehicles.selected(id: selectedLargeVehicleId, in: .large)
+            : vehicle
+    }
+    func selectVehicle(_ vehicle: Vehicle) {
+        if vehicle.vehicleClass == .large {
+            selectedLargeVehicleId = vehicle.id
+        } else {
+            selectedVehicleId = vehicle.id
+        }
+    }
+    func customLevels(for mapType: VehicleClass) -> [Level] {
+        customLevels.filter { $0.mapType == mapType }
     }
 
     func levels(for source: LevelSource) -> [Level] {
         switch source {
-        case .builtin: return builtinLevels
+        case .builtin: return builtinLevels + largeLevels
         case .sample: return sampleLevels
         case .custom: return customLevels
         case .random: return currentRandomLevel.map { [$0] } ?? []
@@ -291,9 +318,13 @@ final class AppState {
 
     /// Next campaign level after `id`, if any (samples/custom have no chain).
     func nextBuiltin(after id: String) -> Level? {
-        guard let i = builtinLevels.firstIndex(where: { $0.id == id }),
-              i + 1 < builtinLevels.count else { return nil }
-        return builtinLevels[i + 1]
+        // Chain stays inside the level's own family.
+        let all = builtinLevels + largeLevels
+        guard let current = all.first(where: { $0.id == id }) else { return nil }
+        let chain = all.filter { $0.mapType == current.mapType }
+        guard let i = chain.firstIndex(where: { $0.id == id }),
+              i + 1 < chain.count else { return nil }
+        return chain[i + 1]
     }
 
     // MARK: Records
@@ -326,6 +357,7 @@ final class AppState {
 
     private func loadCatalogs() {
         builtinLevels = loadBundled("builtin")
+        largeLevels = loadBundled("large")
         sampleLevels = loadBundled("samples")
         if builtinLevels.isEmpty && sampleLevels.isEmpty {
             catalogError = String(localized: "error.catalogMissing")
@@ -365,7 +397,11 @@ final class AppState {
     /// Import one level from file/pasted JSON. Throws a user-facing message.
     func importLevel(data: Data) throws -> Level {
         let level = try LevelCodec.decodeImported(data)
-        let problems = LevelCodec.validate(level: level, vehicle: vehicle)
+        // Validate against the level's own family reference vehicle;
+        // the level then lands in that family's custom library.
+        let problems = LevelCodec.validate(
+            level: level,
+            vehicle: Vehicles.byId(level.mapType.referenceVehicleId))
         if let first = problems.first {
             throw ImportError.invalid(first)
         }
@@ -455,8 +491,8 @@ final class AppState {
             return EditorState(draft: draft)
         }
         switch launch {
-        case .new:
-            var level = LevelCodec.newCustomLevel()
+        case .new(let mapType):
+            var level = LevelCodec.newCustomLevel(mapType: mapType)
             level.name = String(localized: "editor.defaultName")
             level.description = String(localized: "editor.defaultDescription")
             return EditorState(level: level)

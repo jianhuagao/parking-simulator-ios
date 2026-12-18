@@ -1,0 +1,1994 @@
+[
+ {
+  "id": "large-coach-station",
+  "name": "客运站发车位",
+  "description": "大巴车头朝里停进发车位。注意车尾的摆动幅度。",
+  "par": 0,
+  "difficulty": "Easy",
+  "group": "large",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 90,
+   "h": 50
+  },
+  "start": {
+   "x": 14,
+   "y": 34,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 60,
+   "y": 9,
+   "w": 13,
+   "h": 3.6,
+   "angle": -1.5707963267948966,
+   "headings": [
+    -1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": -1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "large-coach-station-1",
+    "type": "bay",
+    "x": 45.6,
+    "y": 9,
+    "w": 13,
+    "h": 3.6,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-coach-station-2",
+    "type": "bay",
+    "x": 52.8,
+    "y": 9,
+    "w": 13,
+    "h": 3.6,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-coach-station-3",
+    "type": "bay",
+    "x": 60,
+    "y": 9,
+    "w": 13,
+    "h": 3.6,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-coach-station-4",
+    "type": "bay",
+    "x": 67.2,
+    "y": 9,
+    "w": 13,
+    "h": 3.6,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-coach-station-5",
+    "type": "bay",
+    "x": 74.4,
+    "y": 9,
+    "w": 13,
+    "h": 3.6,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-coach-station-6",
+    "type": "car",
+    "x": 52.8,
+    "y": 9,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#90caf9"
+   },
+   {
+    "id": "large-coach-station-7",
+    "type": "car",
+    "x": 67.2,
+    "y": 9,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#a5d6a7"
+   },
+   {
+    "id": "large-coach-station-8",
+    "type": "car",
+    "x": 45.6,
+    "y": 9,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#ffcc80"
+   },
+   {
+    "id": "large-coach-station-9",
+    "type": "cone",
+    "x": 20,
+    "y": 24,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-coach-station-10",
+    "type": "cone",
+    "x": 28,
+    "y": 24,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-coach-station-11",
+    "type": "cone",
+    "x": 36,
+    "y": 24,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-coach-station-12",
+    "type": "tree",
+    "x": 84,
+    "y": 40,
+    "w": 3.4,
+    "h": 3.4,
+    "angle": 0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "large-coach-station-13",
+    "type": "tree",
+    "x": 8,
+    "y": 42,
+    "w": 3.4,
+    "h": 3.4,
+    "angle": 0,
+    "color": "#2e7d32"
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large",
+  "scenery": [
+   {
+    "type": "label",
+    "x": 60,
+    "y": 20,
+    "text": "发车位",
+    "color": "#f5b83d"
+   },
+   {
+    "type": "line",
+    "pts": [
+     [
+      4,
+      18
+     ],
+     [
+      86,
+      18
+     ]
+    ],
+    "color": "#f2efe6",
+    "width": 0.15,
+    "dash": [
+     1.2,
+     0.8
+    ]
+   }
+  ]
+ },
+ {
+  "id": "large-dock-reverse",
+  "name": "货场月台倒车",
+  "description": "倒车靠上月台，车尾贴近月台边缘停稳。",
+  "par": 1,
+  "difficulty": "Medium",
+  "group": "large",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 90,
+   "h": 56
+  },
+  "start": {
+   "x": 14,
+   "y": 18,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 56,
+   "y": 43,
+   "w": 13,
+   "h": 3.6,
+   "angle": 1.5707963267948966,
+   "headings": [
+    -1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": 1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "large-dock-reverse-14",
+    "type": "platform",
+    "x": 45,
+    "y": 52,
+    "w": 76,
+    "h": 4,
+    "angle": 0,
+    "color": "#8d9299"
+   },
+   {
+    "id": "large-dock-reverse-15",
+    "type": "bay",
+    "x": 41.6,
+    "y": 43,
+    "w": 13,
+    "h": 3.6,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-dock-reverse-16",
+    "type": "bay",
+    "x": 48.8,
+    "y": 43,
+    "w": 13,
+    "h": 3.6,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-dock-reverse-17",
+    "type": "bay",
+    "x": 56,
+    "y": 43,
+    "w": 13,
+    "h": 3.6,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-dock-reverse-18",
+    "type": "bay",
+    "x": 63.2,
+    "y": 43,
+    "w": 13,
+    "h": 3.6,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-dock-reverse-19",
+    "type": "bay",
+    "x": 70.4,
+    "y": 43,
+    "w": 13,
+    "h": 3.6,
+    "angle": 1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-dock-reverse-20",
+    "type": "car",
+    "x": 48.8,
+    "y": 44.6,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#cfd8dc"
+   },
+   {
+    "id": "large-dock-reverse-21",
+    "type": "car",
+    "x": 70.4,
+    "y": 44.6,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#bcaaa4"
+   },
+   {
+    "id": "large-dock-reverse-22",
+    "type": "cone",
+    "x": 24,
+    "y": 30,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-dock-reverse-23",
+    "type": "cone",
+    "x": 32,
+    "y": 30,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-dock-reverse-24",
+    "type": "cone",
+    "x": 40,
+    "y": 30,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-dock-reverse-25",
+    "type": "shelf",
+    "x": 12,
+    "y": 10,
+    "w": 14,
+    "h": 1.2,
+    "angle": 0,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "large-dock-reverse-26",
+    "type": "shelf",
+    "x": 12,
+    "y": 14,
+    "w": 14,
+    "h": 1.2,
+    "angle": 0,
+    "color": "#ef6c00"
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large",
+  "scenery": [
+   {
+    "type": "label",
+    "x": 56,
+    "y": 34,
+    "text": "月台",
+    "color": "#f5b83d"
+   },
+   {
+    "type": "line",
+    "pts": [
+     [
+      8,
+      36.5
+     ],
+     [
+      82,
+      36.5
+     ]
+    ],
+    "color": "#f2efe6",
+    "width": 0.15,
+    "dash": [
+     1.2,
+     0.8
+    ]
+   }
+  ]
+ },
+ {
+  "id": "large-bus-stop",
+  "name": "大巴侧方进站",
+  "description": "贴边停进公交站台，整车进框。",
+  "par": 1,
+  "difficulty": "Medium",
+  "group": "large",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 100,
+   "h": 44
+  },
+  "start": {
+   "x": 12,
+   "y": 20,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 60,
+   "y": 5,
+   "w": 15,
+   "h": 3.4,
+   "angle": 0.0,
+   "headings": [
+    0.0
+   ],
+   "tol": 6,
+   "requireStop": true
+  },
+  "items": [
+   {
+    "id": "large-bus-stop-27",
+    "type": "curb",
+    "x": 50,
+    "y": 1.2,
+    "w": 100,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#cfcac0"
+   },
+   {
+    "id": "large-bus-stop-28",
+    "type": "car",
+    "x": 36,
+    "y": 5,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": 0.0,
+    "color": "#90caf9"
+   },
+   {
+    "id": "large-bus-stop-29",
+    "type": "car",
+    "x": 84,
+    "y": 5,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": 0.0,
+    "color": "#ffcc80"
+   },
+   {
+    "id": "large-bus-stop-30",
+    "type": "post",
+    "x": 52,
+    "y": 10.5,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-bus-stop-31",
+    "type": "post",
+    "x": 60,
+    "y": 10.5,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-bus-stop-32",
+    "type": "post",
+    "x": 68,
+    "y": 10.5,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-bus-stop-33",
+    "type": "island",
+    "x": 50,
+    "y": 30,
+    "w": 60,
+    "h": 3,
+    "angle": 0,
+    "color": "#5f8a43"
+   },
+   {
+    "id": "large-bus-stop-34",
+    "type": "cone",
+    "x": 18,
+    "y": 16,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-bus-stop-35",
+    "type": "cone",
+    "x": 26,
+    "y": 16,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-bus-stop-36",
+    "type": "cone",
+    "x": 34,
+    "y": 16,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large",
+  "scenery": [
+   {
+    "type": "label",
+    "x": 60,
+    "y": 13.5,
+    "text": "公交站",
+    "color": "#f5b83d"
+   },
+   {
+    "type": "line",
+    "pts": [
+     [
+      44,
+      8.6
+     ],
+     [
+      76,
+      8.6
+     ]
+    ],
+    "color": "#f2efe6",
+    "width": 0.15
+   }
+  ]
+ },
+ {
+  "id": "large-logistics-row",
+  "name": "物流园车位排",
+  "description": "两辆货车之间倒车入库，间距只有 3.8 米。",
+  "par": 1,
+  "difficulty": "Hard",
+  "group": "large",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 96,
+   "h": 56
+  },
+  "start": {
+   "x": 14,
+   "y": 32,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 60,
+   "y": 9,
+   "w": 13,
+   "h": 3.8,
+   "angle": -1.5707963267948966,
+   "headings": [
+    1.5707963267948966,
+    -1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": -1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "large-logistics-row-37",
+    "type": "bay",
+    "x": 41,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-38",
+    "type": "car",
+    "x": 41,
+    "y": 10.2,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#cfd8dc"
+   },
+   {
+    "id": "large-logistics-row-39",
+    "type": "bay",
+    "x": 44.8,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-40",
+    "type": "car",
+    "x": 44.8,
+    "y": 10.2,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#ffe0b2"
+   },
+   {
+    "id": "large-logistics-row-41",
+    "type": "bay",
+    "x": 48.6,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-42",
+    "type": "car",
+    "x": 48.6,
+    "y": 10.2,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#c8e6c9"
+   },
+   {
+    "id": "large-logistics-row-43",
+    "type": "bay",
+    "x": 52.4,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-44",
+    "type": "car",
+    "x": 52.4,
+    "y": 10.2,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#cfd8dc"
+   },
+   {
+    "id": "large-logistics-row-45",
+    "type": "bay",
+    "x": 56.2,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-46",
+    "type": "car",
+    "x": 56.2,
+    "y": 10.2,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#ffe0b2"
+   },
+   {
+    "id": "large-logistics-row-47",
+    "type": "bay",
+    "x": 60,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-48",
+    "type": "bay",
+    "x": 63.8,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-49",
+    "type": "car",
+    "x": 63.8,
+    "y": 10.2,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#cfd8dc"
+   },
+   {
+    "id": "large-logistics-row-50",
+    "type": "bay",
+    "x": 67.6,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-51",
+    "type": "car",
+    "x": 67.6,
+    "y": 10.2,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#ffe0b2"
+   },
+   {
+    "id": "large-logistics-row-52",
+    "type": "bay",
+    "x": 71.4,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-logistics-row-53",
+    "type": "car",
+    "x": 71.4,
+    "y": 10.2,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#c8e6c9"
+   },
+   {
+    "id": "large-logistics-row-54",
+    "type": "car",
+    "x": 30,
+    "y": 47,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#b0bec5"
+   },
+   {
+    "id": "large-logistics-row-55",
+    "type": "car",
+    "x": 41.4,
+    "y": 47,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#b0bec5"
+   },
+   {
+    "id": "large-logistics-row-56",
+    "type": "car",
+    "x": 52.8,
+    "y": 47,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#b0bec5"
+   },
+   {
+    "id": "large-logistics-row-57",
+    "type": "car",
+    "x": 64.2,
+    "y": 47,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#b0bec5"
+   },
+   {
+    "id": "large-logistics-row-58",
+    "type": "car",
+    "x": 75.6,
+    "y": 47,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#b0bec5"
+   },
+   {
+    "id": "large-logistics-row-59",
+    "type": "cone",
+    "x": 16,
+    "y": 30,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-logistics-row-60",
+    "type": "cone",
+    "x": 22,
+    "y": 30,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large",
+  "scenery": [
+   {
+    "type": "label",
+    "x": 60,
+    "y": 21,
+    "text": "物流园",
+    "color": "#f5b83d"
+   }
+  ]
+ },
+ {
+  "id": "large-alley-turn",
+  "name": "窄巷掉头",
+  "description": "在院子里多把掉头，停进西侧车位。留意内轮差。",
+  "par": 2,
+  "difficulty": "Hard",
+  "group": "large",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 84,
+   "h": 50
+  },
+  "start": {
+   "x": 66,
+   "y": 13,
+   "angle": 3.141592653589793
+  },
+  "target": {
+   "x": 16,
+   "y": 34,
+   "w": 16,
+   "h": 7,
+   "angle": 3.141592653589793,
+   "headings": [
+    3.141592653589793
+   ],
+   "tol": 10,
+   "requireStop": true
+  },
+  "items": [
+   {
+    "id": "large-alley-turn-61",
+    "type": "wall",
+    "x": 42,
+    "y": 6,
+    "w": 84,
+    "h": 1.2,
+    "angle": 0.0,
+    "color": "#7a7d82"
+   },
+   {
+    "id": "large-alley-turn-62",
+    "type": "wall",
+    "x": 20,
+    "y": 20,
+    "w": 40,
+    "h": 1.2,
+    "angle": 0.0,
+    "color": "#7a7d82"
+   },
+   {
+    "id": "large-alley-turn-63",
+    "type": "container",
+    "x": 74,
+    "y": 24,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "large-alley-turn-64",
+    "type": "container",
+    "x": 74,
+    "y": 28.5,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "large-alley-turn-65",
+    "type": "container",
+    "x": 12,
+    "y": 44,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#6a1b9a"
+   },
+   {
+    "id": "large-alley-turn-66",
+    "type": "cone",
+    "x": 44,
+    "y": 36,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-alley-turn-67",
+    "type": "cone",
+    "x": 52,
+    "y": 36,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-alley-turn-68",
+    "type": "cone",
+    "x": 60,
+    "y": 36,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-alley-turn-69",
+    "type": "tree",
+    "x": 80,
+    "y": 42,
+    "w": 3.4,
+    "h": 3.4,
+    "angle": 0,
+    "color": "#2e7d32"
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large",
+  "scenery": [
+   {
+    "type": "label",
+    "x": 16,
+    "y": 26,
+    "text": "掉头区",
+    "color": "#f5b83d"
+   }
+  ]
+ },
+ {
+  "id": "large-warehouse-door",
+  "name": "仓库卷帘门",
+  "description": "倒车穿过 4.4 米宽的卷帘门，停进库内车位。",
+  "par": 1,
+  "difficulty": "Hard",
+  "group": "large",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 92,
+   "h": 56
+  },
+  "start": {
+   "x": 16,
+   "y": 42,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 62,
+   "y": 8.5,
+   "w": 13,
+   "h": 3.8,
+   "angle": -1.5707963267948966,
+   "headings": [
+    1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": -1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "large-warehouse-door-70",
+    "type": "wall",
+    "x": 29.9,
+    "y": 16,
+    "w": 59.8,
+    "h": 0.6,
+    "angle": 0.0,
+    "color": "#7a7d82"
+   },
+   {
+    "id": "large-warehouse-door-71",
+    "type": "wall",
+    "x": 77.1,
+    "y": 16,
+    "w": 25.8,
+    "h": 0.6,
+    "angle": 0.0,
+    "color": "#7a7d82"
+   },
+   {
+    "id": "large-warehouse-door-72",
+    "type": "post",
+    "x": 59.8,
+    "y": 16,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-warehouse-door-73",
+    "type": "post",
+    "x": 64.2,
+    "y": 16,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-warehouse-door-74",
+    "type": "shelf",
+    "x": 52,
+    "y": 8,
+    "w": 13,
+    "h": 1.2,
+    "angle": 90,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "large-warehouse-door-75",
+    "type": "shelf",
+    "x": 72,
+    "y": 8,
+    "w": 13,
+    "h": 1.2,
+    "angle": 90,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "large-warehouse-door-76",
+    "type": "shelf",
+    "x": 20,
+    "y": 6,
+    "w": 16,
+    "h": 1.2,
+    "angle": 0,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "large-warehouse-door-77",
+    "type": "shelf",
+    "x": 20,
+    "y": 10,
+    "w": 16,
+    "h": 1.2,
+    "angle": 0,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "large-warehouse-door-78",
+    "type": "car",
+    "x": 84,
+    "y": 40,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 0.0,
+    "color": "#cfd8dc"
+   },
+   {
+    "id": "large-warehouse-door-79",
+    "type": "cone",
+    "x": 30,
+    "y": 30,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-warehouse-door-80",
+    "type": "cone",
+    "x": 38,
+    "y": 30,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-warehouse-door-81",
+    "type": "cone",
+    "x": 46,
+    "y": 30,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large",
+  "scenery": [
+   {
+    "type": "rect",
+    "x": 62,
+    "y": 16,
+    "w": 4.4,
+    "h": 0.8,
+    "angle": 0.0,
+    "fill": "#b0bec5"
+   },
+   {
+    "type": "label",
+    "x": 62,
+    "y": 24,
+    "text": "卷帘门",
+    "color": "#f5b83d"
+   }
+  ]
+ },
+ {
+  "id": "large-diagonal-45",
+  "name": "斜列大车位",
+  "description": "45 度斜列车位，顺势驶入。",
+  "par": 0,
+  "difficulty": "Medium",
+  "group": "large",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 96,
+   "h": 56
+  },
+  "start": {
+   "x": 14,
+   "y": 38,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 62,
+   "y": 15,
+   "w": 13,
+   "h": 3.8,
+   "angle": -0.7853981633974483,
+   "headings": [
+    -0.7853981633974483
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": -0.7853981633974483
+  },
+  "items": [
+   {
+    "id": "large-diagonal-45-82",
+    "type": "bay",
+    "x": 56.0,
+    "y": 9.0,
+    "w": 13,
+    "h": 3.8,
+    "angle": -0.7853981633974483,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-diagonal-45-83",
+    "type": "car",
+    "x": 56.0,
+    "y": 9.0,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -0.7853981633974483,
+    "color": "#90caf9"
+   },
+   {
+    "id": "large-diagonal-45-84",
+    "type": "bay",
+    "x": 59.0,
+    "y": 12.0,
+    "w": 13,
+    "h": 3.8,
+    "angle": -0.7853981633974483,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-diagonal-45-85",
+    "type": "car",
+    "x": 59.0,
+    "y": 12.0,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -0.7853981633974483,
+    "color": "#a5d6a7"
+   },
+   {
+    "id": "large-diagonal-45-86",
+    "type": "bay",
+    "x": 62.0,
+    "y": 15.0,
+    "w": 13,
+    "h": 3.8,
+    "angle": -0.7853981633974483,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-diagonal-45-87",
+    "type": "bay",
+    "x": 65.0,
+    "y": 18.0,
+    "w": 13,
+    "h": 3.8,
+    "angle": -0.7853981633974483,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-diagonal-45-88",
+    "type": "car",
+    "x": 65.0,
+    "y": 18.0,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -0.7853981633974483,
+    "color": "#ffcc80"
+   },
+   {
+    "id": "large-diagonal-45-89",
+    "type": "bay",
+    "x": 68.0,
+    "y": 21.0,
+    "w": 13,
+    "h": 3.8,
+    "angle": -0.7853981633974483,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-diagonal-45-90",
+    "type": "car",
+    "x": 68.0,
+    "y": 21.0,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -0.7853981633974483,
+    "color": "#ce93d8"
+   },
+   {
+    "id": "large-diagonal-45-91",
+    "type": "cone",
+    "x": 24,
+    "y": 40,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-diagonal-45-92",
+    "type": "cone",
+    "x": 32,
+    "y": 40,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-diagonal-45-93",
+    "type": "cone",
+    "x": 40,
+    "y": 40,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-diagonal-45-94",
+    "type": "island",
+    "x": 48,
+    "y": 50,
+    "w": 70,
+    "h": 3,
+    "angle": 0,
+    "color": "#5f8a43"
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large",
+  "scenery": [
+   {
+    "type": "label",
+    "x": 62,
+    "y": 30,
+    "text": "斜列车位",
+    "color": "#f5b83d"
+   }
+  ]
+ },
+ {
+  "id": "large-container-yard",
+  "name": "集装箱堆场",
+  "description": "穿过集装箱堆场，停进东侧车位。",
+  "par": 1,
+  "difficulty": "Hard",
+  "group": "large",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 104,
+   "h": 64
+  },
+  "start": {
+   "x": 12,
+   "y": 52,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 90,
+   "y": 12,
+   "w": 13,
+   "h": 3.6,
+   "angle": -1.5707963267948966,
+   "headings": [
+    1.5707963267948966,
+    -1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": -1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "large-container-yard-95",
+    "type": "container",
+    "x": 24,
+    "y": 12,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#1565c0"
+   },
+   {
+    "id": "large-container-yard-96",
+    "type": "container",
+    "x": 38,
+    "y": 12,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "large-container-yard-97",
+    "type": "container",
+    "x": 52,
+    "y": 12,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#ef6c00"
+   },
+   {
+    "id": "large-container-yard-98",
+    "type": "container",
+    "x": 38,
+    "y": 34,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#6a1b9a"
+   },
+   {
+    "id": "large-container-yard-99",
+    "type": "container",
+    "x": 52,
+    "y": 34,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#00838f"
+   },
+   {
+    "id": "large-container-yard-100",
+    "type": "container",
+    "x": 66,
+    "y": 34,
+    "w": 12.2,
+    "h": 2.44,
+    "angle": 0.0,
+    "color": "#c62828"
+   },
+   {
+    "id": "large-container-yard-101",
+    "type": "bay",
+    "x": 90,
+    "y": 12,
+    "w": 13,
+    "h": 3.6,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-container-yard-102",
+    "type": "car",
+    "x": 82.8,
+    "y": 12,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#90caf9"
+   },
+   {
+    "id": "large-container-yard-103",
+    "type": "cone",
+    "x": 20,
+    "y": 50,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-container-yard-104",
+    "type": "cone",
+    "x": 28,
+    "y": 50,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-container-yard-105",
+    "type": "cone",
+    "x": 36,
+    "y": 50,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-container-yard-106",
+    "type": "cone",
+    "x": 44,
+    "y": 50,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-container-yard-107",
+    "type": "tank",
+    "x": 96,
+    "y": 52,
+    "w": 5,
+    "h": 5,
+    "angle": 0,
+    "color": "#eceff1"
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large",
+  "scenery": [
+   {
+    "type": "label",
+    "x": 45,
+    "y": 23,
+    "text": "堆场",
+    "color": "#f5b83d"
+   }
+  ]
+ },
+ {
+  "id": "large-hairpin",
+  "name": "山路发卡弯",
+  "description": "连续发卡弯上山，停进山顶车位。全程前进。",
+  "par": 0,
+  "difficulty": "Hard",
+  "group": "large",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 110,
+   "h": 70
+  },
+  "start": {
+   "x": 12,
+   "y": 60,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 96,
+   "y": 10,
+   "w": 13,
+   "h": 3.6,
+   "angle": -1.5707963267948966,
+   "headings": [
+    -1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": -1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "large-hairpin-108",
+    "type": "wall",
+    "x": 38,
+    "y": 46,
+    "w": 76,
+    "h": 1.4,
+    "angle": 0.0,
+    "color": "#5d6d5a"
+   },
+   {
+    "id": "large-hairpin-109",
+    "type": "wall",
+    "x": 72,
+    "y": 24,
+    "w": 76,
+    "h": 1.4,
+    "angle": 0.0,
+    "color": "#5d6d5a"
+   },
+   {
+    "id": "large-hairpin-110",
+    "type": "tree",
+    "x": 20,
+    "y": 58,
+    "w": 3.6,
+    "h": 3.6,
+    "angle": 0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "large-hairpin-111",
+    "type": "tree",
+    "x": 40,
+    "y": 58,
+    "w": 3.6,
+    "h": 3.6,
+    "angle": 0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "large-hairpin-112",
+    "type": "tree",
+    "x": 60,
+    "y": 58,
+    "w": 3.6,
+    "h": 3.6,
+    "angle": 0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "large-hairpin-113",
+    "type": "tree",
+    "x": 16,
+    "y": 13,
+    "w": 3.6,
+    "h": 3.6,
+    "angle": 0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "large-hairpin-114",
+    "type": "tree",
+    "x": 30,
+    "y": 13,
+    "w": 3.6,
+    "h": 3.6,
+    "angle": 0,
+    "color": "#2e7d32"
+   },
+   {
+    "id": "large-hairpin-115",
+    "type": "bay",
+    "x": 96,
+    "y": 10,
+    "w": 13,
+    "h": 3.6,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-hairpin-116",
+    "type": "car",
+    "x": 88.8,
+    "y": 10,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#a5d6a7"
+   },
+   {
+    "id": "large-hairpin-117",
+    "type": "cone",
+    "x": 84,
+    "y": 40,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-hairpin-118",
+    "type": "cone",
+    "x": 24,
+    "y": 30,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large",
+  "scenery": [
+   {
+    "type": "label",
+    "x": 55,
+    "y": 35,
+    "text": "发卡弯",
+    "color": "#f5b83d"
+   }
+  ]
+ },
+ {
+  "id": "large-hell-garage",
+  "name": "地狱车库 · 大车版",
+  "description": "柱子之间穿行，倒进两辆大巴之间的车位。",
+  "par": 2,
+  "difficulty": "Expert",
+  "group": "large",
+  "bounds": {
+   "x": 0,
+   "y": 0,
+   "w": 100,
+   "h": 64
+  },
+  "start": {
+   "x": 12,
+   "y": 34,
+   "angle": 0.0
+  },
+  "target": {
+   "x": 56.6,
+   "y": 9,
+   "w": 13,
+   "h": 3.8,
+   "angle": -1.5707963267948966,
+   "headings": [
+    1.5707963267948966
+   ],
+   "tol": 8,
+   "requireStop": true,
+   "parkDeep": -1.5707963267948966
+  },
+  "items": [
+   {
+    "id": "large-hell-garage-119",
+    "type": "bay",
+    "x": 45.2,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-hell-garage-120",
+    "type": "car",
+    "x": 45.2,
+    "y": 9,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#90caf9"
+   },
+   {
+    "id": "large-hell-garage-121",
+    "type": "bay",
+    "x": 49,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-hell-garage-122",
+    "type": "car",
+    "x": 49,
+    "y": 9,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#ffcc80"
+   },
+   {
+    "id": "large-hell-garage-123",
+    "type": "bay",
+    "x": 52.8,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-hell-garage-124",
+    "type": "car",
+    "x": 52.8,
+    "y": 9,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#a5d6a7"
+   },
+   {
+    "id": "large-hell-garage-125",
+    "type": "bay",
+    "x": 56.6,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-hell-garage-126",
+    "type": "bay",
+    "x": 60.4,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-hell-garage-127",
+    "type": "car",
+    "x": 60.4,
+    "y": 9,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#ffcc80"
+   },
+   {
+    "id": "large-hell-garage-128",
+    "type": "bay",
+    "x": 64.2,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-hell-garage-129",
+    "type": "car",
+    "x": 64.2,
+    "y": 9,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#a5d6a7"
+   },
+   {
+    "id": "large-hell-garage-130",
+    "type": "bay",
+    "x": 68,
+    "y": 9,
+    "w": 13,
+    "h": 3.8,
+    "angle": -1.5707963267948966,
+    "color": "#f2efe6"
+   },
+   {
+    "id": "large-hell-garage-131",
+    "type": "car",
+    "x": 68,
+    "y": 9,
+    "w": 12.0,
+    "h": 2.55,
+    "angle": -1.5707963267948966,
+    "color": "#90caf9"
+   },
+   {
+    "id": "large-hell-garage-132",
+    "type": "post",
+    "x": 18,
+    "y": 26,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hell-garage-133",
+    "type": "post",
+    "x": 18,
+    "y": 42,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hell-garage-134",
+    "type": "post",
+    "x": 36,
+    "y": 26,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hell-garage-135",
+    "type": "post",
+    "x": 36,
+    "y": 42,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hell-garage-136",
+    "type": "post",
+    "x": 54,
+    "y": 26,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hell-garage-137",
+    "type": "post",
+    "x": 54,
+    "y": 42,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hell-garage-138",
+    "type": "post",
+    "x": 72,
+    "y": 26,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hell-garage-139",
+    "type": "post",
+    "x": 72,
+    "y": 42,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hell-garage-140",
+    "type": "post",
+    "x": 90,
+    "y": 26,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hell-garage-141",
+    "type": "post",
+    "x": 90,
+    "y": 42,
+    "w": 0.4,
+    "h": 0.4,
+    "angle": 0,
+    "color": "#ffca28"
+   },
+   {
+    "id": "large-hell-garage-142",
+    "type": "car",
+    "x": 27,
+    "y": 56,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#b0bec5"
+   },
+   {
+    "id": "large-hell-garage-143",
+    "type": "car",
+    "x": 45.4,
+    "y": 56,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#b0bec5"
+   },
+   {
+    "id": "large-hell-garage-144",
+    "type": "car",
+    "x": 63.8,
+    "y": 56,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#b0bec5"
+   },
+   {
+    "id": "large-hell-garage-145",
+    "type": "car",
+    "x": 82.2,
+    "y": 56,
+    "w": 9.6,
+    "h": 2.55,
+    "angle": 1.5707963267948966,
+    "color": "#b0bec5"
+   },
+   {
+    "id": "large-hell-garage-146",
+    "type": "cone",
+    "x": 24,
+    "y": 34,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   },
+   {
+    "id": "large-hell-garage-147",
+    "type": "cone",
+    "x": 66,
+    "y": 34,
+    "w": 0.5,
+    "h": 0.5,
+    "angle": 0,
+    "color": "#e65100"
+   }
+  ],
+  "background": "#43474e",
+  "custom": true,
+  "mapType": "large",
+  "scenery": [
+   {
+    "type": "label",
+    "x": 56.6,
+    "y": 20,
+    "text": "地狱车库",
+    "color": "#f5b83d"
+   }
+  ]
+ }
+]

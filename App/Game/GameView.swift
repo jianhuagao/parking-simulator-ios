@@ -725,7 +725,7 @@ private struct GameSceneView: View {
                 centre: snapshot.carCentre,
                 // Near view magnifies this (cameraZoom eases
                 // 1<->2.4 in tick; fit mode never applies it).
-                ppm: SceneCamera.followPPM(size: size) * session.cameraZoom,
+                ppm: SceneCamera.followPPM(size: size, vehicle: session.vehicle) * session.cameraZoom,
                 rotation: session.cameraRotation,
                 screenCentre: CGPoint(x: size.width / 2,
                                       y: size.height / 2 + size.height * 0.12))
@@ -761,8 +761,11 @@ private struct GameSceneView: View {
         let m = SceneRenderer.staticMargin
         let worldW = b.w + 2 * m
         let worldH = b.h + 2 * m
-        // Raster resolution: crisp at follow zoom, capped texture size.
-        let ppm0 = min(32.0, 1280.0 / max(worldW, worldH))
+        // Raster resolution: crisp at follow zoom, capped texture
+        // size. Large yards (100 m+) get a 2048 cap or the static
+        // layer turns to mush at follow zoom; car maps keep 1280.
+        let cap = max(worldW, worldH) > 80 ? 2048.0 : 1280.0
+        let ppm0 = min(32.0, cap / max(worldW, worldH))
         let key = "\(session.level.id)|\(session.level.updatedAt ?? "")"
             + "|\(session.level.items.count)|\(session.level.scenery?.count ?? 0)"
         // Canvas centre is the bounds centre; place it so the camera
@@ -1104,7 +1107,7 @@ private struct NearSteeringWheelIndicator: View {
         _ = session.frame // redraw every tick: the car/camera move
         // Same follow-camera transform as GameSceneView.makeCamera:
         // car centre lands below screen centre, nose-up rotation.
-        let ppm = SceneCamera.followPPM(size: size) * session.cameraZoom
+        let ppm = SceneCamera.followPPM(size: size, vehicle: session.vehicle) * session.cameraZoom
         let shake = reduceMotion ? CGSize.zero : session.shake
         let centre = CGPoint(x: size.width / 2 + shake.width,
                              y: size.height / 2 + size.height * 0.12

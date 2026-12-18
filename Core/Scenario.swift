@@ -202,6 +202,11 @@ public enum CarBody {
 
 /// How close the deep end of the car must get to a bay's back line (metres).
 public let bayTailTolerance = 0.6
+/// Tail-to-back-line tolerance scaled by vehicle length: 0.6 m for
+/// cars, ~0.96 m for a 12 m bus (same relative precision).
+public func bayTailTolerance(vehicleLength: Double) -> Double {
+    max(bayTailTolerance, vehicleLength * 0.08)
+}
 
 /// Is the car body correctly placed in target `spec`? (web targetInside)
 /// Plain targets: whole car inside. Bay targets (parkDeep): both sides
@@ -209,7 +214,8 @@ public let bayTailTolerance = 0.6
 /// back line without crossing it; the outer end may stick out. Nosing in,
 /// fully-inside also counts; reversing in, the tail must reach the line.
 /// `body` is the body rect (corners), theta the car heading.
-public func targetInside(body: CollisionShape, theta: Double, spec: TargetSpec) -> Bool {
+public func targetInside(body: CollisionShape, theta: Double, spec: TargetSpec,
+                         vehicleLength: Double = 4.38) -> Bool {
     let t = spec.rect
     let cs = Collision.corners(body)
     let fullyInside = cs.allSatisfy { Collision.pointInRect($0.x, $0.y, t) }
@@ -227,7 +233,7 @@ public func targetInside(body: CollisionShape, theta: Double, spec: TargetSpec) 
     let deepEnd = car.map(\.x).max() ?? 0
     let eps = 1e-6
     let bayOk = deepEnd <= backLine + eps
-        && deepEnd >= backLine - bayTailTolerance
+        && deepEnd >= backLine - bayTailTolerance(vehicleLength: vehicleLength)
         && car.allSatisfy { $0.y >= sideLo - eps && $0.y <= sideHi + eps }
     let noseIn = cos(theta - parkDeep) > 0
     return noseIn ? (fullyInside || bayOk) : bayOk

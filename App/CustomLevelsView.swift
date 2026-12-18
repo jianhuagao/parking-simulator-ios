@@ -6,6 +6,9 @@ import UniformTypeIdentifiers
 /// (file / pasted JSON), export via share sheet, duplicate, delete, play.
 struct CustomLevelsView: View {
     @Bindable var appState: AppState
+    var mapType: VehicleClass = .car
+    private var levels: [Level] { appState.customLevels(for: mapType) }
+    private var vehicle: Vehicle { appState.vehicle(for: mapType) }
     @State private var showImporter = false
     @State private var showPaste = false
     @State private var pasteText = ""
@@ -16,16 +19,16 @@ struct CustomLevelsView: View {
     private let columns = [GridItem(.adaptive(minimum: 168, maximum: 260), spacing: 16)]
 
     var body: some View {
-        MenuScreen(titleKey: "menu.custom") {
+        MenuScreen(titleKey: mapType == .large ? "menu.largeCustom" : "menu.custom") {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     importButtons
                     createEditorButton
-                    if appState.customLevels.isEmpty {
+                    if levels.isEmpty {
                         emptyState
                     } else {
                         LazyVGrid(columns: columns, spacing: 16) {
-                            ForEach(appState.customLevels, id: \.id) { level in
+                            ForEach(levels, id: \.id) { level in
                                 customCard(level)
                             }
                         }
@@ -112,7 +115,7 @@ struct CustomLevelsView: View {
     private var createEditorButton: some View {
         Button {
             Haptics.shared.buttonTap()
-            appState.path.append(.editor(.new))
+            appState.path.append(.editor(.new(mapType)))
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: "hammer.fill")
@@ -160,9 +163,9 @@ struct CustomLevelsView: View {
     }
 
     private func customCard(_ level: Level) -> some View {
-        LevelCard(level: level, vehicle: appState.vehicle,
+        LevelCard(level: level, vehicle: vehicle,
                   record: appState.record(levelId: level.id,
-                                          vehicleId: appState.vehicle.id)) {
+                                          vehicleId: vehicle.id)) {
             appState.path.append(.game(source: .custom, levelId: level.id))
         }
         .contextMenu {
@@ -278,8 +281,11 @@ struct CustomLevelsView: View {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let data = try Data(contentsOf: url)
-            _ = try appState.importLevel(data: data)
+            let imported = try appState.importLevel(data: data)
             Haptics.shared.success()
+            if imported.mapType != mapType {
+                errorMessage = String(localized: "custom.importedOtherType")
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -287,9 +293,12 @@ struct CustomLevelsView: View {
 
     private func importFromPaste() {
         do {
-            _ = try appState.importLevel(data: Data(pasteText.utf8))
+            let imported = try appState.importLevel(data: Data(pasteText.utf8))
             showPaste = false
             Haptics.shared.success()
+            if imported.mapType != mapType {
+                errorMessage = String(localized: "custom.importedOtherType")
+            }
         } catch {
             errorMessage = error.localizedDescription
         }

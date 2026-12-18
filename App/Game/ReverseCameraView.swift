@@ -229,6 +229,17 @@ enum ReverseCameraRenderer {
             pitch: 42.0 * Double.pi / 180, focalScale: 0.62,
             cyFraction: 0.47, minDepth: 0.10, kind: .reverse)
 
+        /// Large-vehicle rear camera: mounted high on the bus/truck
+        /// rear (~2.4 m), pitched steeper so the bumper edge and the
+        /// first metres behind still read true.
+        static func reverse(vehicle: Vehicle) -> VirtualCamera {
+            guard vehicle.vehicleClass == .large else { return .reverse }
+            return VirtualCamera(
+                camL: 0, camD: -0.35, height: 2.4, yaw: 0,
+                pitch: 50.0 * Double.pi / 180, focalScale: 0.62,
+                cyFraction: 0.47, minDepth: 0.10, kind: .reverse)
+        }
+
         /// Side mirror at the real mirror position: just outside the
         /// body at A-pillar height (~1.12 m), slightly behind the
         /// front axle, looking rearward and 16° outward, pitched
@@ -238,12 +249,16 @@ enum ReverseCameraRenderer {
         static func mirror(side: Double, vehicle: Vehicle) -> VirtualCamera {
             let frontAxleAhead = vehicle.wheelbase - vehicle.centerOffset
             let mirrorAhead = frontAxleAhead - 0.55 // behind front axle
+            let large = vehicle.vehicleClass == .large
             return VirtualCamera(
-                camL: side * (vehicle.width / 2 + 0.17),
+                camL: side * (vehicle.width / 2 + (large ? 0.28 : 0.17)),
                 camD: -(vehicle.length / 2 + mirrorAhead),
-                height: 1.12,
-                yaw: side * 16.0 * Double.pi / 180,
-                pitch: 24.0 * Double.pi / 180, focalScale: 0.85,
+                // Bus/truck mirrors sit high (~2.6 m) on arms; steeper
+                // pitch keeps the rear wheel in the glass.
+                height: large ? 2.6 : 1.12,
+                yaw: side * (large ? 13.0 : 16.0) * Double.pi / 180,
+                pitch: (large ? 30.0 : 24.0) * Double.pi / 180,
+                focalScale: large ? 0.95 : 0.85,
                 cyFraction: 0.50, minDepth: 0.10,
                 kind: .mirror(side: side))
         }
@@ -280,7 +295,8 @@ enum ReverseCameraRenderer {
 
     static func draw(context: GraphicsContext, size: CGSize,
                      snapshot s: SceneSnapshot) {
-        draw(context: context, size: size, snapshot: s, camera: .reverse)
+        draw(context: context, size: size, snapshot: s,
+             camera: .reverse(vehicle: s.vehicle))
     }
 
     static func draw(context: GraphicsContext, size: CGSize,
@@ -681,7 +697,8 @@ enum ReverseCameraRenderer {
                 let rect = CGRect(x: cx - stripW / 2 + Double(i) * segW + 1.5,
                                   y: height - 24, width: segW - 3, height: 5)
                 let color: Color
-                if let d = s.sensors[3 + i], d < 1.5 {
+                if let d = s.sensors[3 + i],
+                   d < (s.vehicle.vehicleClass == .large ? 2.5 : 1.5) {
                     color = d < 0.3 ? Color(red: 0.96, green: 0.26, blue: 0.21)
                         : d < 0.6 ? Color(red: 1.0, green: 0.60, blue: 0.0)
                         : d < 1.0 ? Color(red: 1.0, green: 0.92, blue: 0.23)
@@ -710,7 +727,12 @@ enum ReverseCameraRenderer {
 
     private static func height(of o: Obstacle) -> Double {
         switch o.type {
-        case "car": return 1.42
+        case "car": return o.width >= 6 ? 3.2 : 1.42
+        case "container": return 2.6
+        case "platform": return 1.1
+        case "shutter": return 3.4
+        case "shelf": return 3.0
+        case "tank": return 3.2
         case "wall": return 1.0
         case "hedge": return 0.85
         case "barrier": return 0.8
@@ -1063,8 +1085,9 @@ enum ReverseCameraRenderer {
         let vehicle = s.vehicle
         var pose = Kinematics.centerToRear(x: s.carCentre.x, y: s.carCentre.y,
                                            angle: s.carAngle, vehicle: vehicle)
+        let large = vehicle.vehicleClass == .large
         let step = 0.08
-        let samples = 42 // 3.36 m of guide
+        let samples = large ? 72 : 42 // 5.76 m / 3.36 m of guide
         var left: [(l: Double, d: Double)] = []
         var right: [(l: Double, d: Double)] = []
         for _ in 0...samples {
@@ -1088,12 +1111,14 @@ enum ReverseCameraRenderer {
 
         // Distance bands behind the bumper: red < 0.7 m (stop),
         // yellow 0.7-1.7 m (caution), green beyond.
+        let redLimit = large ? 1.0 : 0.7
+        let yellowLimit = large ? 2.6 : 1.7
         let bands: [(limit: Double, color: Color)] = [
-            (0.7, Color(red: 0.96, green: 0.26, blue: 0.21)),
-            (1.7, Color(red: 1.0, green: 0.76, blue: 0.03)),
+            (redLimit, Color(red: 0.96, green: 0.26, blue: 0.21)),
+            (yellowLimit, Color(red: 1.0, green: 0.76, blue: 0.03)),
             (.infinity, Color(red: 0.30, green: 0.80, blue: 0.36))]
         func bandIndex(travelled: Double) -> Int {
-            travelled <= 0.7 ? 0 : (travelled <= 1.7 ? 1 : 2)
+            travelled <= redLimit ? 0 : (travelled <= yellowLimit ? 1 : 2)
         }
         func screenPoint(_ p: (l: Double, d: Double)) -> CGPoint? {
             let pts = project([cam(p.l, p.d, 0.01)])
@@ -1140,7 +1165,9 @@ enum ReverseCameraRenderer {
             }
         }
         // Distance bars + labels at 0.7 / 1.7 / 3.1 m behind bumper.
-        for (index, label) in [(9, "0.7m"), (21, "1.7m"), (39, "3.1m")]
+        for (index, label) in (large
+            ? [(13, "1.0m"), (33, "2.6m"), (63, "5.0m")]
+            : [(9, "0.7m"), (21, "1.7m"), (39, "3.1m")])
         where index < left.count {
             guard let a = screenPoint(left[index]),
                   let b = screenPoint(right[index]) else { continue }

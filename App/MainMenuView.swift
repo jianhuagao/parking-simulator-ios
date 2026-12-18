@@ -3,6 +3,7 @@ import SwiftUI
 struct MainMenuView: View {
     @Bindable var appState: AppState
     @Environment(\.openURL) private var openURL
+    @State private var showEditorType = false
 
     var body: some View {
         ZStack {
@@ -30,6 +31,18 @@ struct MainMenuView: View {
             githubButtonRow
         }
         .toolbar(.hidden, for: .navigationBar)
+        .confirmationDialog("editor.chooseType", isPresented: $showEditorType,
+                            titleVisibility: .visible) {
+            Button("editor.typeCar") {
+                Haptics.shared.buttonTap()
+                go(.editor(.new(.car)))
+            }
+            Button("editor.typeLarge") {
+                Haptics.shared.buttonTap()
+                go(.editor(.new(.large)))
+            }
+            Button("common.cancel", role: .cancel) {}
+        }
         .task(id: appState.vehicle.id) {
             // Prewarm level thumbnails while the user sits on the home
             // screen: first entry into level select used to pay every
@@ -41,10 +54,13 @@ struct MainMenuView: View {
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
             ThumbnailCache.shared.prewarmSprites(vehicle: appState.vehicle)
-            for level in appState.builtinLevels + appState.sampleLevels
-                + appState.customLevels {
+            ThumbnailCache.shared.prewarmSprites(
+                vehicle: appState.vehicle(for: .large))
+            for level in appState.builtinLevels + appState.largeLevels
+                + appState.sampleLevels + appState.customLevels {
                 guard !Task.isCancelled else { return }
-                ThumbnailCache.shared.render(level: level, vehicle: appState.vehicle)
+                ThumbnailCache.shared.render(
+                    level: level, vehicle: appState.vehicle(for: level.mapType))
                 try? await Task.sleep(for: .milliseconds(16))
             }
         }
@@ -110,7 +126,7 @@ struct MainMenuView: View {
     private var vehicleChip: some View {
         Button {
             Haptics.shared.buttonTap()
-            appState.path.append(.garage)
+            appState.path.append(.garage(.car))
         } label: {
             HStack(spacing: 14) {
                 CarSpriteView(vehicleId: appState.vehicle.id)
@@ -144,7 +160,11 @@ struct MainMenuView: View {
         VStack(spacing: 14) {
             MenuButton(titleKey: "menu.campaign",
                        systemImage: "flag.checkered", prominent: true, minHeight: 56) {
-                go(.levels)
+                go(.levels(.car))
+            }
+            MenuButton(titleKey: "menu.largeMode",
+                       systemImage: "bus.fill", minHeight: 56) {
+                go(.levels(.large))
             }
             MenuButton(titleKey: "menu.random",
                        systemImage: "dice.fill", minHeight: 56) {
@@ -156,15 +176,15 @@ struct MainMenuView: View {
             }
             MenuButton(titleKey: "menu.custom",
                        systemImage: "square.and.pencil", minHeight: 56) {
-                go(.customLevels)
+                go(.customLevels(.car))
             }
             MenuButton(titleKey: "menu.editor",
                        systemImage: "hammer.fill", minHeight: 56) {
-                go(.editor(.new))
+                showEditorType = true
             }
             MenuButton(titleKey: "menu.garage",
                        systemImage: "car.2.fill", minHeight: 56) {
-                go(.garage)
+                go(.garage(.car))
             }
             MenuButton(titleKey: "menu.settings",
                        systemImage: "gearshape.fill", minHeight: 56) {

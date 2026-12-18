@@ -56,9 +56,11 @@ let expected: [String: (Int, Int, Int, Double)] = [
     "gls": (5210, 2030, 3135, 32.5), "lexuslm": (5125, 1890, 3000, 33),
     "lil6": (4925, 1960, 2920, 34),
 ]
-check(Vehicles.all.count == 11, "11 vehicles")
-check(Set(Vehicles.all.map(\.id)).count == 11, "vehicle ids unique")
-for v in Vehicles.all {
+check(Vehicles.all.count == 16, "16 vehicles")
+check(Vehicles.all(in: .car).count == 11, "11 cars")
+check(Vehicles.all(in: .large).count == 5, "5 large vehicles")
+check(Set(Vehicles.all.map(\.id)).count == 16, "vehicle ids unique")
+for v in Vehicles.all(in: .car) {
     let e = expected[v.id]!
     check(Int((v.length * 1000).rounded()) == e.0, "\(v.id) length")
     check(Int((v.width * 1000).rounded()) == e.1, "\(v.id) width")
@@ -156,7 +158,7 @@ do {
 // Silhouettes: extents + 530Li nose taper.
 for v in Vehicles.all {
     let pts = Silhouettes.points(vehicleId: v.id, length: v.length, width: v.width)
-    check(pts.count >= 40 && pts.count <= 90, "\(v.id) silhouette \(pts.count) points")
+    check(pts.count >= 40 && pts.count <= (v.vehicleClass == .large ? 130 : 90), "\(v.id) silhouette \(pts.count) points")
     let nose = pts.map(\.x).max()!, tail = pts.map(\.x).min()!
     let mirror = pts.map { abs($0.y) }.max()!
     check(nose <= v.length / 2 + 0.01 && nose > v.length / 2 - 0.05, "\(v.id) nose extent")
@@ -429,7 +431,8 @@ for level in builtin { // scenario consistency (geometry.test.js)
 // MARK: Custom levels (custom.test.js)
 
 do {
-    check(ItemDefs.types == ["car", "wall", "cone", "barrier", "tree", "hedge", "post", "curb", "island", "bay"],
+    check(ItemDefs.types == ["car", "wall", "cone", "barrier", "tree", "hedge", "post", "curb", "island", "bay",
+                             "container", "platform", "shutter", "shelf", "tank"],
           "item types")
     check(ItemDefs.all["bay"]!.w == 5 && ItemDefs.all["bay"]!.h == 2.6
           && !ItemDefs.all["bay"]!.solid, "bay def")
@@ -817,7 +820,7 @@ do {
 
     // Property edits clamp sizes; duplicate offsets and reselects.
     editor.updateSelectedItem { $0.w = 100; $0.h = 0.01; $0.color = "#ff0000" }
-    check(editor.selectedItem?.w == 40 && editor.selectedItem?.h == 0.1,
+    check(editor.selectedItem?.w == 60 && editor.selectedItem?.h == 0.1,
           "editor: item size clamped")
     let copy = editor.duplicateSelection()
     check(copy != nil && copy!.id != cone!.id
@@ -1286,6 +1289,144 @@ do {
         check(ev.contains(.finished(score: 70, passed: false)),
               "exam: 70 at finish is not a pass")
     }
+}
+
+// MARK: Large vehicles (phase 1)
+
+do {
+    let bus = Vehicles.byId("bus12"), truck = Vehicles.byId("truck96")
+    let miniBus = Vehicles.byId("minibus68")
+    check(bus.length == 12.0 && bus.width == 2.55 && bus.wheelbase == 6.05,
+          "bus12 dimensions")
+    checkClose(bus.frontOverhang, 2.61, "bus12 front overhang", tol: 0.01)
+    check(bus.rearOverhang == 3.34 && bus.maxSteerDeg == 38, "bus12 overhang/steer")
+    check(truck.length == 9.6 && truck.wheelbase == 5.3 && truck.maxSteerDeg == 36,
+          "truck96 dimensions")
+    check(miniBus.length == 6.8 && miniBus.width == 2.2, "minibus68 dimensions")
+    // Five-vehicle ladder, garage order by length.
+    let ladder = Vehicles.all(in: .large)
+    check(ladder.map(\.id) == ["minibus68", "truck76", "truck96", "bus105", "bus12"],
+          "large ladder order")
+    check(ladder.map(\.length) == ladder.map(\.length).sorted(), "large sorted by length")
+    let truck76 = Vehicles.byId("truck76"), bus105 = Vehicles.byId("bus105")
+    check(truck76.length == 7.6 && truck76.width == 2.45 && truck76.wheelbase == 4.2
+          && truck76.maxSteerDeg == 37, "truck76 dimensions")
+    check(bus105.length == 10.5 && bus105.width == 2.55 && bus105.wheelbase == 5.3
+          && bus105.maxSteerDeg == 38, "bus105 dimensions")
+    check(truck76.spriteBodyFrac == truck.spriteBodyFrac
+          && bus105.spriteBodyFrac == bus.spriteBodyFrac, "shared sprite frac")
+    check(ladder.allSatisfy { Silhouettes.has($0.id) }, "large silhouettes present")
+    check(Silhouettes.points(vehicleId: "truck76", length: 7.6, width: 2.45).count
+          == Silhouettes.points(vehicleId: "truck96", length: 9.6, width: 2.55).count,
+          "truck76 reuses truck contour")
+    check(Vehicles.nearestId(length: 7.6, width: 2.45) == "truck76", "nearest truck76")
+    check(Vehicles.nearestId(length: 10.5, width: 2.55) == "bus105", "nearest bus105")
+    check([bus, truck, miniBus].allSatisfy { $0.vehicleClass == .large },
+          "large class tags")
+    check(Vehicles.all(in: .car).allSatisfy { $0.vehicleClass == .car },
+          "car class tags")
+    // Class isolation in selection fallback.
+    check(Vehicles.selected(id: "bus12", in: .car).id == Vehicles.defaultId,
+          "large id never selected as car")
+    check(Vehicles.selected(id: "hatchback", in: .large).id == "bus12",
+          "car id never selected as large")
+    check(Vehicles.selected(id: "truck96", in: .large).id == "truck96",
+          "large selection kept")
+    // Parked-vehicle sprite matching by family.
+    check(Vehicles.nearestId(length: 12, width: 2.55) == "bus12", "nearest bus")
+    check(Vehicles.nearestId(length: 9.6, width: 2.55) == "truck96", "nearest truck")
+    check(Vehicles.nearestId(length: 4.4, width: 1.83) == "hatchback",
+          "nearest car unchanged")
+    // Dynamics profile.
+    let dyn = Dynamics.profile(for: bus)
+    check(dyn.maxFwd < Dynamics.maxFwd && dyn.accel < Dynamics.accel
+          && dyn.steerRate < Dynamics.steerRate, "large dynamics slower")
+    check(Dynamics.profile(for: hatch).maxFwd == Dynamics.maxFwd,
+          "car dynamics unchanged")
+    // Bay tolerance scales with length.
+    checkClose(bayTailTolerance(vehicleLength: 4.38), 0.6, "car bay tolerance")
+    checkClose(bayTailTolerance(vehicleLength: 12), 0.96, "bus bay tolerance")
+}
+
+do { // large levels: catalogue, validation, parked-pose clearance
+    let large = loadLevels("large.json")
+    let bus = Vehicles.byId("bus12")
+    check(large.count == 10, "10 large levels")
+    check(Set(large.map(\.id)).count == 10, "large ids unique")
+    check(large.allSatisfy { $0.mapType == .large }, "large mapType tags")
+    check(builtin.allSatisfy { $0.mapType == .car }, "builtin mapType car")
+    for level in large {
+        let v = LevelCodec.validateDetailed(level: level, vehicle: bus)
+        check(v.errors.isEmpty, "\(level.id) validates for bus \(v.errors)")
+        // Wrong family must be rejected, not silently playable.
+        let wrong = LevelCodec.validateDetailed(level: level, vehicle: hatch)
+        check(!wrong.errors.isEmpty, "\(level.id) rejects car vehicle")
+        let scenario = ScenarioBuilder.build(level, vehicle: bus)
+        let startBody = CarBody.rect(pose: scenario.startPose, vehicle: bus)
+        for o in scenario.obstacles where o.type != "bound" {
+            check(!Collision.shapesOverlap(
+                    CollisionShape(x: startBody.x, y: startBody.y,
+                                   hw: startBody.hw, hh: startBody.hh,
+                                   angle: startBody.angle, kind: .car),
+                    o.collisionShape),
+                  "\(level.id) start clear of \(o.type)")
+        }
+        // Parked at target centre, heading as required: inside rule
+        // holds and no solid obstacle touches the bus.
+        let t = level.target
+        let pose = Kinematics.centerToRear(x: t.x, y: t.y,
+                                           angle: t.headings[0], vehicle: bus)
+        let parked = CarBody.rect(pose: pose, vehicle: bus)
+        check(targetInside(body: parked, theta: t.headings[0],
+                           spec: TargetSpec(t), vehicleLength: bus.length),
+              "\(level.id) bus satisfies target at centre")
+        for o in scenario.obstacles where o.type != "bound" {
+            check(!Collision.rectsOverlap(parked, o.collisionShape),
+                  "\(level.id) parked bus clear of \(o.type)")
+        }
+        check(level.bounds.w >= 84 && level.bounds.h >= 44,
+              "\(level.id) yard scale")
+    }
+}
+
+do { // editor + codec by map type
+    let bus = Vehicles.byId("bus12")
+    var level = LevelCodec.newCustomLevel(mapType: .large)
+    check(level.mapType == .large && level.bounds.w == 100 && level.bounds.h == 64,
+          "large default map")
+    check(LevelCodec.validateDetailed(level: level, vehicle: bus).errors.isEmpty,
+          "large default validates")
+    check(LevelCodec.newCustomLevel().mapType == .car, "car default unchanged")
+    // Export/import round-trip keeps the family.
+    let data = try! LevelCodec.encodeExport(level)
+    let back = try! LevelCodec.decodeImported(data)
+    check(back.mapType == .large && back.bounds.w == 100, "large export round-trip")
+    // Old car file (no mapType) still imports as car.
+    let carData = try! LevelCodec.encodeExport(LevelCodec.newCustomLevel())
+    check(try! LevelCodec.decodeImported(carData).mapType == .car,
+          "car export round-trip")
+    // Bay row tool at bus scale.
+    var editor = EditorState(level: level)
+    let placed = editor.addBayRow(.perpendicular, at: Vec2(x: 50, y: 32))
+    check(placed?.count == 8, "large bay row 4 bays + 4 buses")
+    check(placed?.first?.w == 13 && placed?.first?.h == 3.5, "large bay size")
+    check(placed?.last?.w == 12.0, "large parked bus size")
+    var carEditor = EditorState(level: LevelCodec.newCustomLevel())
+    check(carEditor.addBayRow(.perpendicular, at: Vec2(x: 34, y: 22))?.count == 12,
+          "car bay row unchanged")
+    // Prop defaults by family.
+    check(LevelCodec.makeItem(type: "car", x: 0, y: 0, mapType: .large)?.w == 12.0,
+          "large parked vehicle default")
+    check(LevelCodec.makeItem(type: "container", x: 0, y: 0)?.w == 12.2,
+          "container default")
+    // Clone keeps family; map resize clamps to family limits.
+    let clone = LevelCodec.cloneForEditing(level)
+    check(clone.mapType == .large, "clone keeps large type")
+    editor.updateLevelProperties(mapWidth: 200, mapHeight: 200)
+    check(editor.level.bounds.w == 140 && editor.level.bounds.h == 100,
+          "large map clamp")
+    level = editor.level
+    check(level.mapType == .large, "editor keeps mapType")
 }
 
 print("passed: \(passed), failed: \(failed)")

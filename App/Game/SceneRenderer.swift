@@ -117,9 +117,17 @@ struct SceneCamera {
     var rotation: Double = 0
     var screenCentre: CGPoint
 
-    /// Web followZoom: clamp(min(W, H) / 21, 14, 42).
-    static func followPPM(size: CGSize) -> Double {
-        max(14, min(42, Double(min(size.width, size.height)) / 21))
+    /// Web followZoom: clamp(min(W, H) / 21, 14, 42). Large
+    /// vehicles pull the camera back: visible span grows with
+    /// length^0.65, so a 12 m bus still shows its tail swing and
+    /// the bay mouth (span ~40 m vs the car's 21 m).
+    static func followPPM(size: CGSize, vehicle: Vehicle? = nil) -> Double {
+        let base = Double(min(size.width, size.height)) / 21
+        guard let vehicle, vehicle.vehicleClass == .large else {
+            return max(14, min(42, base))
+        }
+        let span = 21 * pow(vehicle.length / 4.38, 0.65)
+        return max(7, min(42, Double(min(size.width, size.height)) / span))
     }
 }
 
@@ -248,7 +256,7 @@ enum SceneRenderer {
                 // ~0.66 at 8.5 m, ~0.84 at 10 m, ~0.95 at 11.5 m,
                 // pure black from 14 m out (sides/rear; the beams
                 // below reach further ahead). Many stops, no banding.
-                let radius = 14.0
+                let radius = max(14.0, v.length * 1.5)
                 w.fill(Path(ellipseIn: CGRect(x: car.x - radius, y: car.y - radius,
                                               width: radius * 2, height: radius * 2)),
                        with: .radialGradient(
@@ -305,7 +313,7 @@ enum SceneRenderer {
             // sides or rear — like real headlights. The falloff
             // gradient is tighter: remaining darkness ~0.32 at 8 m,
             // ~0.62 at 11 m, ~0.86 at 13.5 m, pure black past 16 m.
-            let beamRadius = falloff ? 16.0 : 11.5
+            let beamRadius = falloff ? max(16.0, v.length * 1.9) : max(11.5, v.length * 1.4)
             let beamStops: [Gradient.Stop] = falloff
                 ? [.init(color: .white.opacity(0.99), location: 0),
                    .init(color: .white.opacity(0.92), location: 0.25),
@@ -334,7 +342,7 @@ enum SceneRenderer {
             // reverse camera + sensors become the real tools).
             if s.reversing {
                 let apex = carPoint(-hl, 0)
-                let r = falloff ? 8.5 : 5.5
+                let r = falloff ? max(8.5, v.length) : max(5.5, v.length * 0.7)
                 let reverseStops: [Gradient.Stop] = falloff
                     ? [.init(color: .white.opacity(0.96), location: 0),
                        .init(color: .white.opacity(0.70), location: 0.40),
@@ -879,6 +887,78 @@ enum SceneRenderer {
             for p in pts.dropFirst() { arrow.addLine(to: CGPoint(x: p.0 * k, y: p.1 * k)) }
             arrow.closeSubpath()
             c.fill(arrow, with: .color(Theme.paint.opacity(0.75)))
+        case "container":
+            let c = localContext(ctx, o)
+            let color = Theme.color(hex: o.color) ?? Color(red: 0.08, green: 0.40, blue: 0.75)
+            c.fill(Path(roundedRect: rect.offsetBy(dx: 0.08, dy: 0.10), cornerRadius: 0.12),
+                   with: .color(.black.opacity(0.25)))
+            c.fill(Path(rect), with: .color(color))
+            // Corrugation ribs along the long axis.
+            var ribs = Path()
+            var x = -hw + 0.6
+            while x < hw - 0.3 {
+                ribs.move(to: CGPoint(x: x, y: -hh + 0.08))
+                ribs.addLine(to: CGPoint(x: x, y: hh - 0.08))
+                x += 0.61
+            }
+            c.stroke(ribs, with: .color(.black.opacity(0.22)), lineWidth: 0.09)
+            c.stroke(Path(rect.insetBy(dx: 0.06, dy: 0.06)),
+                     with: .color(.white.opacity(0.35)), lineWidth: 0.07)
+        case "platform":
+            let c = localContext(ctx, o)
+            c.fill(Path(rect), with: .color(Color(red: 0.55, green: 0.57, blue: 0.60)))
+            c.stroke(Path(rect.insetBy(dx: 0.08, dy: 0.08)),
+                     with: .color(.black.opacity(0.30)), lineWidth: 0.08)
+            // Yellow safety edge on the yard side (-y local).
+            c.fill(Path(CGRect(x: -hw, y: -hh, width: hw * 2, height: 0.28)),
+                   with: .color(Color(red: 0.96, green: 0.72, blue: 0.03)))
+            var joints = Path()
+            var jx = -hw + 4
+            while jx < hw {
+                joints.move(to: CGPoint(x: jx, y: -hh))
+                joints.addLine(to: CGPoint(x: jx, y: hh))
+                jx += 4
+            }
+            c.stroke(joints, with: .color(.black.opacity(0.18)), lineWidth: 0.06)
+        case "shutter":
+            let c = localContext(ctx, o)
+            c.fill(Path(rect), with: .color(Color(red: 0.69, green: 0.75, blue: 0.78)))
+            var slats = Path()
+            var sx = -hw + 0.4
+            while sx < hw {
+                slats.move(to: CGPoint(x: sx, y: -hh))
+                slats.addLine(to: CGPoint(x: sx, y: hh))
+                sx += 0.4
+            }
+            c.stroke(slats, with: .color(.black.opacity(0.25)), lineWidth: 0.05)
+        case "shelf":
+            let c = localContext(ctx, o)
+            let color = Theme.color(hex: o.color) ?? Color(red: 0.94, green: 0.42, blue: 0.0)
+            c.fill(Path(rect), with: .color(color.opacity(0.85)))
+            var uprights = Path()
+            var ux = -hw + 1.25
+            while ux < hw {
+                uprights.move(to: CGPoint(x: ux, y: -hh))
+                uprights.addLine(to: CGPoint(x: ux, y: hh))
+                ux += 2.5
+            }
+            c.stroke(uprights, with: .color(.black.opacity(0.35)), lineWidth: 0.12)
+            c.stroke(Path(rect), with: .color(.black.opacity(0.30)), lineWidth: 0.06)
+        case "tank":
+            let c = localContext(ctx, o)
+            let r = min(hw, hh)
+            c.fill(Path(ellipseIn: CGRect(x: -r + 0.1, y: -r + 0.12,
+                                          width: r * 2, height: r * 2)),
+                   with: .color(.black.opacity(0.25)))
+            c.fill(Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)),
+                   with: .color(Theme.color(hex: o.color)
+                       ?? Color(red: 0.93, green: 0.94, blue: 0.95)))
+            c.stroke(Path(ellipseIn: CGRect(x: -r * 0.72, y: -r * 0.72,
+                                            width: r * 1.44, height: r * 1.44)),
+                     with: .color(.black.opacity(0.20)), lineWidth: 0.08)
+            c.fill(Path(ellipseIn: CGRect(x: -r * 0.16, y: -r * 0.16,
+                                          width: r * 0.32, height: r * 0.32)),
+                   with: .color(Color(red: 0.55, green: 0.57, blue: 0.60)))
         default:
             break // "bound" and unknown types stay invisible
         }
@@ -1083,13 +1163,14 @@ enum SceneRenderer {
             let dir = side == 0 ? 1.0 : -1.0
             let cx = dir * (hl - 1.2)
             for i in 0..<3 {
-                guard let d = s.sensors[side * 3 + i], d < 1.5 else { continue }
+                let range = s.vehicle.vehicleClass == .large ? 2.5 : 1.5
+                guard let d = s.sensors[side * 3 + i], d < range else { continue }
                 var a0 = spans[i].0 * .pi / 180, a1 = spans[i].1 * .pi / 180
                 if dir < 0 { (a0, a1) = (.pi - a1, .pi - a0) }
                 let bars = SoundEngine.sensorLevel(d)
                 for bar in 0..<bars {
                     var arc = Path()
-                    arc.addArc(center: CGPoint(x: cx, y: 0), radius: CGFloat(1.55 + Double(bar) * 0.18),
+                    arc.addArc(center: CGPoint(x: cx, y: 0), radius: CGFloat((s.vehicle.vehicleClass == .large ? 2.0 : 1.55) + Double(bar) * 0.18),
                                startAngle: .radians(a0), endAngle: .radians(a1), clockwise: false)
                     var cc = c
                     cc.opacity = 0.85

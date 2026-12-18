@@ -6,10 +6,13 @@ import SwiftUI
 /// Tapping a card (or its select button) makes it the current vehicle.
 struct GarageView: View {
     @Bindable var appState: AppState
+    var vehicleClass: VehicleClass = .car
+    private var vehicles: [Vehicle] { Vehicles.all(in: vehicleClass) }
+    private var selectedId: String { appState.vehicle(for: vehicleClass).id }
     @State private var focusedId: String?
 
     var body: some View {
-        MenuScreen(titleKey: "menu.garage") {
+        MenuScreen(titleKey: vehicleClass == .large ? "menu.largeGarage" : "menu.garage") {
             GeometryReader { geo in
                 let landscape = geo.size.width > geo.size.height
                 // Card narrower than the screen with symmetric content
@@ -42,7 +45,7 @@ struct GarageView: View {
 
                     ScrollView(.horizontal) {
                         LazyHStack(spacing: 18) {
-                            ForEach(Vehicles.all, id: \.id) { vehicle in
+                            ForEach(vehicles, id: \.id) { vehicle in
                                 vehicleCard(vehicle, landscape: landscape)
                                     .frame(width: cardWidth, height: cardHeight)
                             }
@@ -61,14 +64,14 @@ struct GarageView: View {
                        alignment: .top)
             }
         }
-        .onAppear { focusedId = appState.selectedVehicleId }
+        .onAppear { focusedId = selectedId }
     }
 
     private var pageDots: some View {
         HStack(spacing: 6) {
-            ForEach(Vehicles.all, id: \.id) { vehicle in
+            ForEach(vehicles, id: \.id) { vehicle in
                 Circle()
-                    .fill(vehicle.id == (focusedId ?? appState.selectedVehicleId)
+                    .fill(vehicle.id == (focusedId ?? selectedId)
                           ? Theme.accent : Theme.paint.opacity(0.30))
                     .frame(width: 7, height: 7)
             }
@@ -78,7 +81,7 @@ struct GarageView: View {
 
     @ViewBuilder
     private func vehicleCard(_ vehicle: Vehicle, landscape: Bool) -> some View {
-        let selected = vehicle.id == appState.selectedVehicleId
+        let selected = vehicle.id == selectedId
         Group {
             if landscape {
                 HStack(spacing: 18) {
@@ -201,7 +204,7 @@ struct GarageView: View {
     }
 
     private func select(_ vehicle: Vehicle) {
-        appState.selectedVehicleId = vehicle.id
+        appState.selectVehicle(vehicle)
         focusedId = vehicle.id
         Haptics.shared.buttonTap()
     }

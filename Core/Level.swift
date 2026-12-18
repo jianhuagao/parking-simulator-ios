@@ -134,6 +134,9 @@ public struct Level: Codable, Equatable, Identifiable, Sendable {
     public var items: [LevelItem]
     public var background: String?
     public var custom: Bool
+    /// Map family: car levels and large-vehicle levels never mix.
+    /// Absent in old files = .car.
+    public var mapType: VehicleClass
     // Optional extras (built-in metadata / multi-stage / custom timestamps).
     public var difficulty: String?
     public var group: String?
@@ -151,19 +154,21 @@ public struct Level: Codable, Equatable, Identifiable, Sendable {
                 difficulty: String? = nil, group: String? = nil,
                 scenery: [SceneryItem]? = nil, stages: [[Target]]? = nil,
                 stageHints: [String]? = nil,
-                createdAt: String? = nil, updatedAt: String? = nil) {
+                createdAt: String? = nil, updatedAt: String? = nil,
+                mapType: VehicleClass = .car) {
         self.id = id; self.name = name; self.description = description; self.par = par
         self.bounds = bounds; self.start = start; self.target = target
         self.items = items; self.background = background; self.custom = custom
         self.difficulty = difficulty; self.group = group; self.scenery = scenery
         self.stages = stages; self.stageHints = stageHints
         self.createdAt = createdAt; self.updatedAt = updatedAt
+        self.mapType = mapType
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, description, par, bounds, start, target, items
         case background, bg, custom, difficulty, group, scenery, stages
-        case stageHints, createdAt, updatedAt
+        case stageHints, createdAt, updatedAt, mapType
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -185,6 +190,7 @@ public struct Level: Codable, Equatable, Identifiable, Sendable {
         stageHints = try c.decodeIfPresent([String].self, forKey: .stageHints)
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
         updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt)
+        mapType = try c.decodeIfPresent(VehicleClass.self, forKey: .mapType) ?? .car
     }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -205,6 +211,7 @@ public struct Level: Codable, Equatable, Identifiable, Sendable {
         try c.encodeIfPresent(stageHints, forKey: .stageHints)
         try c.encodeIfPresent(createdAt, forKey: .createdAt)
         try c.encodeIfPresent(updatedAt, forKey: .updatedAt)
+        try c.encode(mapType, forKey: .mapType)
     }
 }
 
@@ -219,7 +226,8 @@ public struct ItemDef: Equatable, Sendable {
 }
 
 public enum ItemDefs {
-    public static let types = ["car", "wall", "cone", "barrier", "tree", "hedge", "post", "curb", "island", "bay"]
+    public static let types = ["car", "wall", "cone", "barrier", "tree", "hedge", "post", "curb", "island", "bay",
+                               "container", "platform", "shutter", "shelf", "tank"]
     public static let all: [String: ItemDef] = [
         "car": ItemDef(label: "Parked car", w: 4.38, h: 1.83, color: "#1565c0", solid: true),
         "wall": ItemDef(label: "Wall", w: 4, h: 0.4, color: "#7a7d82", solid: true),
@@ -235,7 +243,31 @@ public enum ItemDefs {
         // parked car's heading, h = bay width. Not solid, never collides
         // or shows on sensors — pure ground paint.
         "bay": ItemDef(label: "Parking bay", w: 5, h: 2.6, color: "#f2efe6", solid: false),
+        // Large-vehicle yard props (solid, exact rects).
+        "container": ItemDef(label: "Container", w: 12.2, h: 2.44, color: "#1565c0", solid: true),
+        "platform": ItemDef(label: "Loading platform", w: 16, h: 3, color: "#8d9299", solid: true),
+        "shutter": ItemDef(label: "Shutter door", w: 5, h: 0.5, color: "#b0bec5", solid: true),
+        "shelf": ItemDef(label: "Warehouse shelf", w: 10, h: 1.2, color: "#ef6c00", solid: true),
+        "tank": ItemDef(label: "Storage tank", w: 4, h: 4, color: "#eceff1", solid: true),
     ]
+    /// Default placed size for a prop in a map family: a parked
+    /// vehicle / bay on a large map is bus-sized, not hatchback-sized.
+    public static func defaultSize(type: String, mapType: VehicleClass) -> (w: Double, h: Double)? {
+        guard let def = all[type] else { return nil }
+        if mapType == .large {
+            switch type {
+            case "car": return (12.0, 2.55)
+            case "bay": return (13.0, 3.5)
+            case "wall": return (10, 0.5)
+            case "barrier": return (3, 0.4)
+            case "hedge": return (6, 1.2)
+            case "curb": return (10, 0.3)
+            case "island": return (8, 3)
+            default: break
+            }
+        }
+        return (def.w, def.h)
+    }
     public static func isSolid(_ type: String) -> Bool { all[type]?.solid ?? false }
     /// Drivable obstacle types (web game.js DRIVABLE).
     public static func isDrivable(_ type: String) -> Bool { type == "curb" || type == "island" }

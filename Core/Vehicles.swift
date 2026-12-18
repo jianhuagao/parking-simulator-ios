@@ -1,5 +1,17 @@
 import Foundation
 
+/// Vehicle / map family. Cars and large vehicles are parallel
+/// systems: separate level sets, garages, custom libraries and
+/// records; a level's `mapType` uses the same enum.
+public enum VehicleClass: String, Codable, CaseIterable, Hashable, Sendable {
+    case car
+    case large
+    /// Reference vehicle used for editor validation / defaults.
+    public var referenceVehicleId: String {
+        self == .large ? "bus12" : Vehicles.defaultId
+    }
+}
+
 /// Selectable vehicle (web car.js VEHICLES, contract fields only).
 /// length/width/wheelbase are the reference cars' published dimensions
 /// (width without mirrors); spriteBodyFrac is the measured body width as a
@@ -18,16 +30,19 @@ public struct Vehicle: Identifiable, Codable, Equatable, Sendable {
     public var tireLen: Double
     public var tireWid: Double
     public var spriteBodyFrac: Double
+    public var vehicleClass: VehicleClass
 
     public init(id: String, label: String, ref: String, bodyType: String,
                 length: Double, width: Double, wheelbase: Double,
                 rearOverhang: Double, track: Double, maxSteerDeg: Double,
-                tireLen: Double, tireWid: Double, spriteBodyFrac: Double) {
+                tireLen: Double, tireWid: Double, spriteBodyFrac: Double,
+                vehicleClass: VehicleClass = .car) {
         self.id = id; self.label = label; self.ref = ref; self.bodyType = bodyType
         self.length = length; self.width = width; self.wheelbase = wheelbase
         self.rearOverhang = rearOverhang; self.track = track
         self.maxSteerDeg = maxSteerDeg; self.tireLen = tireLen; self.tireWid = tireWid
         self.spriteBodyFrac = spriteBodyFrac
+        self.vehicleClass = vehicleClass
     }
 
     public var maxSteer: Double { maxSteerDeg * Geometry.deg2rad }
@@ -44,12 +59,28 @@ public enum Vehicles {
         all.first { $0.id == id } ?? all[0]
     }
     public static func exists(_ id: String) -> Bool { all.contains { $0.id == id } }
+    public static func all(in vehicleClass: VehicleClass) -> [Vehicle] {
+        all.filter { $0.vehicleClass == vehicleClass }
+    }
+    public static let defaultLargeId = "bus12"
+    /// Selected vehicle for a class, falling back to that class's
+    /// default when the stored id belongs to the other class (the two
+    /// garages must never leak into each other).
+    public static func selected(id: String, in vehicleClass: VehicleClass) -> Vehicle {
+        if let v = all.first(where: { $0.id == id }), v.vehicleClass == vehicleClass {
+            return v
+        }
+        return byId(vehicleClass.referenceVehicleId)
+    }
 
     /// Nearest selectable vehicle by size (parked cars have no model; web
     /// render.js nearestVehicleId).
     public static func nearestId(length: Double, width: Double) -> String {
-        var best = all[0], bestScore = Double.infinity
-        for v in all {
+        // Size alone decides the family: anything bus/truck-sized
+        // matches a large sprite, never a stretched hatchback.
+        let pool = length >= 6.0 ? all(in: .large) : all(in: .car)
+        var best = pool[0], bestScore = Double.infinity
+        for v in pool {
             let score = abs(v.length - length) + abs(v.width - width)
             if score < bestScore { bestScore = score; best = v }
         }
@@ -66,6 +97,28 @@ public enum Dynamics {
     public static let accel = 3.2     // m/s²
     public static let brake = 9.0     // m/s² pressing the opposite pedal
     public static let coast = 2.8     // m/s² rolling deceleration
+
+    /// Per-class dynamics: a 12 m bus accelerates, brakes and winds
+    /// its steering on noticeably slower than a hatchback, and its
+    /// yard speeds are lower. Car values are the constants above.
+    public struct Profile: Sendable {
+        public var steerRate: Double
+        public var maxFwd: Double
+        public var maxRev: Double
+        public var accel: Double
+        public var brake: Double
+        public var coast: Double
+    }
+    public static func profile(for vehicle: Vehicle) -> Profile {
+        if vehicle.vehicleClass == .large {
+            return Profile(steerRate: 42 * Geometry.deg2rad,
+                           maxFwd: 4.0, maxRev: 2.4,
+                           accel: 1.5, brake: 4.5, coast: 1.6)
+        }
+        return Profile(steerRate: steerRate, maxFwd: maxFwd,
+                       maxRev: maxRev, accel: accel,
+                       brake: brake, coast: coast)
+    }
 }
 
 /// Kinematic bicycle model, rear-axle reference (web car.js).

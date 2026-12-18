@@ -74,6 +74,12 @@ public final class GameEngine {
     public static let stopSpeed = 0.05
     public static let sensorRange = 1.5
     public static let predictDist = 1.5
+    /// Large vehicles: sensors reach further (longer overhangs) and
+    /// the predicted tyre paths run longer, or the guide ends before
+    /// the tail has even started to swing.
+    public var sensorRange: Double { vehicle.vehicleClass == .large ? 2.5 : Self.sensorRange }
+    public var predictDist: Double { vehicle.vehicleClass == .large ? 4.5 : Self.predictDist }
+    public var dynamics: Dynamics.Profile { Dynamics.profile(for: vehicle) }
 
     public init(scenario: Scenario, vehicle: Vehicle) {
         self.scenario = scenario
@@ -93,7 +99,7 @@ public final class GameEngine {
 
     /// Body-centre path predicted 1.5 m in the last driven direction.
     public var predictedPath: [Vec2] {
-        let dist = lastDir >= 0 ? Self.predictDist : -Self.predictDist
+        let dist = lastDir >= 0 ? predictDist : -predictDist
         let n = max(1, Int((abs(dist) / 0.1).rounded()))
         return (0...n).map { i in
             let q = Kinematics.advance(pose, ds: dist * Double(i) / Double(n),
@@ -104,7 +110,7 @@ public final class GameEngine {
     /// Tyre paths ([FL,FR,RL,RR] per step) predicted 1.5 m forward/reverse.
     public func predictedWheelPaths(forward: Bool) -> [[Vec2]] {
         Kinematics.predictPath(pose, delta: steer,
-                               dist: forward ? Self.predictDist : -Self.predictDist,
+                               dist: forward ? predictDist : -predictDist,
                                vehicle: vehicle)
     }
 
@@ -134,7 +140,7 @@ public final class GameEngine {
         if input.steerDelta != 0 {
             steer += input.steerDelta
         } else if let target = input.steerTarget {
-            let maxDelta = Dynamics.steerRate * dt
+            let maxDelta = dynamics.steerRate * dt
             steer += max(-maxDelta, min(maxDelta, target - steer))
         } else {
             let d = Dynamics.autoCenterPerMetre * abs(speed) * dt
@@ -150,20 +156,20 @@ public final class GameEngine {
         let rev = brakePedal > 0 && throttle == 0
         if fwd {
             if speed < -0.01 {
-                speed = min(0, speed + Dynamics.brake * throttle * dt)
+                speed = min(0, speed + dynamics.brake * throttle * dt)
                 braking = true
             } else {
-                speed = min(Dynamics.maxFwd, speed + Dynamics.accel * throttle * dt)
+                speed = min(dynamics.maxFwd, speed + dynamics.accel * throttle * dt)
             }
         } else if rev {
             if speed > 0.01 {
-                speed = max(0, speed - Dynamics.brake * brakePedal * dt)
+                speed = max(0, speed - dynamics.brake * brakePedal * dt)
                 braking = true
             } else {
-                speed = max(-Dynamics.maxRev, speed - Dynamics.accel * brakePedal * dt)
+                speed = max(-dynamics.maxRev, speed - dynamics.accel * brakePedal * dt)
             }
         } else {
-            let d = Dynamics.coast * dt
+            let d = dynamics.coast * dt
             speed = abs(speed) <= d ? 0 : speed - (speed > 0 ? d : -d)
         }
         if speed != 0 { lastDir = speed > 0 ? 1 : -1 }
@@ -273,7 +279,7 @@ public final class GameEngine {
         let body = CarBody.rect(pose: pose, vehicle: vehicle)
         var bestIndex = -1, bestOk = false
         for (i, spec) in stageTargets.enumerated() {
-            guard targetInside(body: body, theta: pose.theta, spec: spec) else { continue }
+            guard targetInside(body: body, theta: pose.theta, spec: spec, vehicleLength: vehicle.length) else { continue }
             let tol = spec.tol * Geometry.deg2rad
             let headingOk = spec.headings.contains {
                 abs(Geometry.wrapAngle(pose.theta - $0)) <= tol
@@ -313,7 +319,7 @@ public final class GameEngine {
     /// Is the car currently inside any current-stage target (any heading)?
     public var isInTarget: Bool {
         let body = CarBody.rect(pose: pose, vehicle: vehicle)
-        if stageTargets.contains(where: { targetInside(body: body, theta: pose.theta, spec: $0) }) {
+        if stageTargets.contains(where: { targetInside(body: body, theta: pose.theta, spec: $0, vehicleLength: vehicle.length) }) {
             return true
         }
         return vehicle.id == "lil6" && stageTargets.contains { touchesTargetFrame($0) }
@@ -419,10 +425,10 @@ public final class GameEngine {
                 for o in near {
                     best = min(best, Collision.rayShape(
                         ox: ox, oy: oy, dx: dx, dy: dy,
-                        o.collisionShape, maxT: Self.sensorRange))
+                        o.collisionShape, maxT: sensorRange))
                 }
             }
-            return best < Self.sensorRange ? best : nil
+            return best < sensorRange ? best : nil
         }
         let r = sensorRays()
         return r.front.map(zone) + r.rear.map(zone)

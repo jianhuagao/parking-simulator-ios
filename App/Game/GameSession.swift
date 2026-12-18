@@ -52,6 +52,9 @@ final class GameSession {
     /// Near-view magnification: a bit over double, so the car reads
     /// large without losing the bay mouth from the frame.
     static let nearViewZoom = 2.4
+    /// Large vehicles are already pulled back; a gentler near zoom
+    /// keeps the tail and bay mouth in frame.
+    var nearZoom: Double { vehicle.vehicleClass == .large ? 1.7 : Self.nearViewZoom }
     /// Reverse-camera window visibility (0...1), eased in tick toward
     /// reversing && setting on, so the window slides/fades instead of
     /// popping when the brake-reverse pedal is pressed or released.
@@ -88,23 +91,26 @@ final class GameSession {
     init(level: Level, source: LevelSource, appState: AppState) {
         self.level = level
         self.source = source
-        self.vehicle = appState.vehicle
+        // Vehicle resolves by the level's family: a large map always
+        // drives the selected large vehicle, never the car selection.
+        let vehicle = appState.vehicle(for: level.mapType)
+        self.vehicle = vehicle
         self.appState = appState
-        let scenario = ScenarioBuilder.build(level, vehicle: appState.vehicle)
+        let scenario = ScenarioBuilder.build(level, vehicle: vehicle)
         self.scenario = scenario
-        self.engine = GameEngine(scenario: scenario, vehicle: appState.vehicle)
+        self.engine = GameEngine(scenario: scenario, vehicle: vehicle)
         if source == .exam {
             // Same generator + vehicle as AppState.startExam, so the
             // judge geometry matches the rendered course exactly
             // (ground labels live only in the level scenery).
             examJudge = ExamJudge(course: ExamCourse.generate(
-                vehicle: appState.vehicle))
+                vehicle: vehicle))
             examTimeRemaining = examJudge?.timeRemaining
         }
         self.cameraRotation = -engine.pose.theta - .pi / 2
         // Start at the target zoom: entering a level is not a transition.
         self.cameraZoom = appState.nearViewEnabled
-            && appState.cameraMode == .follow ? Self.nearViewZoom : 1
+            && appState.cameraMode == .follow ? nearZoom : 1
     }
 
     /// Jump the follow camera straight to nose-up (start / restart /
@@ -270,7 +276,7 @@ final class GameSession {
         // moving so views observing it are not invalidated at rest.
         let zoomTarget = (appState?.nearViewEnabled == true
                           && appState?.cameraMode == .follow)
-            ? Self.nearViewZoom : 1.0
+            ? nearZoom : 1.0
         if cameraZoom != zoomTarget {
             cameraZoom += (zoomTarget - cameraZoom) * min(1, dt * 5)
             if abs(zoomTarget - cameraZoom) < 0.002 { cameraZoom = zoomTarget }
@@ -413,7 +419,8 @@ final class GameSession {
     }
 
     private func updateAudio(sensorsEnabled: Bool) {
-        let maxSpeed = engine.speed >= 0 ? Dynamics.maxFwd : Dynamics.maxRev
+        let dyn = Dynamics.profile(for: vehicle)
+        let maxSpeed = engine.speed >= 0 ? dyn.maxFwd : dyn.maxRev
         var distance = Double.infinity
         if sensorsEnabled, engine.sensors.count >= 6 {
             let front = engine.sensors[0..<3].compactMap { $0 }.min() ?? .infinity
@@ -426,6 +433,7 @@ final class GameSession {
         SoundEngine.shared.update(
             speedFrac: min(1, abs(engine.speed) / maxSpeed),
             throttle: (gasHeld || brakeHeld) && !braking ? 1 : 0,
-            sensorDistance: distance)
+            sensorDistance: distance,
+            pitchScale: vehicle.vehicleClass == .large ? 0.62 : 1.0)
     }
 }

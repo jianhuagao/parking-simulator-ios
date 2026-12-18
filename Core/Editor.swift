@@ -230,7 +230,8 @@ public struct EditorState: Equatable, Sendable {
         guard level.items.count < LevelCodec.maxItems,
               let item = LevelCodec.makeItem(
                 type: type, x: snapped(point.x), y: snapped(point.y),
-                angleDeg: snappedAngle(angle) * Geometry.rad2deg)
+                angleDeg: snappedAngle(angle) * Geometry.rad2deg,
+                mapType: level.mapType)
         else { return nil }
         mutate { $0.items.append(item) }
         selection = .item(item.id)
@@ -248,6 +249,10 @@ public struct EditorState: Equatable, Sendable {
     }
 
     public static let bayRowCount = 6
+    /// Large bays are 13 m deep; four across is already a 14 m row.
+    public static func bayRowCount(mapType: VehicleClass) -> Int {
+        mapType == .large ? 4 : bayRowCount
+    }
     static let bayCarColors = ["#1565c0", "#c62828", "#eceff1",
                                "#37474f", "#2e7d32", "#6a1b9a"]
 
@@ -261,16 +266,25 @@ public struct EditorState: Equatable, Sendable {
     /// placed items (bays first, then cars), or nil at the item limit.
     @discardableResult
     public mutating func addBayRow(_ kind: BayRowKind, at point: Vec2) -> [LevelItem]? {
-        guard level.items.count + 2 * Self.bayRowCount <= LevelCodec.maxItems
+        let count = Self.bayRowCount(mapType: level.mapType)
+        guard level.items.count + 2 * count <= LevelCodec.maxItems
         else { return nil }
         // Bay depth (along car heading) × width, and centre-to-centre
-        // spacing along the row.
+        // spacing along the row. Large: 13×3.5 m perpendicular bays,
+        // 14×3.2 m parallel bays (bus/truck scale).
         let depth: Double, width: Double, spacing: Double
-        switch kind {
-        case .perpendicular: depth = 5; width = 2.6; spacing = 2.6
-        case .parallel: depth = 6; width = 2.4; spacing = 6
+        if level.mapType == .large {
+            switch kind {
+            case .perpendicular: depth = 13; width = 3.5; spacing = 3.5
+            case .parallel: depth = 14; width = 3.2; spacing = 14
+            }
+        } else {
+            switch kind {
+            case .perpendicular: depth = 5; width = 2.6; spacing = 2.6
+            case .parallel: depth = 6; width = 2.4; spacing = 6
+            }
         }
-        let rowSpan = spacing * Double(Self.bayRowCount)
+        let rowSpan = spacing * Double(count)
         let groupW = kind == .perpendicular ? rowSpan : width
         let groupH = kind == .perpendicular ? depth : rowSpan
         let b = level.bounds
@@ -283,8 +297,8 @@ public struct EditorState: Equatable, Sendable {
             y: clampedCentre(snapped(point.y),
                              lo: b.y + groupH / 2, hi: b.y + b.h - groupH / 2))
         var placed: [LevelItem] = []
-        for i in 0..<Self.bayRowCount {
-            let offset = (Double(i) - Double(Self.bayRowCount - 1) / 2) * spacing
+        for i in 0..<count {
+            let offset = (Double(i) - Double(count - 1) / 2) * spacing
             let pos = kind == .perpendicular
                 ? Vec2(x: centre.x + offset, y: centre.y)
                 : Vec2(x: centre.x, y: centre.y + offset)
@@ -294,11 +308,12 @@ public struct EditorState: Equatable, Sendable {
                 w: depth, h: width) else { return nil }
             placed.append(bay)
         }
-        for i in 0..<Self.bayRowCount {
+        for i in 0..<count {
             let bay = placed[i]
             guard let car = LevelCodec.makeItem(
                 type: "car", x: bay.x, y: bay.y, angleDeg: -90,
-                color: Self.bayCarColors[i % Self.bayCarColors.count])
+                color: Self.bayCarColors[i % Self.bayCarColors.count],
+                mapType: level.mapType)
             else { return nil }
             placed.append(car)
         }
@@ -306,7 +321,7 @@ public struct EditorState: Equatable, Sendable {
         mutate { $0.items.append(contentsOf: items) }
         // Select the first car so the inspector opens on something the
         // user can immediately adjust or delete.
-        selection = .item(items[Self.bayRowCount].id)
+        selection = .item(items[count].id)
         return items
     }
 
@@ -423,8 +438,8 @@ public struct EditorState: Equatable, Sendable {
                 change(&level.items[i])
                 level.items[i].x = Self.round3(level.items[i].x)
                 level.items[i].y = Self.round3(level.items[i].y)
-                level.items[i].w = Self.clamp(level.items[i].w, 0.1, 40)
-                level.items[i].h = Self.clamp(level.items[i].h, 0.1, 40)
+                level.items[i].w = Self.clamp(level.items[i].w, 0.1, 60)
+                level.items[i].h = Self.clamp(level.items[i].h, 0.1, 60)
                 level.items[i].angle = LevelCodec.normalizeAngleDeg(
                     level.items[i].angle * Geometry.rad2deg) * Geometry.deg2rad
             }
@@ -448,8 +463,9 @@ public struct EditorState: Equatable, Sendable {
             change(&level.target)
             level.target.x = Self.round3(level.target.x)
             level.target.y = Self.round3(level.target.y)
-            level.target.w = Self.clamp(level.target.w, 1, 15)
-            level.target.h = Self.clamp(level.target.h, 1, 15)
+            let tMax = LevelCodec.targetMax(level.mapType)
+            level.target.w = Self.clamp(level.target.w, 1, tMax)
+            level.target.h = Self.clamp(level.target.h, 1, tMax)
             level.target.angle = LevelCodec.normalizeAngleDeg(
                 level.target.angle * Geometry.rad2deg) * Geometry.deg2rad
             let heading = LevelCodec.normalizeAngleDeg(
@@ -481,13 +497,14 @@ public struct EditorState: Equatable, Sendable {
             }
             if let description { level.description = String(description.prefix(300)) }
             if let par { level.par = min(20, max(0, par)) }
+            let limits = LevelCodec.mapLimits(level.mapType)
             if let mapWidth {
                 level.bounds.x = 0
-                level.bounds.w = Self.clamp(mapWidth, 12, 80)
+                level.bounds.w = Self.clamp(mapWidth, limits.minW, limits.maxW)
             }
             if let mapHeight {
                 level.bounds.y = 0
-                level.bounds.h = Self.clamp(mapHeight, 10, 60)
+                level.bounds.h = Self.clamp(mapHeight, limits.minH, limits.maxH)
             }
             if let background, LevelCodec.isColor(background) {
                 level.background = background.lowercased()
@@ -558,8 +575,9 @@ extension LevelCodec {
         var target = source.stages?.first?.first ?? source.target
         target.x = round3(target.x + dx)
         target.y = round3(target.y + dy)
-        target.w = min(15, max(1, target.w))
-        target.h = min(15, max(1, target.h))
+        let tMax = LevelCodec.targetMax(source.mapType)
+        target.w = min(tMax, max(1, target.w))
+        target.h = min(tMax, max(1, target.h))
         let headingDeg = normalizeAngleDeg(
             (target.headings.first ?? target.angle) * Geometry.rad2deg)
         target.headings = [headingDeg * Geometry.deg2rad]
@@ -577,8 +595,12 @@ extension LevelCodec {
             description: String(source.description.prefix(300)),
             par: min(20, max(0, source.par)),
             bounds: Bounds(x: 0, y: 0,
-                           w: min(80, max(12, round3(source.bounds.w))),
-                           h: min(60, max(10, round3(source.bounds.h)))),
+                           w: min(LevelCodec.mapLimits(source.mapType).maxW,
+                                  max(LevelCodec.mapLimits(source.mapType).minW,
+                                      round3(source.bounds.w))),
+                           h: min(LevelCodec.mapLimits(source.mapType).maxH,
+                                  max(LevelCodec.mapLimits(source.mapType).minH,
+                                      round3(source.bounds.h)))),
             start: StartPose(x: round3(source.start.x + dx),
                              y: round3(source.start.y + dy),
                              angle: source.start.angle),
@@ -587,6 +609,6 @@ extension LevelCodec {
             background: source.background ?? "#474b52",
             custom: true,
             difficulty: "Custom", group: "custom",
-            createdAt: now, updatedAt: now)
+            createdAt: now, updatedAt: now, mapType: source.mapType)
     }
 }
