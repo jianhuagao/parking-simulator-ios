@@ -194,19 +194,21 @@ final class AppState {
         // large world, and a stored car selection (the old home
         // default) wins when both exist. Legacy keys are removed
         // after migrating so only one key remains.
+        let migratedVehicleId: String
         if let unified = d.string(forKey: Keys.selectedVehicle),
            Vehicles.exists(unified) {
-            selectedVehicleId = unified
+            migratedVehicleId = unified
         } else if let legacyCar = d.string(forKey: Keys.vehicle),
                   Vehicles.exists(legacyCar) {
-            selectedVehicleId = legacyCar
+            migratedVehicleId = legacyCar
         } else if let legacyLarge = d.string(forKey: Keys.largeVehicle),
                   Vehicles.exists(legacyLarge) {
-            selectedVehicleId = legacyLarge
+            migratedVehicleId = legacyLarge
         } else {
-            selectedVehicleId = Vehicles.defaultId
+            migratedVehicleId = Vehicles.defaultId
         }
-        d.set(selectedVehicleId, forKey: Keys.selectedVehicle)
+        selectedVehicleId = migratedVehicleId
+        d.set(migratedVehicleId, forKey: Keys.selectedVehicle)
         d.removeObject(forKey: Keys.vehicle)
         d.removeObject(forKey: Keys.largeVehicle)
         steeringMode = SteeringMode(rawValue: d.string(forKey: Keys.steering) ?? "") ?? .wheel
