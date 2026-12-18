@@ -117,6 +117,13 @@ final class AppState {
     var reverseCameraEnabled: Bool {
         didSet { defaults.set(reverseCameraEnabled, forKey: Keys.reverseCamera) }
     }
+    /// Side mirrors: left/right rear-view mirror windows at the screen
+    /// edges, toggled from the in-game top-left button cluster (same
+    /// state as the settings switch). On by default so the feature is
+    /// visible immediately; one tap hides it and the choice persists.
+    var sideMirrorsEnabled: Bool {
+        didSet { defaults.set(sideMirrorsEnabled, forKey: Keys.sideMirrors) }
+    }
 
     // Catalogues
     private(set) var builtinLevels: [Level] = []
@@ -156,6 +163,7 @@ final class AppState {
         static let nearView = "parksim.nearView"
         static let nightMode = "parksim.nightMode"
         static let reverseCamera = "parksim.reverseCamera"
+        static let sideMirrors = "parksim.sideMirrors"
         static let records = "parksim.records.v1"
         static let randomClears = "parksim.randomClears"
         static let examBest = "parksim.examBestScore"
@@ -187,6 +195,7 @@ final class AppState {
         nearViewEnabled = d.object(forKey: Keys.nearView) as? Bool ?? false
         nightModeEnabled = d.object(forKey: Keys.nightMode) as? Bool ?? false
         reverseCameraEnabled = d.object(forKey: Keys.reverseCamera) as? Bool ?? true
+        sideMirrorsEnabled = d.object(forKey: Keys.sideMirrors) as? Bool ?? true
         randomClears = d.integer(forKey: Keys.randomClears)
         examBestScore = d.integer(forKey: Keys.examBest)
         loadCatalogs()

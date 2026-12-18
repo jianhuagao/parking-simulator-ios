@@ -4,8 +4,10 @@ import SwiftUI
 // top of the screen while reversing. The picture is a perspective
 // projection of the same SceneSnapshot the top-down renderer uses —
 // ground paint, bays, targets and obstacles behind the car are mapped
-// through a virtual camera at the rear bumper (height 1.22 m, pitched
-// down 28 degrees, mirrored like a real rear camera so the car's left
+// through a virtual camera just inside the rear bumper (height
+// 1.22 m, 0.35 m ahead of the bumper face, pitched down 42 degrees,
+// ~78 degree horizontal FOV, mirrored like a real rear camera so the
+// car's left
 // stays on the left of the screen). Obstacles are extruded to a
 // per-type height with shaded side faces, so distance and position
 // read at a glance. Dynamic guide lines follow the rear corners'
@@ -16,6 +18,14 @@ import SwiftUI
 // NearSteeringWheelIndicator), so per-frame redraws stay out of the
 // HUD. It never takes touches, and GameView places it under the HUD
 // in the ZStack, so the expanded top panel always draws over it.
+//
+// The same perspective renderer also drives the left/right side
+// mirrors (SideMirrorsView below): the virtual camera is a parameter
+// (position in the car frame, height, yaw, pitch, focal length), so
+// the reverse camera keeps its calibrated setup while each mirror
+// gets a camera at the real mirror position looking rearward and
+// slightly outward, mirrored like real glass, with the car's own
+// flank as the side-distance reference and no guide lines.
 
 struct ReverseCameraView: View {
     var session: GameSession
@@ -107,12 +117,142 @@ struct ReverseCameraView: View {
     }
 }
 
+// MARK: - Side mirrors
+
+/// Left/right rear-view mirror windows pinned to the screen edges.
+/// Portrait sits mid-edge (below the reverse-camera window and the
+/// exam bar, above the driving controls); landscape sits on both
+/// sides clear of the centred reverse camera. Leaf view like
+/// ReverseCameraView; never takes touches.
+struct SideMirrorsView: View {
+    var session: GameSession
+    var appState: AppState
+    var landscape: Bool
+    var size: CGSize
+    var insets: EdgeInsets
+
+    var body: some View {
+        _ = session.frame // redraw every tick: car moves
+        return ZStack {
+            if appState.sideMirrorsEnabled, !session.paused, !session.finished {
+                mirror(side: -1)
+                    .position(x: insets.leading + margin + mirrorSize.width / 2,
+                              y: centreY)
+                    .transition(.opacity.combined(with: .move(edge: .leading)))
+                mirror(side: 1)
+                    .position(x: size.width - insets.trailing - margin
+                                  - mirrorSize.width / 2,
+                              y: centreY)
+                    .transition(.opacity.combined(with: .move(edge: .trailing)))
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var margin: CGFloat { landscape ? 14 : 10 }
+    private var centreY: CGFloat {
+        size.height * (landscape ? 0.44 : 0.40)
+    }
+    private var mirrorSize: CGSize {
+        let width = landscape ? min(150, size.width * 0.185)
+                              : min(112, size.width * 0.29)
+        return CGSize(width: width, height: width * 0.72)
+    }
+
+    private func mirror(side: Double) -> some View {
+        var snapshot = session.snapshot(sensorsEnabled: appState.sensorsEnabled)
+        snapshot.night = appState.nightModeEnabled
+        let camera = ReverseCameraRenderer.VirtualCamera.mirror(
+            side: side, vehicle: snapshot.vehicle)
+        return Canvas { context, canvasSize in
+            ReverseCameraRenderer.draw(context: context, size: canvasSize,
+                                       snapshot: snapshot, camera: camera)
+        }
+        .frame(width: mirrorSize.width, height: mirrorSize.height)
+        .background(Color.black)
+        .clipShape(RoundedRectangle(cornerRadius: 13))
+        .padding(5)
+        .background(
+            // Mirror housing: dark shell with a soft top sheen.
+            LinearGradient(colors: [Color(red: 0.16, green: 0.17, blue: 0.19),
+                                    Color(red: 0.05, green: 0.05, blue: 0.06)],
+                           startPoint: .top, endPoint: .bottom),
+            in: RoundedRectangle(cornerRadius: 17))
+        .overlay {
+            RoundedRectangle(cornerRadius: 17)
+                .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 13)
+                .strokeBorder(Color.black.opacity(0.6), lineWidth: 1)
+                .padding(5)
+        }
+        .shadow(color: .black.opacity(0.35), radius: 10, y: 5)
+    }
+}
+
 // MARK: - Perspective renderer
 
 enum ReverseCameraRenderer {
-    private static let cameraHeight = 1.22 // metres above ground
-    private static let pitch = 28.0 * Double.pi / 180 // down from horizontal
-    private static let minDepth = 0.35 // near clip plane (camera space)
+    /// A virtual camera in the car frame. Coordinates follow the
+    /// renderer: `l` lateral (car's right +), `d` metres behind the
+    /// rear bumper face (so the car body spans d = -length...0).
+    /// `yaw` rotates the look direction from straight rearward
+    /// toward the car's right; screen x keeps the mirrored
+    /// convention (car's right stays screen-right for the reverse
+    /// camera, own flank on the inner edge for the mirrors).
+    struct VirtualCamera {
+        var camL: Double
+        var camD: Double
+        var height: Double
+        var yaw: Double // radians from rearward, + toward car right
+        var pitch: Double // radians down from horizontal
+        var focalScale: Double // focal length as a multiple of width
+        var cyFraction: Double
+        var minDepth: Double
+        var kind: Kind
+
+        enum Kind {
+            case reverse
+            case mirror(side: Double) // -1 left, +1 right
+        }
+
+        /// Calibrated reverse camera: just inside the bumper face
+        /// (like a real camera above the plate, bumper protruding
+        /// behind it), height 1.22 m, pitch 42°, focal 0.62*width
+        /// (~78° horizontal FOV). The bottom edge of the picture is
+        /// ground ~0.14 m behind the bumper, the bumper's own top
+        /// edge crosses at ~84% of the height, and the 3.1 m guide
+        /// bar still lands near the top — visual contact is contact.
+        static let reverse = VirtualCamera(
+            camL: 0, camD: -0.35, height: 1.22, yaw: 0,
+            pitch: 42.0 * Double.pi / 180, focalScale: 0.62,
+            cyFraction: 0.47, minDepth: 0.10, kind: .reverse)
+
+        /// Side mirror at the real mirror position: just outside the
+        /// body at A-pillar height (~1.12 m), slightly behind the
+        /// front axle, looking rearward and 16° outward, pitched
+        /// down 24° so the rear wheel and the bay lines beside it
+        /// sit mid-picture. Focal 0.85*width (~61° horizontal FOV,
+        /// close to a real mirror's field).
+        static func mirror(side: Double, vehicle: Vehicle) -> VirtualCamera {
+            let frontAxleAhead = vehicle.wheelbase - vehicle.centerOffset
+            let mirrorAhead = frontAxleAhead - 0.55 // behind front axle
+            return VirtualCamera(
+                camL: side * (vehicle.width / 2 + 0.17),
+                camD: -(vehicle.length / 2 + mirrorAhead),
+                height: 1.12,
+                yaw: side * 16.0 * Double.pi / 180,
+                pitch: 24.0 * Double.pi / 180, focalScale: 0.85,
+                cyFraction: 0.50, minDepth: 0.10,
+                kind: .mirror(side: side))
+        }
+
+        var isReverse: Bool {
+            if case .reverse = kind { return true }
+            return false
+        }
+    }
 
     /// Camera-space point: x lateral (car's right +), y up, z depth.
     private struct CamPoint {
@@ -140,29 +280,47 @@ enum ReverseCameraRenderer {
 
     static func draw(context: GraphicsContext, size: CGSize,
                      snapshot s: SceneSnapshot) {
+        draw(context: context, size: size, snapshot: s, camera: .reverse)
+    }
+
+    static func draw(context: GraphicsContext, size: CGSize,
+                     snapshot s: SceneSnapshot, camera: VirtualCamera) {
         let width = Double(size.width), height = Double(size.height)
         guard width > 40, height > 40 else { return }
-        let focal = width * 0.44
-        let cx = width / 2, cy = height * 0.47
-        let cosP = cos(pitch), sinP = sin(pitch)
+        let focal = width * camera.focalScale
+        let cx = width / 2, cy = height * camera.cyFraction
+        let cosP = cos(camera.pitch), sinP = sin(camera.pitch)
+        let cosY = cos(camera.yaw), sinY = sin(camera.yaw)
+        let minDepth = camera.minDepth
 
-        // Car frame: heading u, car's right r, camera at the rear bumper.
+        // Car frame: heading u, car's right r; (l, d) is measured
+        // from the rear bumper centre, d behind the bumper face.
         let theta = s.carAngle
         let ux = cos(theta), uy = sin(theta)
         let rx = -uy, ry = ux
-        let camX = s.carCentre.x - ux * s.vehicle.length / 2
-        let camY = s.carCentre.y - uy * s.vehicle.length / 2
+        let bumperX = s.carCentre.x - ux * s.vehicle.length / 2
+        let bumperY = s.carCentre.y - uy * s.vehicle.length / 2
+        // Camera world position (for world-fixed ground detail).
+        let camX = bumperX + rx * camera.camL - ux * camera.camD
+        let camY = bumperY + ry * camera.camL - uy * camera.camD
 
         /// World point -> (lateral, metres behind bumper).
         func carFrame(_ p: Vec2) -> (l: Double, d: Double) {
-            let dx = p.x - camX, dy = p.y - camY
+            let dx = p.x - bumperX, dy = p.y - bumperY
             return (dx * rx + dy * ry, -(dx * ux + dy * uy))
         }
-        /// (lateral, behind, height) -> camera space.
+        /// (lateral, behind bumper) -> (screen lateral, horizontal
+        /// depth) relative to the camera, yaw applied.
+        func depthLat(_ l: Double, _ d: Double) -> (lat: Double, depth: Double) {
+            let dl = l - camera.camL, dd = d - camera.camD
+            return (dl * cosY - dd * sinY, dl * sinY + dd * cosY)
+        }
+        /// (lateral, behind bumper, height) -> camera space.
         func cam(_ l: Double, _ d: Double, _ z: Double) -> CamPoint {
-            CamPoint(x: l,
-                     y: d * sinP + (z - cameraHeight) * cosP,
-                     z: d * cosP + (cameraHeight - z) * sinP)
+            let (lat, depth) = depthLat(l, d)
+            return CamPoint(x: lat,
+                            y: depth * sinP + (z - camera.height) * cosP,
+                            z: depth * cosP + (camera.height - z) * sinP)
         }
         /// Clip a camera-space polygon to the near plane, then project.
         func project(_ points: [CamPoint]) -> [CGPoint] {
@@ -226,7 +384,7 @@ enum ReverseCameraRenderer {
                         startPoint: .zero,
                         endPoint: CGPoint(x: 0, y: size.height)))
         // Darker backdrop above the horizon line.
-        let horizonY = cy - focal * tan(pitch)
+        let horizonY = cy - focal * tan(camera.pitch)
         if horizonY > 0 {
             context.fill(Path(CGRect(x: 0, y: 0, width: size.width,
                                      height: CGFloat(horizonY + 1))),
@@ -238,7 +396,9 @@ enum ReverseCameraRenderer {
                     (b.x + b.w, b.y + b.h), (b.x, b.y + b.h)]
                     .map { carFrame(Vec2(x: $0.0, y: $0.1)) },
                    asphalt.color(0.95))
-        // Reverse-lamp pool of light on the ground behind the car.
+        // Reverse-lamp pool of light on the ground behind the car
+        // (reverse camera only; mirrors get no lamp pool).
+        if camera.isReverse {
         let poolCentre = CGPoint(x: cx, y: height * 1.02)
         context.fill(Path(ellipseIn: CGRect(x: cx - width * 0.55,
                                             y: height * 0.18,
@@ -251,6 +411,7 @@ enum ReverseCameraRenderer {
                             .init(color: .white.opacity(0), location: 1)]),
                         center: poolCentre, startRadius: 0,
                         endRadius: CGFloat(width * 0.55)))
+        }
         // World-fixed aggregate speckle: gives the ground motion parallax.
         let step = 0.55
         var speckles = Path()
@@ -262,10 +423,11 @@ enum ReverseCameraRenderer {
                 if h > 0.4 {
                     let point = carFrame(Vec2(x: gx + h * step * 0.6,
                                               y: gy + (1 - h) * step * 0.6))
-                    if point.d > 0.25, point.d < 10, abs(point.l) < 8 {
+                    let rel = depthLat(point.l, point.d)
+                    if rel.depth > 0.25, rel.depth < 10, abs(rel.lat) < 8 {
                         let depth = cam(point.l, point.d, 0).z
                         let r = max(0.6, 1.5 / depth * width / 340)
-                        let sx = cx + focal * point.l / depth
+                        let sx = cx + focal * rel.lat / depth
                         let sy = cy - focal * cam(point.l, point.d, 0).y / depth
                         speckles.addEllipse(in: CGRect(x: sx - r, y: sy - r * 0.6,
                                                        width: r * 2, height: r * 1.2))
@@ -286,10 +448,11 @@ enum ReverseCameraRenderer {
                 if h > 0.55 {
                     let point = carFrame(Vec2(x: gx + (1 - h) * step * 0.6,
                                               y: gy + h * step * 0.6))
-                    if point.d > 0.25, point.d < 10, abs(point.l) < 8 {
+                    let rel = depthLat(point.l, point.d)
+                    if rel.depth > 0.25, rel.depth < 10, abs(rel.lat) < 8 {
                         let depth = cam(point.l, point.d, 0).z
                         let r = max(0.6, 1.5 / depth * width / 340)
-                        let sx = cx + focal * point.l / depth
+                        let sx = cx + focal * rel.lat / depth
                         let sy = cy - focal * cam(point.l, point.d, 0).y / depth
                         darkSpeckles.addEllipse(
                             in: CGRect(x: sx - r, y: sy - r * 0.6,
@@ -325,7 +488,8 @@ enum ReverseCameraRenderer {
             // Cheap cull: scenery centred far behind/ahead never shows.
             if let ix = item.x, let iy = item.y {
                 let c = carFrame(Vec2(x: ix, y: iy))
-                if c.d < -8 || c.d > 14 || abs(c.l) > 13 { continue }
+                let rel = depthLat(c.l, c.d)
+                if rel.depth < -8 || rel.depth > 14 || abs(rel.lat) > 13 { continue }
             }
             switch item.type {
             case "rect":
@@ -369,7 +533,8 @@ enum ReverseCameraRenderer {
         for bay in s.scenario.bays {
             let corners = footprint(bay)
             let centre = carFrame(Vec2(x: bay.x, y: bay.y))
-            guard centre.d > -6, centre.d < 13, abs(centre.l) < 11 else { continue }
+            let rel = depthLat(centre.l, centre.d)
+            guard rel.depth > -6, rel.depth < 13, abs(rel.lat) < 11 else { continue }
             let color = (RGB.hex(bay.color)
                          ?? RGB(r: 0.95, g: 0.94, b: 0.90)).color(0.85)
             groundLine(corners[0], corners[3], width: 0.12, color)
@@ -397,59 +562,115 @@ enum ReverseCameraRenderer {
 
         // MARK: Obstacles (extruded, far to near)
 
-        var drawList: [(obstacle: Obstacle, l: Double, d: Double)] = []
+        var drawList: [(obstacle: Obstacle, l: Double, d: Double,
+                        lat: Double, depth: Double)] = []
         for obstacle in s.scenario.curbZones + s.scenario.obstacles {
             if obstacle.type == "bound", !s.level.custom { continue }
             let centre = carFrame(Vec2(x: obstacle.x, y: obstacle.y))
-            guard centre.d > -3.5, centre.d < 12.5, abs(centre.l) < 11 else { continue }
-            drawList.append((obstacle, centre.l, centre.d))
+            let rel = depthLat(centre.l, centre.d)
+            guard rel.depth > -3.5, rel.depth < 12.5, abs(rel.lat) < 11 else { continue }
+            drawList.append((obstacle, centre.l, centre.d, rel.lat, rel.depth))
         }
-        // Keep the nearest 48, drawn far to near (painter's order).
-        drawList.sort { $0.d < $1.d }
-        for entry in drawList.prefix(48).reversed() {
+        // All in-range obstacles, far to near (painter's order).
+        drawList.sort { $0.depth < $1.depth }
+        for entry in drawList.reversed() {
             drawObstacle(context: context, entry.obstacle,
                          centreL: entry.l, centreD: entry.d,
+                         centreLat: entry.lat,
+                         camL: camera.camL, camD: camera.camD,
+                         minDepth: minDepth,
                          fill: fill, groundFill: groundFill,
                          footprint: footprint, cam: cam,
                          focal: focal, cx: cx, cy: cy)
         }
 
+        // Own flank in the mirrors: the body side plane as the
+        // side-distance reference, drawn over the scene like the
+        // real flank occludes what's beside the car.
+        if case .mirror(let side) = camera.kind {
+            drawOwnFlank(side: side, snapshot: s, fill: fill)
+        }
+
         // MARK: Night dimming (guides stay bright on top)
 
         if s.night {
-            context.fill(Path(CGRect(origin: .zero, size: size)),
-                         with: .color(Color(red: 0.02, green: 0.05, blue: 0.13)
-                             .opacity(0.48)))
-            // Reverse-lamp pool punched back in, centre-bottom.
-            context.fill(Path(ellipseIn: CGRect(x: cx - width * 0.42,
-                                                y: height * 0.30,
-                                                width: width * 0.84,
-                                                height: height * 0.95)),
-                         with: .radialGradient(
-                            Gradient(stops: [
-                                .init(color: Color(red: 1, green: 0.97, blue: 0.88)
-                                    .opacity(0.20), location: 0),
-                                .init(color: .white.opacity(0), location: 1)]),
-                            center: CGPoint(x: cx, y: height * 0.95),
-                            startRadius: 0, endRadius: CGFloat(width * 0.42)))
+            if camera.isReverse {
+                context.fill(Path(CGRect(origin: .zero, size: size)),
+                             with: .color(Color(red: 0.02, green: 0.05, blue: 0.13)
+                                 .opacity(0.48)))
+                // Reverse-lamp pool punched back in, centre-bottom.
+                context.fill(Path(ellipseIn: CGRect(x: cx - width * 0.42,
+                                                    y: height * 0.30,
+                                                    width: width * 0.84,
+                                                    height: height * 0.95)),
+                             with: .radialGradient(
+                                Gradient(stops: [
+                                    .init(color: Color(red: 1, green: 0.97, blue: 0.88)
+                                        .opacity(0.20), location: 0),
+                                    .init(color: .white.opacity(0), location: 1)]),
+                                center: CGPoint(x: cx, y: height * 0.95),
+                                startRadius: 0, endRadius: CGFloat(width * 0.42)))
+            } else {
+                // Mirrors at night: no lamp of their own, so darkness
+                // deepens with distance like the main view — the top
+                // of the glass (far behind) is near-black, the near
+                // ground and flank at the bottom stay faintly readable.
+                context.fill(Path(CGRect(origin: .zero, size: size)),
+                             with: .linearGradient(
+                                Gradient(stops: [
+                                    .init(color: Color(red: 0.01, green: 0.02,
+                                                       blue: 0.05)
+                                        .opacity(0.92), location: 0),
+                                    .init(color: Color(red: 0.01, green: 0.03,
+                                                       blue: 0.08)
+                                        .opacity(0.62), location: 0.55),
+                                    .init(color: Color(red: 0.02, green: 0.05,
+                                                       blue: 0.13)
+                                        .opacity(0.34), location: 1)]),
+                                startPoint: .zero,
+                                endPoint: CGPoint(x: 0, y: size.height)))
+            }
         }
 
-        // MARK: Dynamic guide lines
+        // MARK: Dynamic guide lines (reverse camera only; the
+        // mirrors stay guide-free like real glass)
 
+        if camera.isReverse {
         drawGuides(context: context, snapshot: s, carFrame: carFrame,
                    cam: cam, project: project, fill: fill,
-                   focal: focal, cx: cx, cy: cy)
+                   focal: focal, cx: cx, cy: cy, minDepth: minDepth)
 
-        // Own rear bumper hint along the bottom edge.
-        let bumper = CGRect(x: width * 0.33, y: height - 13,
-                            width: width * 0.34, height: 30)
-        context.fill(Path(roundedRect: bumper, cornerRadius: 12),
-                     with: .color(Color(red: 0.07, green: 0.08, blue: 0.09)
-                         .opacity(0.92)))
-        context.fill(Path(roundedRect: CGRect(x: bumper.minX, y: bumper.minY,
-                                              width: bumper.width, height: 4),
-                          cornerRadius: 2),
-                     with: .color(.white.opacity(0.16)))
+        // Own rear bumper, projected for real: the bumper face
+        // (d = 0, full car width, up to 0.6 m) drawn through the same
+        // camera, so an obstacle visually touching its top edge is
+        // physically touching the car. Drawn after guides/obstacles,
+        // it occludes their bases exactly like the real bumper does.
+        let halfW = s.vehicle.width / 2
+        fill([(-halfW, 0, 0), (halfW, 0, 0),
+              (halfW, 0, 0.6), (-halfW, 0, 0.6)],
+             Color(red: 0.07, green: 0.08, blue: 0.09).opacity(0.96))
+        fill([(-halfW, 0, 0.55), (halfW, 0, 0.55),
+              (halfW, 0, 0.6), (-halfW, 0, 0.6)],
+             .white.opacity(0.16))
+
+        // Extreme close-up wash: something within 0.15 m behind the
+        // bumper floods the lower picture red instead of clipping
+        // through the camera.
+        if s.showSensors, s.sensors.count >= 6,
+           let nearest = s.sensors[3..<6].compactMap({ $0 }).min(),
+           nearest < 0.15 {
+            let strength = 0.10 + 0.22 * (1 - nearest / 0.15)
+            context.fill(Path(CGRect(x: 0, y: height * 0.45,
+                                     width: width, height: height * 0.55)),
+                         with: .linearGradient(
+                            Gradient(colors: [
+                                Color(red: 0.96, green: 0.26, blue: 0.21)
+                                    .opacity(0),
+                                Color(red: 0.96, green: 0.26, blue: 0.21)
+                                    .opacity(strength)]),
+                            startPoint: CGPoint(x: 0, y: height * 0.45),
+                            endPoint: CGPoint(x: 0, y: height)))
+        }
 
         // Rear-sensor proximity strip: three segments mirroring the
         // rear L/C/R sensors, coloured like the top-down arcs.
@@ -472,6 +693,7 @@ enum ReverseCameraRenderer {
                              with: .color(color.opacity(0.95)))
             }
         }
+        } // reverse-camera-only overlays
 
         // Camera vignette.
         context.fill(Path(CGRect(origin: .zero, size: size)),
@@ -516,7 +738,8 @@ enum ReverseCameraRenderer {
 
     private static func drawObstacle(
         context: GraphicsContext, _ o: Obstacle,
-        centreL: Double, centreD: Double,
+        centreL: Double, centreD: Double, centreLat: Double,
+        camL: Double, camD: Double, minDepth: Double,
         fill: ([(l: Double, d: Double, z: Double)], Color) -> Void,
         groundFill: ([(l: Double, d: Double)], Color) -> Void,
         footprint: (Obstacle) -> [(l: Double, d: Double)],
@@ -525,11 +748,13 @@ enum ReverseCameraRenderer {
     ) {
         if o.type == "cone" {
             drawCone(context: context, o, centreL: centreL, centreD: centreD,
+                     centreLat: centreLat, minDepth: minDepth,
                      cam: cam, focal: focal, cx: cx, cy: cy)
             return
         }
         if o.type == "tree" {
             drawTree(context: context, centreL: centreL, centreD: centreD,
+                     centreLat: centreLat, minDepth: minDepth,
                      fill: fill, groundFill: groundFill, cam: cam,
                      focal: focal, cx: cx, cy: cy)
             return
@@ -555,7 +780,7 @@ enum ReverseCameraRenderer {
             // outward normal is right of the edge direction.
             let nl = ey / length, nd = -ex / length
             let midL = (a.l + b.l) / 2, midD = (a.d + b.d) / 2
-            guard nl * -midL + nd * -midD > 0.01 else { continue }
+            guard nl * (camL - midL) + nd * (camD - midD) > 0.01 else { continue }
             faces.append((min(a.d, b.d), a, b, nl, nd))
         }
         faces.sort { $0.depth > $1.depth }
@@ -670,8 +895,9 @@ enum ReverseCameraRenderer {
                 let bd = corners[0].d + (corners[2].d - corners[0].d) * t
                 let depth = cam(bl, bd, h).z
                 guard depth >= minDepth else { continue }
-                let centre = CGPoint(x: cx + focal * bl / depth,
-                                     y: cy - focal * cam(bl, bd, h).y / depth)
+                let blobCam = cam(bl, bd, h)
+                let centre = CGPoint(x: cx + focal * blobCam.x / depth,
+                                     y: cy - focal * blobCam.y / depth)
                 let r = focal * 0.42 / depth
                 context.fill(Path(ellipseIn: CGRect(
                     x: centre.x - r, y: centre.y - r * 0.8,
@@ -689,7 +915,8 @@ enum ReverseCameraRenderer {
 
     private static func drawCone(
         context: GraphicsContext, _ o: Obstacle,
-        centreL: Double, centreD: Double,
+        centreL: Double, centreD: Double, centreLat: Double,
+        minDepth: Double,
         cam: (Double, Double, Double) -> CamPoint,
         focal: Double, cx: Double, cy: Double
     ) {
@@ -697,7 +924,7 @@ enum ReverseCameraRenderer {
         // a true extrusion of the 0.5 m footprint reads as a box.
         let depth = cam(centreL, centreD, 0).z
         guard depth >= minDepth else { return }
-        let base = CGPoint(x: cx + focal * centreL / depth,
+        let base = CGPoint(x: cx + focal * centreLat / depth,
                            y: cy - focal * cam(centreL, centreD, 0).y / depth)
         let scale = focal / depth // points per metre at this depth
         let hw = 0.17 * scale
@@ -741,6 +968,7 @@ enum ReverseCameraRenderer {
 
     private static func drawTree(
         context: GraphicsContext, centreL: Double, centreD: Double,
+        centreLat: Double, minDepth: Double,
         fill: ([(l: Double, d: Double, z: Double)], Color) -> Void,
         groundFill: ([(l: Double, d: Double)], Color) -> Void,
         cam: (Double, Double, Double) -> CamPoint,
@@ -760,7 +988,7 @@ enum ReverseCameraRenderer {
         }
         let depth = cam(centreL, centreD, 2.1).z
         guard depth >= minDepth else { return }
-        let centre = CGPoint(x: cx + focal * centreL / depth,
+        let centre = CGPoint(x: cx + focal * centreLat / depth,
                              y: cy - focal * cam(centreL, centreD, 2.1).y / depth)
         let r = focal * 1.05 / depth
         context.fill(Path(ellipseIn: CGRect(x: centre.x - r,
@@ -778,6 +1006,47 @@ enum ReverseCameraRenderer {
                          .color(alpha: 0.35)))
     }
 
+    // MARK: Own flank (mirrors)
+
+    /// The car's own body side in a mirror: side plane at half width
+    /// from front to rear bumper, glass band, lower skirt and the
+    /// rear wheel, all through the same projection — the reference
+    /// edge for judging side distance.
+    private static func drawOwnFlank(
+        side: Double, snapshot s: SceneSnapshot,
+        fill: ([(l: Double, d: Double, z: Double)], Color) -> Void
+    ) {
+        let vehicle = s.vehicle
+        let l = side * vehicle.width / 2
+        let front = -vehicle.length + 0.15
+        let rear = 0.0
+        let body = RGB(r: 0.13, g: 0.15, b: 0.18)
+        // Main flank.
+        fill([(l, front, 0.12), (l, rear, 0.12),
+              (l, rear, 1.30), (l, front, 1.30)], body.color(1.15))
+        // Glass band along the cabin (rear two-thirds).
+        let cabinFront = front + vehicle.length * 0.34
+        fill([(l, cabinFront, 0.88), (l, rear - 0.25, 0.88),
+              (l, rear - 0.25, 1.26), (l, cabinFront, 1.26)],
+             Color(red: 0.07, green: 0.10, blue: 0.15).opacity(0.96))
+        // Lower skirt shadow + a bright shoulder line.
+        fill([(l, front, 0.12), (l, rear, 0.12),
+              (l, rear, 0.34), (l, front, 0.34)], .black.opacity(0.38))
+        fill([(l, front, 0.82), (l, rear, 0.82),
+              (l, rear, 0.88), (l, front, 0.88)], .white.opacity(0.20))
+        // Rear wheel block at the rear axle.
+        let wheelD = -(vehicle.length / 2 - vehicle.centerOffset)
+        let half = vehicle.tireLen / 2
+        fill([(l, wheelD - half, 0), (l, wheelD + half, 0),
+              (l, wheelD + half, vehicle.tireWid * 2.6),
+              (l, wheelD - half, vehicle.tireWid * 2.6)],
+             Color(red: 0.05, green: 0.05, blue: 0.06))
+        // Tail-light hint at the rear corner.
+        fill([(l, rear - 0.30, 0.62), (l, rear, 0.62),
+              (l, rear, 0.80), (l, rear - 0.30, 0.80)],
+             Color(red: 0.78, green: 0.16, blue: 0.16).opacity(0.9))
+    }
+
     // MARK: Guide lines
 
     private static func drawGuides(
@@ -786,7 +1055,7 @@ enum ReverseCameraRenderer {
         cam: (Double, Double, Double) -> CamPoint,
         project: ([CamPoint]) -> [CGPoint],
         fill: ([(l: Double, d: Double, z: Double)], Color) -> Void,
-        focal: Double, cx: Double, cy: Double
+        focal: Double, cx: Double, cy: Double, minDepth: Double
     ) {
         // Rear-corner trajectories: advance the rear axle backwards at
         // the current steer angle with the shared bicycle model.

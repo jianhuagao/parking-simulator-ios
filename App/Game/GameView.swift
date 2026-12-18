@@ -45,6 +45,13 @@ struct GameView: View {
                 ReverseCameraView(session: session, appState: appState,
                                   landscape: landscape, size: geo.size,
                                   insets: insets, exam: source == .exam)
+                // Side mirrors under the HUD like the reverse camera:
+                // edge windows that never take touches.
+                SideMirrorsView(session: session, appState: appState,
+                                landscape: landscape, size: geo.size,
+                                insets: insets)
+                    .animation(.spring(duration: 0.35, bounce: 0.2),
+                               value: appState.sideMirrorsEnabled)
                 // Near view: wheel indicator on the windshield instead
                 // of the top-right corner (follow camera only).
                 if appState.nearViewEnabled, appState.cameraMode == .follow {
@@ -872,7 +879,7 @@ private struct GameHUDView: View {
                alignment: .topLeading)
     }
 
-    // Collapsed: expand button + camera toggle + near-view toggle.
+    // Collapsed: expand + camera + near-view + side-mirror toggles.
     // Expanded: level/vehicle, live stats, pause/restart.
     @ViewBuilder
     private var topCluster: some View {
@@ -911,6 +918,18 @@ private struct GameHUDView: View {
                 }
             }
             .accessibilityValue(appState.nearViewEnabled
+                ? Text("a11y.on") : Text("a11y.off"))
+            .transition(.opacity)
+            // Side-mirror toggle, right of the near-view toggle; same
+            // hide-while-expanded rule as the other toggles.
+            roundButton(systemImage: "rectangle.split.2x1.fill",
+                        label: "a11y.sideMirrorsToggle",
+                        active: appState.sideMirrorsEnabled) {
+                withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                    appState.sideMirrorsEnabled.toggle()
+                }
+            }
+            .accessibilityValue(appState.sideMirrorsEnabled
                 ? Text("a11y.on") : Text("a11y.off"))
             .transition(.opacity)
             }

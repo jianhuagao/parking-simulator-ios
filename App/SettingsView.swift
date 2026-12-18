@@ -61,6 +61,10 @@ struct SettingsView: View {
                 Toggle(isOn: $appState.reverseCameraEnabled) {
                     Label("settings.reverseCamera", systemImage: "video.fill")
                 }
+                Toggle(isOn: $appState.sideMirrorsEnabled) {
+                    Label("settings.sideMirrors",
+                          systemImage: "rectangle.split.2x1.fill")
+                }
             } header: {
                 Text("settings.camera")
             } footer: {
@@ -69,6 +73,7 @@ struct SettingsView: View {
                     Text("settings.nearViewHint")
                     Text("settings.nightModeHint")
                     Text("settings.reverseCameraHint")
+                    Text("settings.sideMirrorsHint")
                 }
             }
 
@@ -187,6 +192,9 @@ struct SettingsView: View {
             Haptics.shared.buttonTap()
         }
         .onChange(of: appState.reverseCameraEnabled) { _, _ in
+            Haptics.shared.buttonTap()
+        }
+        .onChange(of: appState.sideMirrorsEnabled) { _, _ in
             Haptics.shared.buttonTap()
         }
     }

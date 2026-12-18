@@ -273,6 +273,23 @@
         }
       }
     },
+    "a11y.sideMirrorsToggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左右后视镜"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Side mirrors"
+          }
+        }
+      }
+    },
     "a11y.speed": {
       "extractionState": "manual",
       "localizations": {
@@ -3843,6 +3860,74 @@
         }
       }
     },
+    "settings.nightMode": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "夜晚模式"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night mode"
+          }
+        }
+      }
+    },
+    "settings.nightModeHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后场景变为夜晚：靠车灯、倒车灯和路灯照明，雷达与目标车位更醒目。编辑器与缩略图保持白天。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turns the scene to night, lit by headlights, the reverse lamp and street lights; sensors and the target bay stand out. The editor and thumbnails stay daytime."
+          }
+        }
+      }
+    },
+    "settings.reverseCamera": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "倒车影像"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse camera"
+          }
+        }
+      }
+    },
+    "settings.reverseCameraHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "倒车时屏幕上方弹出倒车影像小窗，红黄绿辅助线随方向盘转角弯曲；夜晚模式下画面偏暗、辅助线更醒目。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows a rear-view camera window at the top of the screen while reversing, with red, yellow and green guide lines that bend with the steering wheel. At night the picture dims and the guides stand out."
+          }
+        }
+      }
+    },
     "settings.sensors": {
       "extractionState": "manual",
       "localizations": {
@@ -3856,6 +3941,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parking sensors"
+          }
+        }
+      }
+    },
+    "settings.sideMirrors": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左右后视镜"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Side mirrors"
+          }
+        }
+      }
+    },
+    "settings.sideMirrorsHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕左右边缘显示左右后视镜小窗，可在游戏中左上角按钮切换显隐；镜中可见车身侧面，用来判断侧方距离。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows left and right rear-view mirror windows at the screen edges; toggle them with the top-left in-game button. Your car's flank in the glass is the side-distance reference."
           }
         }
       }
@@ -4060,74 +4179,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Simple"
-          }
-        }
-      }
-    },
-    "settings.nightMode": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "夜晚模式"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Night mode"
-          }
-        }
-      }
-    },
-    "settings.nightModeHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开启后场景变为夜晚：靠车灯、倒车灯和路灯照明，雷达与目标车位更醒目。编辑器与缩略图保持白天。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turns the scene to night, lit by headlights, the reverse lamp and street lights; sensors and the target bay stand out. The editor and thumbnails stay daytime."
-          }
-        }
-      }
-    },
-    "settings.reverseCamera": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "倒车影像"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reverse camera"
-          }
-        }
-      }
-    },
-    "settings.reverseCameraHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "倒车时屏幕上方弹出倒车影像小窗，红黄绿辅助线随方向盘转角弯曲；夜晚模式下画面偏暗、辅助线更醒目。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shows a rear-view camera window at the top of the screen while reversing, with red, yellow and green guide lines that bend with the steering wheel. At night the picture dims and the guides stand out."
           }
         }
       }
