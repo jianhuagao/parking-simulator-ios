@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MainMenuView: View {
     @Bindable var appState: AppState
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ZStack {
@@ -26,6 +27,7 @@ struct MainMenuView: View {
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
+            githubButtonRow
         }
         .toolbar(.hidden, for: .navigationBar)
         .task(id: appState.vehicle.id) {
@@ -46,6 +48,46 @@ struct MainMenuView: View {
                 try? await Task.sleep(for: .milliseconds(16))
             }
         }
+    }
+
+    /// Top-right GitHub link: Octocat mark + label in a glass pill,
+    /// inside the safe area, clear of the centred header.
+    private var githubButton: some View {
+        Button {
+            Haptics.shared.buttonTap()
+            if let url = URL(string: "https://github.com/jianhuagao/parking-simulator-ios") {
+                openURL(url)
+            }
+        } label: {
+            HStack(spacing: 7) {
+                GitHubMark()
+                    .fill(Theme.paint, style: FillStyle(eoFill: true))
+                    .frame(width: 22, height: 22)
+                Text(verbatim: "GitHub")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.paint)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glassPanel(cornerRadius: 22, interactive: true)
+        .accessibilityLabel("a11y.githubRepo")
+    }
+
+    private var githubButtonRow: some View {
+        // Spacers (not a full-screen frame) so only the pill itself
+        // intercepts touches; the menu underneath stays tappable.
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Spacer()
+                githubButton
+            }
+            Spacer()
+        }
+        .padding(.top, 4)
+        .padding(.trailing, 16)
     }
 
     private var header: some View {
@@ -100,32 +142,32 @@ struct MainMenuView: View {
 
     private var menuButtons: some View {
         VStack(spacing: 14) {
-            MenuButton(titleKey: "menu.campaign", subtitleKey: "menu.campaignSubtitle",
-                       systemImage: "flag.checkered", prominent: true) {
+            MenuButton(titleKey: "menu.campaign",
+                       systemImage: "flag.checkered", prominent: true, minHeight: 56) {
                 go(.levels)
             }
-            MenuButton(titleKey: "menu.random", subtitleKey: "menu.randomSubtitle",
-                       systemImage: "dice.fill") {
+            MenuButton(titleKey: "menu.random",
+                       systemImage: "dice.fill", minHeight: 56) {
                 appState.startRandomChallenge()
             }
-            MenuButton(titleKey: "menu.exam", subtitleKey: "menu.examSubtitle",
-                       systemImage: "checkmark.seal.fill") {
+            MenuButton(titleKey: "menu.exam",
+                       systemImage: "checkmark.seal.fill", minHeight: 56) {
                 appState.startExam()
             }
-            MenuButton(titleKey: "menu.custom", subtitleKey: "menu.customSubtitle",
-                       systemImage: "square.and.pencil") {
+            MenuButton(titleKey: "menu.custom",
+                       systemImage: "square.and.pencil", minHeight: 56) {
                 go(.customLevels)
             }
-            MenuButton(titleKey: "menu.editor", subtitleKey: "menu.editorSubtitle",
-                       systemImage: "hammer.fill") {
+            MenuButton(titleKey: "menu.editor",
+                       systemImage: "hammer.fill", minHeight: 56) {
                 go(.editor(.new))
             }
-            MenuButton(titleKey: "menu.garage", subtitleKey: "menu.garageSubtitle",
-                       systemImage: "car.2.fill") {
+            MenuButton(titleKey: "menu.garage",
+                       systemImage: "car.2.fill", minHeight: 56) {
                 go(.garage)
             }
-            MenuButton(titleKey: "menu.settings", subtitleKey: "menu.settingsSubtitle",
-                       systemImage: "gearshape.fill") {
+            MenuButton(titleKey: "menu.settings",
+                       systemImage: "gearshape.fill", minHeight: 56) {
                 go(.settings)
             }
         }

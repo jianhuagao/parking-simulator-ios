@@ -837,17 +837,20 @@ private struct GameHUDView: View {
             HStack(alignment: .top, spacing: 10) {
                 topCluster
                 Spacer()
-                // Top-right wheel indicator. Hidden when the top panel
-                // is expanded in portrait (panel + wheel overflow the
-                // width; landscape has room, so it stays), and in near
-                // view, where it moves onto the car's windshield.
-                if (landscape || !topExpanded),
-                   !(appState.nearViewEnabled
-                     && appState.cameraMode == .follow) {
-                    SteeringWheelIndicator(session: session,
-                                           steeringMode: appState.steeringMode,
-                                           indicatorMode: appState.wheelIndicatorMode)
-                        .transition(.opacity)
+                // Top-right: wheel indicator only. Hidden when the
+                // top panel is expanded in portrait (panel + cluster
+                // overflow the width; landscape has room, so it
+                // stays). Also hides in near view, where it moves
+                // onto the car's windshield.
+                if landscape || !topExpanded {
+                    if !(appState.nearViewEnabled
+                         && appState.cameraMode == .follow) {
+                        SteeringWheelIndicator(
+                            session: session,
+                            steeringMode: appState.steeringMode,
+                            indicatorMode: appState.wheelIndicatorMode)
+                            .transition(.opacity)
+                    }
                 }
             }
             Spacer()
@@ -869,11 +872,11 @@ private struct GameHUDView: View {
                alignment: .topLeading)
     }
 
-    // Collapsed: one small glass button (+ camera toggle beside it).
+    // Collapsed: expand button + camera toggle + near-view toggle.
     // Expanded: level/vehicle, live stats, pause/restart.
     @ViewBuilder
     private var topCluster: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: 8) {
             if topExpanded {
                 expandedPanel
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -886,8 +889,8 @@ private struct GameHUDView: View {
                 }
                 .transition(.opacity)
             }
-            // Hidden while expanded: panel + toggle overflow portrait
-            // width and shove the bottom controls sideways.
+            // Hidden while expanded: panel + toggles overflow
+            // portrait width and shove the bottom controls sideways.
             if !topExpanded {
             roundButton(systemImage: appState.cameraMode == .follow
                             ? "scope" : "arrow.up.left.and.arrow.down.right",
@@ -895,6 +898,20 @@ private struct GameHUDView: View {
                 appState.cameraMode = appState.cameraMode == .follow ? .fit : .follow
                 if appState.cameraMode == .follow { session.snapCamera() }
             }
+            .transition(.opacity)
+            // Near-view toggle, right of the camera toggle; same
+            // hide-while-expanded rule as the camera toggle.
+            roundButton(systemImage: appState.nearViewEnabled
+                            ? "minus.magnifyingglass"
+                            : "plus.magnifyingglass",
+                        label: "a11y.nearViewToggle",
+                        active: appState.nearViewEnabled) {
+                withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                    appState.nearViewEnabled.toggle()
+                }
+            }
+            .accessibilityValue(appState.nearViewEnabled
+                ? Text("a11y.on") : Text("a11y.off"))
             .transition(.opacity)
             }
         }
@@ -954,18 +971,31 @@ private struct GameHUDView: View {
     }
 
     private func roundButton(systemImage: String, label: LocalizedStringKey,
+                             active: Bool = false,
                              action: @escaping () -> Void) -> some View {
         Button {
             Haptics.shared.buttonTap()
             action()
         } label: {
+            // 38pt visual disc inside a 42pt touch target (same
+            // pattern as the editor top bar; .glass button style
+            // would inflate the disc back up).
             Image(systemName: systemImage)
-                .font(.headline)
-                .foregroundStyle(Theme.paint)
-                .frame(width: 44, height: 44)
-                .contentShape(.circle)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(active ? Theme.accent : Theme.paint)
+                .frame(width: 38, height: 38)
+                .background {
+                    // Active state (near view on): accent disc behind
+                    // the glyph so on/off reads at a glance.
+                    if active {
+                        Circle().fill(Theme.accent.opacity(0.28))
+                    }
+                }
+                .glassPanel(cornerRadius: 19)
+                .frame(width: 42, height: 42)
+                .contentShape(.rect)
         }
-        .buttonStyle(.glass)
+        .buttonStyle(.plain)
         .accessibilityLabel(label)
     }
 

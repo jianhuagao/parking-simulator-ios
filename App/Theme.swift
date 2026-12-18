@@ -148,6 +148,7 @@ struct MenuButton: View {
     var subtitleKey: LocalizedStringKey? = nil
     var systemImage: String
     var prominent: Bool = false
+    var minHeight: CGFloat = 64
     var action: () -> Void
 
     var body: some View {
@@ -176,7 +177,7 @@ struct MenuButton: View {
             }
             .foregroundStyle(prominent ? Theme.asphaltDeep : Theme.paint)
             .padding(.horizontal, 18)
-            .frame(minHeight: 64)
+            .frame(minHeight: minHeight)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -186,6 +187,42 @@ struct MenuButton: View {
             }
         }
         .glassPanel(cornerRadius: 20, interactive: true, tint: prominent ? Theme.accent : nil)
+    }
+}
+
+/// GitHub Octocat silhouette, hand-drawn (SF Symbols has no brand
+/// marks): pointed ears, round head, tapering body, eye cut-outs via
+/// even-odd fill. Pair with a "GitHub" label so it reads instantly.
+struct GitHubMark: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + x / 100 * w, y: rect.minY + y / 100 * h)
+        }
+        var path = Path()
+        // Left ear tip, down the left side of the head.
+        path.move(to: p(24, 8))
+        path.addCurve(to: p(13, 46), control1: p(15, 20), control2: p(11, 32))
+        // Left cheek into the body, along the bottom.
+        path.addCurve(to: p(34, 86), control1: p(15, 66), control2: p(22, 82))
+        path.addCurve(to: p(50, 90), control1: p(40, 89), control2: p(45, 90))
+        path.addCurve(to: p(68, 85), control1: p(58, 90), control2: p(64, 88))
+        // Right side up to the right ear tip.
+        path.addCurve(to: p(87, 46), control1: p(80, 74), control2: p(89, 62))
+        path.addCurve(to: p(76, 8), control1: p(89, 32), control2: p(85, 20))
+        // Inner ears with the shallow dip across the top of the head.
+        path.addCurve(to: p(63, 20), control1: p(72, 14), control2: p(68, 18))
+        path.addCurve(to: p(37, 20), control1: p(54, 15), control2: p(46, 15))
+        path.addCurve(to: p(24, 8), control1: p(32, 18), control2: p(28, 14))
+        path.closeSubpath()
+        // Eyes (cut out by even-odd fill).
+        for cx in [CGFloat(36), CGFloat(64)] {
+            path.addEllipse(in: CGRect(x: rect.minX + (cx - 5) / 100 * w,
+                                       y: rect.minY + 42 / 100 * h,
+                                       width: 10 / 100 * w,
+                                       height: 14 / 100 * h))
+        }
+        return path
     }
 }
 
