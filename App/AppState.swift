@@ -342,7 +342,7 @@ final class AppState {
 
     func nextChallenge() {
         if let activeSeed, activeSeed.isLot {
-            startLot(site: activeSeed.site, free: activeSeed.format == .free,
+            startLot(site: activeSeed.site, free: activeSeed.format.isFree,
                      tier: activeSeed.tier, replacing: true)
         } else {
             startRandomChallenge(replacing: true)
@@ -387,11 +387,10 @@ final class AppState {
             var level = generated.level
             level.name = seed.title
             let count = level.stages?.count ?? 1
-            if seed.isLot {
-                let hint = seed.format == .free ? String(localized: "lot.any") : String(localized: "lot.assignedHint")
-                level.stageHints = [hint]
+            if seed.format.isFree {
+                level.stageHints = [String(localized: "lot.any")]
             } else {
-                level.stageHints = (0..<count).map { ChallengeText.goal($0, total: count) }
+                level.stageHints = (0..<count).map { ChallengeText.goal($0, total: count, entry: level.stages?[$0].first?.entry) }
             }
             level.description = seed.title + "  ·  " + (level.stageHints?.first ?? "")
             self.currentRandomLevel = level

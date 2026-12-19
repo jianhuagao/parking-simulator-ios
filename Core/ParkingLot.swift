@@ -34,7 +34,7 @@ extension ChallengeSeed {
         var n = entropy
         if let site { n = n - n % 8 + UInt32(site.rawValue) }
         while true {
-            let seed = Self(vehicle: vehicle, tier: tier, number: n, format: free ? .free : .assigned)
+            let seed = Self(vehicle: vehicle, tier: tier, number: n, format: free ? .tightFree : .tightAssigned)
             if (site != nil || !avoid.contains(seed.site)) && !last.contains(where: { $0.number == n }) {
                 return seed
             }
@@ -43,7 +43,9 @@ extension ChallengeSeed {
     }
 
     var counterpart: Self {
-        Self(vehicle: vehicle, tier: tier, number: number, format: format == .free ? .assigned : .free)
+        let other: Format = format.isTight ? (format.isFree ? .tightAssigned : .tightFree)
+                                           : (format.isFree ? .assigned : .free)
+        return Self(vehicle: vehicle, tier: tier, number: number, format: other)
     }
 }
 
@@ -101,8 +103,12 @@ private struct LotBuilder {
     var site: ParkingSite { seed.site }
     var large: Bool { v.vehicleClass == .large }
     var radius: Double { v.wheelbase / tan(v.maxSteer) * 1.08 }
+    var tight: Bool { seed.format.isTight }
     var aisle: Double {
         let extra = [0.08, 0.45, 0.25, 0.05, -0.25, 0.30, -0.10, 0.65][site.rawValue]
+        if tight {
+            return max(v.width / 2 + 0.72, radius * 0.48) + extra * 0.5 + 0.12 * Double(5 - seed.tier.rawValue)
+        }
         return max(2.45, radius * 0.68) + extra + 0.14 * Double(5 - seed.tier.rawValue)
     }
 
@@ -136,7 +142,7 @@ private struct LotBuilder {
         parallelRow = hand
         entrance.drive(straight(v.length * 0.50))
         // Staggered gates, a side driveway or a right-angle access lane.
-        let degrees = [31.0, 0, 22, 0, 43, 32, 0, 24][site.rawValue]
+        let degrees = tight ? [45.0, 34, 39, 26, 52, 44, 37, 38][site.rawValue] : [31.0, 0, 22, 0, 43, 32, 0, 24][site.rawValue]
         if degrees != 0 {
             let yaw = hand * degrees * Geometry.deg2rad
             entrance.drive(turn(yaw))
@@ -156,19 +162,24 @@ private struct LotBuilder {
             let rank = ranks[i]
             let side = i.isMultiple(of: 2) ? hand : -hand
             let angle = site.angle(index: i) * Geometry.deg2rad
-            let margin = [0.74, 0.52, 0.40, 0.30, 0.21][rank] + 0.04 * Double(5 - seed.tier.rawValue)
+            let forward = tight && i >= 2 && i.isMultiple(of: 2)
+            let gear = forward ? 1 : -1
+            let margin = tight
+                ? [0.46, 0.35, 0.26, 0.19, 0.12][rank] + 0.035 * Double(5 - seed.tier.rawValue)
+                : [0.74, 0.52, 0.40, 0.30, 0.21][rank] + 0.04 * Double(5 - seed.tier.rawValue)
             let depth = v.length + 2 * margin + (angle == 0 ? 0.68 : 0.26)
             let span = v.width + 2 * margin
             var tail: [ChallengeStroke]
             if angle == 0 {
                 let a = rng.value(29, 35) * Geometry.deg2rad
                 let gap = aisle + span / 2 + 0.22 - 2 * radius * (1 - cos(a))
-                tail = [turn(-side * a, -1), straight(max(0.32, gap / sin(a)), -1),
-                        turn(side * a, -1)]
+                let yaw = side * Double(gear) * a
+                tail = [turn(yaw, gear), straight(max(0.32, gap / sin(a)), gear),
+                        turn(-yaw, gear)]
             } else {
                 let y = aisle + sin(angle) * depth / 2 + cos(angle) * span / 2
-                let run = (y - radius * (1 - cos(angle))) / sin(angle) + v.centerOffset
-                tail = [turn(-side * angle, -1), straight(max(0.60, run), -1)]
+                let run = (y - radius * (1 - cos(angle))) / sin(angle) - Double(gear) * v.centerOffset
+                tail = [turn(side * Double(gear) * angle, gear), straight(max(0.60, run), gear)]
             }
             // Solve for the pull-up distance using the actual integer
             // pedal durations, then derive the painted box from the endpoint.
@@ -180,6 +191,8 @@ private struct LotBuilder {
             let p = drive.centre
             var t = Target(x: p.x, y: p.y, w: depth, h: span, angle: drive.pose.theta,
                            headings: [drive.pose.theta], tol: 180, requireStop: false)
+            t.entry = forward ? .forward : .reverse
+            t.tol = seed.tier.tolerance
             t.label = String(ParkingSite.values[rank])
             targets.append(RandomLevelGenerator.openBay(t))
             routes.append(drive)
@@ -277,6 +290,31 @@ private struct LotBuilder {
         }
     }
 
+    /// Fit bollards around the common entrance and between pull-up areas.
+    /// Every placement respects every alternative's full swept envelope.
+    mutating func pinchPoints() {
+        let half = v.width / (2 * v.spriteBodyFrac)
+        let gap = 0.16 + Double(5 - seed.tier.rawValue) * 0.065
+        let approach = routes[0].swept
+        for i in stride(from: 0, to: approach.count, by: 9) {
+            let p = approach[i]
+            if p.x > entryX + 0.5 { break }
+            for side in [-1.0, 1.0] {
+                for step in 0..<9 {
+                    let d = side * (half + gap + 0.23 + Double(step) * 0.25)
+                    if place("post", p.x - sin(p.angle) * d, p.y + cos(p.angle) * d,
+                             0.44, 0.40, p.angle) { break }
+                }
+            }
+        }
+        for t in targets {
+            for side in [-1.0, 1.0] {
+                let d = side * (half + gap + 0.24)
+                place("barrier", t.x, laneY + d, v.length * 0.48, 0.34)
+            }
+        }
+    }
+
     mutating func edgeDetails() {
         let last = width - dx
         // Gate at the entrance, lane markings and pedestrian crossing.
@@ -351,7 +389,7 @@ private struct LotBuilder {
         for t in targets {
             let parallel = abs(sin(t.angle)) < 0.1
             let sign = t.y > laneY ? 1.0 : -1.0
-            let a = parallel ? 0.0 : t.angle + .pi
+            let a = parallel ? 0.0 : t.angle + (t.entry == .forward ? 0 : .pi)
             let c = cos(a), s = sin(a)
             for side in [-1.0, 1.0] {
                 if parallel {
@@ -423,6 +461,7 @@ private struct LotBuilder {
     mutating func build(attempt: Int) -> GeneratedChallenge? {
         plan()
         guard prepareBounds(), !Task.isCancelled else { return nil }
+        if tight { pinchPoints() }
         edgeDetails()
         neighbours()
         fillRows()
@@ -456,7 +495,7 @@ private struct LotBuilder {
         for i in routes.indices {
             guard routes[i].verifies(scenario, index: i) else { return nil }
         }
-        if seed.format == .assigned {
+        if !seed.format.isFree {
             level.target = goals[assigned]
             level.stages = [[goals[assigned]]]
             for i in goals.indices where i != assigned {

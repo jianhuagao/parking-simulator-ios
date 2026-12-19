@@ -787,12 +787,13 @@ enum SceneRenderer {
             if let points {
                 var badge = c
                 badge.rotate(by: .radians(-target.angle - camera.rotation))
-                let scale = min(1.65, max(1, 11 / camera.ppm))
+                let scale = min(1.35, max(1, 10 / camera.ppm))
                 badge.scaleBy(x: scale, y: scale)
-                let pill = CGRect(x: -1.25, y: -0.65, width: 2.5, height: 1.30)
+                let pill = CGRect(x: -1.55, y: -0.60, width: 3.1, height: 1.20)
                 badge.fill(Path(roundedRect: pill, cornerRadius: 0.5), with: .color(Theme.asphaltDeep))
-                badge.draw(Text(verbatim: String(points))
-                    .font(.system(size: 1.05, weight: .bold, design: .rounded))
+                let gear = target.entry == .reverse ? "R " : "D "
+                badge.draw(Text(verbatim: gear + String(points))
+                    .font(.system(size: 0.91, weight: .bold, design: .rounded))
                     .foregroundStyle(tint), at: .zero)
             } else if let label = target.label, !label.isEmpty {
                 c.draw(Text(label).font(.system(size: 0.9, weight: .bold))
@@ -807,11 +808,15 @@ enum SceneRenderer {
                 let rc = ctx
                 rc.stroke(ring, with: .color(Theme.go), lineWidth: 0.22)
             }
-            if target.label == nil, target.headings.count == 1 {
+            if (target.label == nil || points != nil), target.headings.count == 1 {
                 // Required-heading chevrons in the heading frame.
                 var h = ctx
                 h.translateBy(x: CGFloat(target.x), y: CGFloat(target.y))
                 h.rotate(by: .radians(target.headings[0]))
+                if points != nil {
+                    h.translateBy(x: target.w / 2 - 0.46, y: 0)
+                    h.scaleBy(x: 0.66, y: 0.8)
+                }
                 var chevrons = Path()
                 for dx in [-0.35, 0.25] {
                     chevrons.move(to: CGPoint(x: dx - 0.3, y: -0.5))

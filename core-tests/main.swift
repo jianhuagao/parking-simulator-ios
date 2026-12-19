@@ -1182,6 +1182,30 @@ do {
     }
 }
 
+// Direction and heading are independent. Do not require a stop.
+do {
+    for gear in [-1, 1] {
+        for correctGear in [false, true] {
+            for correctNose in [false, true] {
+                let heading = correctNose ? 0.0 : Double.pi
+                var bay = Target(x: 20 + 6 * Double(gear), y: 20, w: 6, h: 3,
+                                 angle: 0, headings: [heading], tol: 8, requireStop: true)
+                bay.entry = (gear == 1) == correctGear ? .forward : .reverse
+                let level = fakeLevel(items: [], start: StartPose(x: 20, y: 20, angle: 0),
+                                      target: RandomLevelGenerator.openBay(bay))
+                let engine = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: hatch), vehicle: hatch)
+                let pedal = DriveInput(throttle: gear > 0 ? 1 : 0, brake: gear < 0 ? 1 : 0)
+                for _ in 0..<300 {
+                    engine.step(input: pedal, dt: ChallengeStroke.dt, sensorsEnabled: false)
+                    if engine.isInTarget { break }
+                }
+                check(engine.isInTarget && engine.finished == (correctGear && correctNose),
+                      "directional pass through")
+            }
+        }
+    }
+}
+
 // MARK: Seeded lots and raised random challenge tiers
 do {
     let car = Vehicles.byId("s60")
@@ -1210,7 +1234,8 @@ do {
             check(goals.count == site.count && values.count == site.count &&
                   values.contains("800") && values.contains("100"), "scored alternatives")
             check(lot.fits(vehicle) && !lot.level.items.isEmpty &&
-                  goals.allSatisfy { $0.requireStop == false && $0.entry == .either }, "valid lot")
+                  goals.allSatisfy { $0.requireStop == false && $0.headings.count == 1 } &&
+                  goals.contains { $0.entry == .forward } && goals.contains { $0.entry == .reverse }, "valid lot")
             if vehicle.id == car.id {
                 guard let fixed = RandomLevelGenerator.generate(seed.counterpart) else {
                     check(false, "assigned lot \(seed.code)")
@@ -1281,7 +1306,7 @@ do {
             let goals = generated.level.stages?.flatMap { $0 } ?? []
             check(ChallengeSeed(code: seed.code) == seed && goals.count >= max(1, tier.rawValue - 1),
                   "P3 sequence \(seed.code)")
-            check(goals.allSatisfy { $0.entry == .either && $0.requireStop == false },
+            check(goals.allSatisfy { $0.entry != .either && $0.requireStop == false },
                   "P3 pass through")
         }
     }
@@ -1389,7 +1414,7 @@ do {
                 let goals = level.stages?.flatMap { $0 } ?? []
                 let route = ChallengeRoute(seed: seed, attempt: result.attempt)
                 check(goals.count == route.stops.count && goals.first == level.target, "stops")
-                check(goals.allSatisfy { $0.entry == .either && $0.requireStop == false && $0.headings.count == 2 }, "open bays")
+                check(goals.allSatisfy { $0.entry != .either && $0.requireStop == false && $0.headings.count == 1 }, "open bays")
                 check(goals.count >= max(1, tier.rawValue - 2), "tier stages")
                 check(result.score >= tier.minimumScore && result.fits(vehicle), "quality")
                 check(route.replay(level), "drive \(seed.code)")

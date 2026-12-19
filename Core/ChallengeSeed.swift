@@ -19,7 +19,10 @@ enum ChallengeScene: Int, CaseIterable, Sendable {
 struct ChallengeSeed: Hashable, Sendable, Identifiable {
     enum Format: String, Hashable, Sendable {
         case classic = "P2", advanced = "P3", assigned = "L1", free = "F1"
-        var isLot: Bool { self == .assigned || self == .free }
+        case tightFree = "F2", tightAssigned = "L2"
+        var isTight: Bool { self == .tightFree || self == .tightAssigned }
+        var isFree: Bool { self == .tightFree || self == .free }
+        var isLot: Bool { isTight || self == .assigned || self == .free }
     }
     let format: Format
     var isLot: Bool { format.isLot }

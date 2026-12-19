@@ -1,6 +1,40 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "challenge.reverse": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "R 倒入 · 箭头指车头"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "R Back in · Arrow points to nose"
+          }
+        }
+      }
+    },
+    "challenge.forward": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D 正入 · 箭头指车头"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D Drive in · Arrow points to nose"
+          }
+        }
+      }
+    },
     "lot.detail.7": {
       "extractionState": "manual",
       "localizations": {
@@ -296,13 +330,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只停标分车位。难度越高，通道越窄，指定的车位也更紧。"
+            "value": "只停标分车位。D 正入，R 倒入，箭头指向车头。方向正确、整车进框即结算。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the scored bay counts. Higher difficulty narrows the approach and the bay."
+            "value": "Enter the marked bay fully in the indicated gear. D to drive in, R to reverse. Arrow points to the nose."
           }
         }
       }
@@ -313,13 +347,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "任选一个标分车位，整车进框即结算。分值越高，车位越窄。"
+            "value": "任选标分车位。D 正入，R 倒入，箭头指向车头。方向正确、整车进框即结算。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter any scored bay to finish. Higher scores mean tighter spaces."
+            "value": "Choose any scored bay. D to drive in, R to reverse. Align the nose with the arrow and enter fully."
           }
         }
       }
@@ -483,13 +517,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "任选标分车位 · 整车进框"
+            "value": "D 正入 · R 倒入 · 箭头指车头"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter any scored bay"
+            "value": "D Drive in · R Back in · Arrow = nose"
           }
         }
       }
@@ -1112,13 +1146,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "车位收窄，留意两侧障碍。整车进框即通过。"
+            "value": "注意窄口。按指定方向整车进框即可通过。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tighter bays. Watch both sides and get the whole vehicle inside."
+            "value": "Watch the narrow gates. Enter fully in the indicated direction."
           }
         }
       }

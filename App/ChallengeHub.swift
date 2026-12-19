@@ -9,8 +9,8 @@ enum ChallengeText {
         String(format: String(localized: "lot.points"), value)
     }
 
-    static func goal(_ index: Int, total: Int) -> String {
-        let action = String(localized: "challenge.enter")
+    static func goal(_ index: Int, total: Int, entry: Target.Entry?) -> String {
+        let action = entry == .reverse ? String(localized: "challenge.reverse") : String(localized: "challenge.forward")
         return "\(index + 1)/\(total)  ·  " + action
     }
 }
@@ -18,7 +18,7 @@ enum ChallengeText {
 extension ChallengeSeed {
     var title: String {
         if isLot {
-            let mode = format == .free ? String(localized: "lot.free") : String(localized: "lot.assigned")
+            let mode = format.isFree ? String(localized: "lot.free") : String(localized: "lot.assigned")
             return site.title + " · " + mode + " · " + ChallengeText.tier(tier)
         }
         let group = vehicle.vehicleClass == .large ? "yard" : "scene"
@@ -255,7 +255,7 @@ struct SeedActions: View {
 
 extension ChallengeSeed {
     var switchModeTitle: LocalizedStringKey {
-        format == .free ? "lot.toAssigned" : "lot.toFree"
+        format.isFree ? "lot.toAssigned" : "lot.toFree"
     }
 }
 

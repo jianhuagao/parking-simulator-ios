@@ -21,14 +21,14 @@ struct GeneratedChallenge: Sendable {
 }
 
 enum RandomLevelGenerator {
-    /// Four corners inside the box complete the stage on that physics
-    /// step. Two headings remove the single-direction chevrons. Keep the
-    /// entry marker so even lil6 must enter fully, not just touch the line.
+    /// Waive only the stop. Preserve the planned gear and heading.
     static func openBay(_ target: Target) -> Target {
         var bay = target
-        bay.entry = .either
-        bay.headings = [bay.angle, bay.angle + .pi]
-        bay.tol = 180
+        if bay.entry == nil {
+            bay.entry = .either
+            bay.headings = [bay.angle, bay.angle + .pi]
+            bay.tol = 180
+        }
         bay.requireStop = false
         return bay
     }
@@ -51,9 +51,17 @@ enum RandomLevelGenerator {
             let result = GeneratedChallenge(level: level, seed: seed, score: score, attempt: attempt)
             guard score >= seed.tier.minimumScore, result.fits(route.vehicle),
                   route.replay(level) else { continue }
-            if seed.routeTier >= 3, route.stops.count == 1,
-               ChallengeSearch.trivial(level, vehicle: route.vehicle, budget: route.distance * 0.68) {
-                continue
+            if seed.routeTier >= 3, route.stops.count == 1 {
+                // Preserve the original P3 shortcut filter even when a
+                // shortcut would now be disallowed by the required gear.
+                var probe = level
+                if advanced {
+                    probe.target.entry = .either
+                    probe.target.tol = 180
+                }
+                if ChallengeSearch.trivial(probe, vehicle: route.vehicle, budget: route.distance * 0.68) {
+                    continue
+                }
             }
             if advanced { return result }
             // Apply the relaxed rule only AFTER selecting the original P2

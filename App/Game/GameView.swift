@@ -739,7 +739,7 @@ private struct ChallengeStatus: View {
                 let dy = goal.y - session.carCentre.y
                 let metres = hypot(dx, dy)
                 if session.level.group == "parkingLot", let label = goal.label {
-                    Text(verbatim: label).bold().monospacedDigit()
+                    Text(verbatim: (goal.entry == .reverse ? "R " : "D ") + label).bold().monospacedDigit()
                 }
                 if metres > session.vehicle.length {
                     Image(systemName: "arrow.right")
