@@ -1142,6 +1142,34 @@ do {
 
 // MARK: Random challenge generator
 do {
+    for (n, tier, expected) in [(193825, ChallengeTier.hard, "P2-S60-3-0005X91H"),
+                                (256799, .expert, "P2-S60-4-0007TRZE"),
+                                (319755, .extreme, "P2-S60-5-0009R8BB")] {
+        let seed = ChallengeSeed(vehicle: Vehicles.byId("s60"), tier: tier, number: UInt32(n))
+        check(seed.code == expected && ChallengeSeed(code: expected) == seed, "published P2 example")
+    }
+    check(ChallengeSeed(code: "P2-S60-3-P005X91H") == nil, "0 and P must have distinct checks")
+    // Once completely inside a directed bay, touching the other pedal
+    // must neither undo a good entry nor turn a wrong one into a win.
+    for entry in [Target.Entry.forward, .reverse] {
+        let approach = ChallengeStroke(vehicle: hatch, length: 4, yaw: 0, gear: 1)
+        let adjust = ChallengeStroke(vehicle: hatch, length: 0.08, yaw: 0, gear: -1)
+        var target = Target(x: 10 + approach.distance, y: 10, w: 6, h: 3, angle: 0,
+                            headings: [0], tol: 10)
+        target.entry = entry
+        let level = fakeLevel(items: [], start: StartPose(x: 10, y: 10, angle: 0), target: target)
+        let engine = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: hatch), vehicle: hatch)
+        check(approach.replay(on: engine), "enter bay")
+        for _ in 0..<adjust.powered {
+            engine.step(input: DriveInput(brake: 1), dt: ChallengeStroke.dt)
+        }
+        for _ in 0..<120 { engine.step(input: .none, dt: ChallengeStroke.dt) }
+        check(engine.finished == (entry == .forward), "latch direction at bay boundary")
+        check((engine.parkingIssue == .wrongEntry) == (entry == .reverse), "entry feedback")
+        engine.reset()
+        check(engine.parkingIssue == nil, "reset entry issue")
+    }
+
     var state = ChallengeHistory()
     for n in 0..<3 {
         let s = ChallengeSeed(vehicle: hatch, tier: .hard, number: UInt32(n))

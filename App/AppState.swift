@@ -460,7 +460,11 @@ final class AppState {
     @discardableResult
     func saveRecord(levelId: String, vehicleId: String, candidate: BestRecord) -> Bool {
         let key = "\(levelId)|\(vehicleId)"
-        if let old = records[key], !Scoring.isBetter(candidate, than: old) { return false }
+        if let old = records[key], !Scoring.isBetter(candidate, than: old) {
+            // Only P2 seed races use time as the final tie-break.
+            guard levelId.hasPrefix("random-P2-"), old.crashes == candidate.crashes,
+                  old.reversals == candidate.reversals, candidate.time < old.time else { return false }
+        }
         records[key] = candidate
         if let data = try? JSONEncoder().encode(records) {
             defaults.set(data, forKey: Keys.records)

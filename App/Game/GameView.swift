@@ -84,9 +84,8 @@ struct GameView: View {
                    !session.finished, !session.paused, !topExpanded,
                    session.scenario.stageHints.indices.contains(session.stageNumber) {
                     VStack {
-                        Text(verbatim: session.scenario.stageHints[session.stageNumber])
+                        ChallengeStatus(session: session, follow: appState.cameraMode == .follow)
                             .font(.caption.bold())
-                            .foregroundStyle(Theme.accent)
                             .padding(.horizontal, 12).padding(.vertical, 6)
                             .background(.black.opacity(0.70), in: .capsule)
                             .padding(.top, insets.top + 64)
@@ -672,6 +671,40 @@ struct GameView: View {
         } else {
             appState.path = []
         }
+    }
+}
+
+/// Isolate the live bearing from the parent and the touch controls.
+private struct ChallengeStatus: View {
+    let session: GameSession
+    let follow: Bool
+
+    var body: some View {
+        let _ = session.cameraFrame
+        let problem = session.engine.parkingIssue
+        HStack(spacing: 7) {
+            switch problem {
+            case .wrongEntry:
+                Label("challenge.reenter", systemImage: "arrow.uturn.backward")
+            case .wrongHeading:
+                Label("challenge.align", systemImage: "steeringwheel")
+            case nil:
+                if follow, let goal = session.engine.stageTargets.first {
+                    let dx = goal.x - session.carCentre.x
+                    let dy = goal.y - session.carCentre.y
+                    let metres = hypot(dx, dy)
+                    if metres > session.vehicle.length {
+                        Image(systemName: "arrow.right")
+                            .rotationEffect(.radians(atan2(dy, dx) + session.cameraRotation))
+                        Text(verbatim: "\(Int(metres.rounded())) m").monospacedDigit()
+                    }
+                }
+                if let hints = session.level.stageHints, hints.indices.contains(session.stageNumber) {
+                    Text(verbatim: hints[session.stageNumber])
+                }
+            }
+        }
+        .foregroundStyle(problem == nil ? Theme.accent : Color.orange)
     }
 }
 

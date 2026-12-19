@@ -27,9 +27,11 @@ enum RandomLevelGenerator {
             let route = ChallengeRoute(seed: seed, attempt: attempt)
             var yard = ChallengeYard(route)
             guard let level = yard.build(), !Task.isCancelled else { continue }
-            let score = min(100, Int(route.turns * 4) + min(route.reversals, 7) * 4
+            let raw = Int(route.turns * 4) + min(route.reversals, 7) * 4
                 + (route.stops.count - 1) * 9 + Int(route.distance / route.vehicle.length)
-                + yard.pressure)
+                + yard.pressure
+            // Reserve headroom for the longest three-stop routes.
+            let score = raw <= 60 ? raw : min(100, 60 + (raw - 60) / 2)
             let result = GeneratedChallenge(level: level, seed: seed, score: score, attempt: attempt)
             guard score >= seed.tier.minimumScore, result.fits(route.vehicle),
                   route.replay(level) else { continue }
@@ -97,9 +99,13 @@ private struct ChallengeYard {
             $0.y > bounds.y && $0.y < bounds.y + bounds.h
         }), !solids.contains(where: { Collision.rectsOverlap(r, $0) }),
             !reserved.contains(where: { Collision.rectsOverlap(r, $0) }) else { return false }
+        // Keep cosmetic variation out of the layout RNG stream.
+        let paint = ["#c1c8d1", "#416585", "#b55146", "#68717d", "#dddbcf", "#537776"]
+        let colour = (items.count * 5 + Int(route.seed.number)) % paint.count
+        let tint = type == "car" || type == "container" ? paint[colour] : ItemDefs.all[type]?.color
         solids.append(r)
         items.append(LevelItem(id: "p\(items.count)", type: type, x: x - bounds.x, y: y - bounds.y,
-                               w: w, h: h, angle: angle, color: ItemDefs.all[type]?.color))
+                               w: w, h: h, angle: angle, color: tint))
         return true
     }
 

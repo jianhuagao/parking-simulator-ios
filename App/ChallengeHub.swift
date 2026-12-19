@@ -182,7 +182,16 @@ struct ChallengeHub: View {
                     Label(String(format: String(localized: "challenge.swap"), appState.vehicle.label),
                           systemImage: "arrow.triangle.2.circlepath")
                 }.font(.footnote.bold())
-                Text("challenge.swapHint").font(.caption).foregroundStyle(Theme.paintDim)
+                let alternate = "random-" + seed.code + "|" + appState.vehicle.id
+                if let result = appState.records[alternate] {
+                    HStack {
+                        Label("\(result.stars)/3", systemImage: "star.fill").foregroundStyle(Theme.accent)
+                        Text(verbatim: Format.time(result.time))
+                        if history.medals.contains(alternate) { Image(systemName: "medal.fill") }
+                    }.font(.caption.bold())
+                } else {
+                    Text("challenge.swapHint").font(.caption).foregroundStyle(Theme.paintDim)
+                }
             }
         }
         .padding(16)

@@ -33,9 +33,10 @@ struct ChallengeSeed: Hashable, Sendable, Identifiable {
             let value = (number >> (shift * 5)) & 31
             return Self.alphabet[Int(value)]
         }
-        let body = "P2-\(vehicleID.uppercased())-\(tier.rawValue)-\(String(digits))"
-        let check = body.utf8.reduce(0) { ($0 * 33 + Int($1)) % 32 }
-        return body + String(Self.alphabet[check])
+        let prefix = "P2-\(vehicleID.uppercased())-\(tier.rawValue)-"
+        let initial = prefix.utf8.reduce(0) { ($0 * 17 + Int($1)) % 32 }
+        let check = digits.reduce(initial) { ($0 * 17 + Self.alphabet.firstIndex(of: $1)!) % 32 }
+        return prefix + String(digits) + String(Self.alphabet[check])
     }
 
     init(vehicle: Vehicle, tier: ChallengeTier, number: UInt32) {
@@ -45,8 +46,9 @@ struct ChallengeSeed: Hashable, Sendable, Identifiable {
     }
 
     init?(code raw: String) {
-        let input = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            .uppercased().replacingOccurrences(of: "#", with: "")
+        guard raw.utf8.count <= 80 else { return nil }
+        var input = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if input.first == "#" { input.removeFirst() }
         let parts = input.split(separator: "-", omittingEmptySubsequences: false)
         guard parts.count == 4, parts[0] == "P2", parts[3].count == 8,
               Vehicles.exists(parts[1].lowercased()),

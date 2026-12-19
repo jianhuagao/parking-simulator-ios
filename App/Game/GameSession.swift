@@ -157,7 +157,7 @@ final class GameSession {
                       predictedPath: auxiliary || unaided || finished ? [] : predictedPaths(),
                       targets: examGuideTargets() ?? engine.stageTargets,
                       holdProgress: engine.holdProgress,
-                      inTarget: engine.isInTarget,
+                      inTarget: engine.parkingIssue == nil && engine.isInTarget,
                       crashMarkers: auxiliary ? [] : crashMarkers,
                       time: auxiliary ? 0 : elapsedWall, shake: auxiliary ? .zero : shake)
     }
