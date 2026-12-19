@@ -36,7 +36,9 @@ enum RandomLevelGenerator {
     static func generate(_ seed: ChallengeSeed) -> GeneratedChallenge? {
         if seed.isLot { return ParkingLot.generate(seed) }
         let advanced = seed.format == .advanced
-        for attempt in 0..<(advanced ? 24 : 12) {
+        let alternateStreet = advanced && seed.tier == .normal && seed.scene == .parallel
+        let attempts = alternateStreet ? 28 : (advanced ? 24 : 12)
+        for attempt in 0..<attempts {
             guard !Task.isCancelled else { return nil }
             let route = ChallengeRoute(seed: seed, attempt: attempt)
             var yard = ChallengeYard(route)

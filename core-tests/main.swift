@@ -1272,6 +1272,12 @@ do {
                 check(false, "advanced generation \(seed.code)")
                 continue
             }
+            if seed.code == "P3-S60-2-0003TZBC" {
+                let route = ChallengeRoute(seed: seed, attempt: generated.attempt)
+                check(route.replay(generated.level), "S60 parallel replay")
+                check(!ChallengeSearch.trivial(generated.level, vehicle: car, budget: route.distance * 0.68),
+                      "S60 parallel still rejects shortcuts")
+            }
             let goals = generated.level.stages?.flatMap { $0 } ?? []
             check(ChallengeSeed(code: seed.code) == seed && goals.count >= max(1, tier.rawValue - 1),
                   "P3 sequence \(seed.code)")

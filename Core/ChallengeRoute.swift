@@ -80,7 +80,7 @@ struct ChallengeRoute: Sendable {
         poses = [Kinematics.centerToRear(x: 0, y: 0, angle: angle, vehicle: vehicle)]
         rng = random
         sweep.append(CarBody.rect(pose: final, vehicle: vehicle))
-        compose(mirrorExit: seed.format == .advanced && attempt >= 12)
+        compose(mirrorExit: seed.format == .advanced && attempt >= 12, alternateStreet: attempt >= 24)
         stops.append(strokes.count)
     }
 
@@ -126,7 +126,7 @@ struct ChallengeRoute: Sendable {
         straight(rng.value(0.63, 0.90), -1)
     }
 
-    private mutating func compose(mirrorExit: Bool) {
+    private mutating func compose(mirrorExit: Bool, alternateStreet: Bool) {
         let scene = seed.scene
         let offset = rng.value(seed.format == .advanced ? 35 : 29, 44)
         let longRun = rng.value(1.15, 1.85)
@@ -163,7 +163,13 @@ struct ChallengeRoute: Sendable {
             shift(24, -1)
             straight(0.68, -1)
         case .parallel:
-            if tier >= 2 { bend(65); straight(0.8) }
+            if tier >= 2 {
+                // The normal P3 departure turns −64°. A +65° turn can
+                // put the bay back on the spawn axis, admitting a shortcut.
+                // Only after all original candidates fail, turn the other way.
+                bend(alternateStreet ? -65 : 65)
+                straight(0.8)
+            }
             straight(1.9)
             shift(-rng.value(36, 46), -1)
         case .diagonal:
