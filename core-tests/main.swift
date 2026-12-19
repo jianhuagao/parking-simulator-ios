@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Self-contained assertion harness (way-journal-ios core-tests pattern).
 // Logic tests ported from web tests/{geometry,collision,vehicles,custom}.test.js;

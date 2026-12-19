@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Bounds for a mirror's centre. Saved coordinates are fractions of
 /// this region so a rotation or camera change cannot strand the mirror.
