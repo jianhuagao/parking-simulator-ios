@@ -1,6 +1,176 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "menu.examPractice": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "四项连考"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Four-part test"
+          }
+        }
+      }
+    },
+    "menu.highScore": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最高 %d 分"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best score %d"
+          }
+        }
+      }
+    },
+    "menu.clears": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "累计通关 %d 次"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d clears"
+          }
+        }
+      }
+    },
+    "menu.progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已通关 %d / %d"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d / %d cleared"
+          }
+        }
+      }
+    },
+    "storage.exitWithoutDraft": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍然退出"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave anyway"
+          }
+        }
+      }
+    },
+    "storage.exitTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法更新草稿，退出可能丢失本次修改。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The draft could not be updated. Leaving may lose your changes."
+          }
+        }
+      }
+    },
+    "storage.draftReadError": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取编辑器草稿。已保留原文件，请检查设备存储后重试。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to load editor drafts. The original file was preserved. Check device storage and try again."
+          }
+        }
+      }
+    },
+    "storage.levelReadError": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取自定义关卡。已保留原文件，请检查设备存储后重试。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to load custom levels. The original file was preserved. Check device storage and try again."
+          }
+        }
+      }
+    },
+    "storage.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地存储异常"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local storage error"
+          }
+        }
+      }
+    },
+    "random.generating": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在生成并检查车位…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generating and checking the parking space…"
+          }
+        }
+      }
+    },
     "a11y.brakeReverse": {
       "extractionState": "manual",
       "localizations": {
@@ -2259,13 +2429,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "内置关卡资源缺失（builtin.json / samples.json），请检查 App 打包。"
+            "value": "内置关卡资源缺失（builtin.json / large.json / samples.json），请检查 App 打包。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bundled level resources are missing (builtin.json / samples.json). Check the app bundle."
+            "value": "Bundled level resources are missing (builtin.json / large.json / samples.json). Check the app bundle."
           }
         }
       }

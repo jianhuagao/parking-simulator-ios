@@ -15,7 +15,10 @@ final class GameSession {
     let vehicle: Vehicle
     let scenario: Scenario
 
-    private(set) var engine: GameEngine
+    let engine: GameEngine
+    let hasCanopy: Bool
+    private(set) var cameraFrame = 0
+    private var radarWasEnabled = true
     private(set) var frame: Int = 0 // bumped every tick to redraw the Canvas
     private(set) var paused = false
     private(set) var result: (stars: Int, time: Double, crashes: Int, reversals: Int)?
@@ -72,21 +75,20 @@ final class GameSession {
     var wheelDragging = false
 
     static let wheelLock: Double = 2.35 // ~135 degrees of wheel travel
-    private static let step: Double = 1.0 / 60.0
+    private static let step = SimulationClock.step
     /// Button steering winds at the vehicle's own profile rate
     /// (large vehicles slower than the car's 60°/s).
     private var buttonSteerRate: Double {
         Dynamics.profile(for: vehicle).steerRate
     }
 
-    private var lastTick: Date?
-    private var accumulator: Double = 0
+    @ObservationIgnored private var clock = SimulationClock()
     // Predicted-path cache: recomputed only when pose/steer/direction move.
-    private var predictedCache: [[Vec2]] = []
-    private var predictedKey: (x: Double, y: Double, theta: Double,
+    @ObservationIgnored private var predictedCache: [[Vec2]] = []
+    @ObservationIgnored private var predictedKey: (x: Double, y: Double, theta: Double,
                                steer: Double, forward: Bool)?
-    private var elapsedWall: Double = 0
-    private var shakeMagnitude: Double = 0
+    @ObservationIgnored private var elapsedWall: Double = 0
+    @ObservationIgnored private var shakeMagnitude: Double = 0
     @ObservationIgnored private weak var appState: AppState?
     /// Editor playtests do not write best records.
     var recordsEnabled = true
@@ -95,6 +97,8 @@ final class GameSession {
 
     init(level: Level, source: LevelSource, appState: AppState) {
         self.level = level
+        self.hasCanopy = level.items.contains { $0.type == "tree" }
+            || level.scenery?.contains { $0.layer == "top" } == true
         self.source = source
         // Vehicle resolves by the level's family: a large map always
         // drives the selected large vehicle, never the car selection.
@@ -138,19 +142,22 @@ final class GameSession {
     var carAngle: Double { engine.pose.theta }
 
     var braking: Bool { engine.braking }
-    var reversing: Bool { engine.speed < -0.05 || (brakeHeld && engine.speed <= 0.05) }
+    var reversing: Bool {
+        engine.speed < -0.05 || (brakeHeld && !gasHeld && engine.speed <= 0.05)
+    }
 
-    func snapshot(sensorsEnabled: Bool) -> SceneSnapshot {
+    func snapshot(sensorsEnabled: Bool, auxiliary: Bool = false) -> SceneSnapshot {
         SceneSnapshot(level: level, scenario: scenario, vehicle: vehicle,
                       carCentre: carCentre, carAngle: engine.pose.theta,
                       braking: braking, reversing: reversing,
                       steer: engine.steer,
                       sensors: engine.sensors, showSensors: sensorsEnabled,
-                      predictedPath: finished ? [] : predictedPaths(),
+                      predictedPath: auxiliary || finished ? [] : predictedPaths(),
                       targets: examGuideTargets() ?? engine.stageTargets,
                       holdProgress: engine.holdProgress,
                       inTarget: engine.isInTarget,
-                      crashMarkers: crashMarkers, time: elapsedWall, shake: shake)
+                      crashMarkers: auxiliary ? [] : crashMarkers,
+                      time: auxiliary ? 0 : elapsedWall, shake: auxiliary ? .zero : shake)
     }
 
     /// Exam guide target for the current phase (the engine's own stage
@@ -181,8 +188,7 @@ final class GameSession {
 
     func setPaused(_ value: Bool) {
         paused = value
-        lastTick = nil
-        accumulator = 0
+        clock = SimulationClock()
         if value { clearInputs() }
         SoundEngine.shared.setActive(!value && !finished, owner: soundOwner)
     }
@@ -202,8 +208,11 @@ final class GameSession {
         crashMarkers = []
         shake = .zero
         shakeMagnitude = 0
-        accumulator = 0
-        lastTick = nil
+        clock = SimulationClock()
+        stageToastUntil = nil
+        stageHint = nil
+        elapsedWall = 0
+        cameraFrame += 1
         clearInputs()
         wheelAngle = 0
         paused = false
@@ -228,28 +237,24 @@ final class GameSession {
 
     // MARK: Fixed-step loop (driven by CADisplayLink, see GameView)
 
-    func tick(now: Date, steeringMode: SteeringMode, sensorsEnabled: Bool) {
-        // Paused/finished: no state changes, so no redraws either.
-        guard !paused, !finished else { lastTick = nil; return }
-        frame += 1
-        guard let last = lastTick else { lastTick = now; return }
-        let dt = min(0.1, max(0, now.timeIntervalSince(last)))
-        lastTick = now
-        elapsedWall += dt
-
-        // Steering wheel springs back to centre when released.
-        if steeringMode == .wheel, !wheelDragging, wheelAngle != 0 {
-            let decay = exp(-dt * 7)
-            wheelAngle *= decay
-            if abs(wheelAngle) < 0.002 { wheelAngle = 0 }
-        }
-
-        accumulator += dt
+    func tick(now: Double, steeringMode: SteeringMode, sensorsEnabled: Bool) {
+        guard !paused, !finished else { return }
+        let count = clock.advance(to: now)
+        guard count > 0 else { return }
+        let previousPose = engine.pose
+        let previousSteer = engine.steer
+        let previousStage = engine.stageIndex
+        let previousPhase = examPhase
         var steps = 0
-        while accumulator >= Self.step, steps < 6 {
-            accumulator -= Self.step
+        for _ in 0..<count {
             steps += 1
-            let events = engine.step(input: currentInput(mode: steeringMode), dt: Self.step)
+            // Apply spring return per physics step, including catch-up frames.
+            if steeringMode == .wheel, !wheelDragging, wheelAngle != 0 {
+                wheelAngle *= exp(-Self.step * 7)
+                if abs(wheelAngle) < 0.002 { wheelAngle = 0 }
+            }
+            let events = engine.step(input: currentInput(mode: steeringMode),
+                                     dt: Self.step, sensorsEnabled: sensorsEnabled)
             for event in events { handle(event) }
             if let judge = examJudge {
                 for event in judge.update(pose: engine.pose, speed: engine.speed,
@@ -259,7 +264,15 @@ final class GameSession {
             }
             if finished { break }
         }
-        if steps == 6 { accumulator = 0 } // drop backlog after a hitch
+        let dt = Double(steps) * Self.step
+        elapsedWall += dt
+        frame += 1
+        // Mirrors don't use the animated parking lines or impact effects.
+        if radarWasEnabled != sensorsEnabled || previousPose != engine.pose || previousSteer != engine.steer
+            || previousStage != engine.stageIndex || previousPhase != (examJudge?.phase ?? previousPhase) {
+            radarWasEnabled = sensorsEnabled
+            cameraFrame += 1
+        }
 
         // Age crash markers and decay shake.
         for i in crashMarkers.indices { crashMarkers[i].age += dt }
@@ -268,15 +281,17 @@ final class GameSession {
             shakeMagnitude *= exp(-dt * 9)
             shake = CGSize(width: Double.random(in: -shakeMagnitude...shakeMagnitude),
                            height: Double.random(in: -shakeMagnitude...shakeMagnitude))
-        } else {
+        } else if shake != .zero {
             shake = .zero
         }
 
         // Follow camera: position locks to the car in the view; rotation
         // eases toward nose-up (web updateCamera, dt*8).
         let targetRotation = -engine.pose.theta - .pi / 2
-        cameraRotation += Geometry.wrapAngle(targetRotation - cameraRotation)
-            * min(1, dt * 8)
+        let rotationDelta = Geometry.wrapAngle(targetRotation - cameraRotation)
+        if abs(rotationDelta) > 0.00001 {
+            cameraRotation += rotationDelta * (1 - exp(-dt * 8))
+        }
 
         // Near-view zoom eases toward its target (nearViewZoom in
         // follow mode, 1x otherwise); assigned only while actually
@@ -317,7 +332,7 @@ final class GameSession {
             if remaining != examTimeRemaining { examTimeRemaining = remaining }
         }
 
-        updateAudio(sensorsEnabled: sensorsEnabled)
+        if !finished { updateAudio(sensorsEnabled: sensorsEnabled) }
     }
 
     func expireExamToast() {
@@ -391,7 +406,7 @@ final class GameSession {
     private func handleExam(_ event: ExamEvent) {
         guard let judge = examJudge else { return }
         switch event {
-        case .deduction(let deduction):
+        case .deduction:
             Haptics.shared.crash(intensity: 1.2)
             examToast = String(localized: "exam.deduct.parallelLine")
             examToastUntil = Date().addingTimeInterval(2.2)
@@ -428,19 +443,10 @@ final class GameSession {
     private func updateAudio(sensorsEnabled: Bool) {
         let dyn = Dynamics.profile(for: vehicle)
         let maxSpeed = engine.speed >= 0 ? dyn.maxFwd : dyn.maxRev
-        var distance = Double.infinity
-        if sensorsEnabled, engine.sensors.count >= 6 {
-            let front = engine.sensors[0..<3].compactMap { $0 }.min() ?? .infinity
-            let rear = engine.sensors[3..<6].compactMap { $0 }.min() ?? .infinity
-            distance = engine.speed >= 0 ? front : rear
-            if SoundEngine.sensorLevel(min(front, rear)) == 4 {
-                distance = min(front, rear)
-            }
-        }
         SoundEngine.shared.update(
             speedFrac: min(1, abs(engine.speed) / maxSpeed),
-            throttle: (gasHeld || brakeHeld) && !braking ? 1 : 0,
-            sensorDistance: distance,
+            throttle: (gasHeld != brakeHeld) && !braking ? 1 : 0,
+            warningLevel: sensorsEnabled ? engine.warningLevel : 0,
             pitchScale: vehicle.vehicleClass == .large ? 0.62 : 1.0)
     }
 }

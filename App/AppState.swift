@@ -139,7 +139,12 @@ final class AppState {
     private(set) var builtinLevels: [Level] = []
     private(set) var largeLevels: [Level] = []
     private(set) var sampleLevels: [Level] = []
-    private(set) var customLevels: [Level] = []
+    private var customLevels: [Level] { levelStore.value }
+    private var levelStore = JSONStore(url: URL.documentsDirectory.appending(path: "custom-levels.json"),
+                                       initial: [Level]())
+    private var draftStore = JSONStore(url: URL.documentsDirectory.appending(path: "editor-drafts.json"),
+                                       initial: [String: EditorDraft]())
+    var storageError: String?
     private(set) var catalogError: String?
     /// Bundled catalogues / records / custom / drafts load after
     /// the home screen's first frame (see ensureDeferredData):
@@ -253,8 +258,10 @@ final class AppState {
         deferredLoaded = true
         loadCatalogs()
         loadRecords()
-        loadCustomLevels()
-        loadEditorDrafts()
+        do { try levelStore.load() }
+        catch { storageError = String(localized: "storage.levelReadError") }
+        do { try draftStore.load() }
+        catch { storageError = String(localized: "storage.draftReadError") }
         SoundEngine.shared.setEnabled(soundEnabled)
         Haptics.shared.enabled = hapticsEnabled
         Haptics.shared.buttonLevel = buttonHapticsLevel
@@ -305,13 +312,40 @@ final class AppState {
 
     // MARK: Random challenge
 
-    /// Generate a fresh random map for the current vehicle and open it.
-    /// `replacing` swaps the current game route (result/pause "new map")
-    /// instead of pushing a new one from the menu.
+    private(set) var generatingMap = false
+    @ObservationIgnored private var generationTask: Task<Void, Never>?
+
     func startRandomChallenge(replacing: Bool = false) {
-        var level = RandomLevelGenerator.generate(
-            seed: UInt64.random(in: UInt64.min...UInt64.max),
-            vehicle: vehicle)
+        guard !generatingMap else { return }
+        let selected = vehicle
+        let origin = path
+        let seed = UInt64.random(in: UInt64.min...UInt64.max)
+        generatingMap = true
+        generationTask = Task { [weak self] in
+            let worker = Task.detached(priority: .userInitiated) {
+                RandomLevelGenerator.generate(seed: seed, vehicle: selected)
+            }
+            let level = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.generatingMap = false
+            self.generationTask = nil
+            guard self.path == origin, self.vehicle.id == selected.id else { return }
+            self.openRandomLevel(level, replacing: replacing)
+        }
+    }
+
+    func cancelRandomChallenge() {
+        generationTask?.cancel()
+        generationTask = nil
+        generatingMap = false
+    }
+
+    private func openRandomLevel(_ generated: Level, replacing: Bool) {
+        var level = generated
         // Localise name/hint here; Core only tags the template in group.
         level.name = String(localized: "menu.random")
         switch level.group {
@@ -392,7 +426,7 @@ final class AppState {
         return records["\(levelId)|\(vehicleId)"]
     }
 
-    /// Store if better (more stars, then fewer crashes, then faster).
+    /// Store if better (fewer crashes, then fewer reversals).
     /// Returns true when this run set a new best.
     @discardableResult
     func saveRecord(levelId: String, vehicleId: String, candidate: BestRecord) -> Bool {
@@ -418,7 +452,7 @@ final class AppState {
         builtinLevels = loadBundled("builtin")
         largeLevels = loadBundled("large")
         sampleLevels = loadBundled("samples")
-        if builtinLevels.isEmpty && sampleLevels.isEmpty {
+        if builtinLevels.isEmpty || largeLevels.isEmpty || sampleLevels.isEmpty {
             catalogError = String(localized: "error.catalogMissing")
         }
     }
@@ -436,21 +470,15 @@ final class AppState {
 
     // MARK: Custom levels (Documents/custom-levels.json, [Level])
 
-    private var customLevelsURL: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("custom-levels.json")
-    }
-
-    private func loadCustomLevels() {
-        guard let data = try? Data(contentsOf: customLevelsURL),
-              let levels = try? JSONDecoder().decode([Level].self, from: data)
-        else { return }
-        customLevels = levels
-    }
-
-    private func persistCustomLevels() {
-        guard let data = try? JSONEncoder().encode(customLevels) else { return }
-        try? data.write(to: customLevelsURL, options: .atomic)
+    private func storeLevel(_ level: Level) throws {
+        ensureDeferredData()
+        try levelStore.update { levels in
+            if let i = levels.firstIndex(where: { $0.id == level.id }) {
+                levels[i] = level
+            } else {
+                levels.append(level)
+            }
+        }
     }
 
     /// Import one level from file/pasted JSON. Throws a user-facing message.
@@ -464,85 +492,54 @@ final class AppState {
         if let first = problems.first {
             throw ImportError.invalid(first)
         }
-        // Same id replaces the previous copy (re-importing an updated file).
-        if let i = customLevels.firstIndex(where: { $0.id == level.id }) {
-            customLevels[i] = level
-        } else {
-            customLevels.append(level)
-        }
-        persistCustomLevels()
+        try storeLevel(level)
         return level
     }
 
-    func deleteCustomLevel(id: String) {
-        customLevels.removeAll { $0.id == id }
-        persistCustomLevels()
-        clearEditorDraft(key: EditorLaunch.custom(levelId: id).draftKey)
+    func deleteCustomLevel(id: String) throws {
+        ensureDeferredData()
+        try levelStore.update { levels in levels.removeAll { $0.id == id } }
+        try clearEditorDraft(key: EditorLaunch.custom(levelId: id).draftKey)
     }
 
     /// Insert or replace a custom level (editor save). Returns the level
     /// as stored (updatedAt refreshed).
     @discardableResult
-    func upsertCustomLevel(_ level: Level) -> Level {
+    func upsertCustomLevel(_ level: Level) throws -> Level {
         var stored = level
         stored.custom = true
         stored.updatedAt = LevelCodec.nowISO()
         if stored.createdAt == nil { stored.createdAt = stored.updatedAt }
-        if let i = customLevels.firstIndex(where: { $0.id == stored.id }) {
-            customLevels[i] = stored
-        } else {
-            customLevels.append(stored)
-        }
-        persistCustomLevels()
+        try storeLevel(stored)
         return stored
     }
 
     @discardableResult
-    func duplicateCustomLevel(id: String) -> Level? {
+    func duplicateCustomLevel(id: String) throws -> Level? {
         guard let source = level(source: .custom, id: id) else { return nil }
         let copy = LevelCodec.cloneForEditing(
             source, nameSuffix: String(localized: "editor.copySuffix"))
-        return upsertCustomLevel(copy)
+        return try upsertCustomLevel(copy)
     }
 
     // MARK: Editor drafts (Documents/editor-drafts.json, [key: EditorDraft])
 
-    private(set) var editorDrafts: [String: EditorDraft] = [:]
-
-    private var editorDraftsURL: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("editor-drafts.json")
-    }
-
-    private func loadEditorDrafts() {
-        guard let data = try? Data(contentsOf: editorDraftsURL),
-              let drafts = try? JSONDecoder().decode([String: EditorDraft].self,
-                                                     from: data)
-        else { return }
-        editorDrafts = drafts
-    }
-
-    private func persistEditorDrafts() {
-        guard let data = try? JSONEncoder().encode(editorDrafts) else { return }
-        try? data.write(to: editorDraftsURL, options: .atomic)
-    }
-
     func editorDraft(for launch: EditorLaunch) -> EditorDraft? {
         ensureDeferredData()
-        return editorDrafts[launch.draftKey]
+        return draftStore.value[launch.draftKey]
     }
 
-    func saveEditorDraft(_ draft: EditorDraft, for launch: EditorLaunch) {
+    func saveEditorDraft(_ draft: EditorDraft, for launch: EditorLaunch) throws {
         ensureDeferredData()
-        editorDrafts[launch.draftKey] = draft
-        persistEditorDrafts()
+        let old = draftStore.value[launch.draftKey]
+        if old?.level == draft.level && old?.selection == draft.selection { return }
+        try draftStore.update { $0[launch.draftKey] = draft }
     }
 
-    func clearEditorDraft(key: String) {
+    func clearEditorDraft(key: String) throws {
         ensureDeferredData()
-        if editorDrafts.removeValue(forKey: key) != nil {
-            persistEditorDrafts()
-        }
+        guard draftStore.value[key] != nil else { return }
+        try draftStore.update { $0[key] = nil }
     }
 
     /// The level an editor session starts from: the autosaved draft when

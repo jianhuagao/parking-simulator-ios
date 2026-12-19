@@ -2,8 +2,6 @@ import SwiftUI
 
 @main
 struct ParkingSimulatorApp: App {
-    // Vends the editor's landscape-only orientation mask (Orientation.swift).
-    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var appState = AppState()
 
     var body: some Scene {
@@ -25,6 +23,30 @@ struct RootView: View {
                 }
         }
         .tint(Theme.accent)
+        .alert("storage.title", isPresented: Binding(
+            get: { appState.storageError != nil },
+            set: { if !$0 { appState.storageError = nil } }
+        )) {
+            Button("common.ok", role: .cancel) { appState.storageError = nil }
+        } message: {
+            Text(verbatim: appState.storageError ?? "")
+        }
+        .disabled(appState.generatingMap)
+        .overlay {
+            if appState.generatingMap {
+                ZStack {
+                    Color.black.opacity(0.38).ignoresSafeArea()
+                    VStack(spacing: 16) {
+                        ProgressView().tint(Theme.accent)
+                        Text("random.generating").font(.headline)
+                        Button("common.cancel") { appState.cancelRandomChallenge() }
+                            .buttonStyle(.glass)
+                    }
+                    .padding(24)
+                    .glassPanel(cornerRadius: 24)
+                }
+            }
+        }
     }
 
     @ViewBuilder

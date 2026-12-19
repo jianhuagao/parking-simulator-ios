@@ -59,15 +59,17 @@ public final class GameEngine {
     /// Contact points of the most recent crash (for markers/scars in UI).
     public private(set) var lastCrashContacts: [(obstacleIndex: Int, point: Vec2)] = []
 
+    private let geometry: DrivingGeometry
     private var blockedDir: Double = 0
     private var distSinceBlock: Double = 0
     private var moveDir: Double = 0
     private var hold: Double = 0
+    private var sensorsActive = true
     private var sensorClock: Double = 0
     private var nextBeep: Double = 0
     private var continuousBeep = false
     private var wheelZones: [[Int]] = []
-    private var wheelPrev: [Vec2]?
+    private var wheelPrev: [Vec2] = []
 
     public static let holdTime = 1.0
     public static let lil6HoldTime = 3.0
@@ -77,7 +79,10 @@ public final class GameEngine {
     /// Large vehicles: sensors reach further (longer overhangs) and
     /// the predicted tyre paths run longer, or the guide ends before
     /// the tail has even started to swing.
-    public var sensorRange: Double { vehicle.vehicleClass == .large ? 2.5 : Self.sensorRange }
+    public static func sensorRange(for vehicle: Vehicle) -> Double {
+        vehicle.vehicleClass == .large ? 2.5 : Self.sensorRange
+    }
+    public var sensorRange: Double { Self.sensorRange(for: vehicle) }
     public var predictDist: Double {
         vehicle.vehicleClass == .large ? 4.5 : Self.predictDist
     }
@@ -86,10 +91,10 @@ public final class GameEngine {
     public init(scenario: Scenario, vehicle: Vehicle) {
         self.scenario = scenario
         self.vehicle = vehicle
+        self.geometry = DrivingGeometry(scenario: scenario, vehicle: vehicle)
         self.pose = scenario.startPose
-        self.wheelZones = Kinematics.wheelPositions(pose, vehicle: vehicle)
-            .map { zonesAt($0) }
-        self.sensors = computeSensors()
+        resetWheelZones()
+        sensors = computeSensors()
     }
 
     public var stageTargets: [TargetSpec] {
@@ -123,16 +128,17 @@ public final class GameEngine {
         finished = false; blockedDir = 0; distSinceBlock = 0
         stageIndex = 0; hold = 0; holdProgress = 0
         lastCrashContacts = []
+        sensorsActive = true
         sensorClock = 0; nextBeep = 0; continuousBeep = false
-        wheelZones = Kinematics.wheelPositions(pose, vehicle: vehicle).map { zonesAt($0) }
-        wheelPrev = nil
+        resetWheelZones()
         sensors = computeSensors()
     }
 
     // MARK: simulation
 
     @discardableResult
-    public func step(input: DriveInput, dt: Double) -> [GameEvent] {
+    public func step(input: DriveInput, dt: Double, sensorsEnabled: Bool = true) -> [GameEvent] {
+        lastCurbClimbs = []
         guard !finished, dt > 0 else { return [] }
         var events: [GameEvent] = []
         elapsed += dt
@@ -187,22 +193,15 @@ public final class GameEngine {
                 Kinematics.advance(startPose, ds: ds * fraction,
                                    delta: steer, vehicle: vehicle)
             }
-            func hitsAt(_ p: Pose) -> [Obstacle] {
-                let body = CarBody.shape(pose: p, vehicle: vehicle)
-                return scenario.obstacles.filter {
-                    Collision.shapesOverlap(body, $0.collisionShape)
-                }
-            }
             let nextPose = poseAt(1)
-            let hits = hitsAt(nextPose)
-            if !hits.isEmpty {
+            if geometry.collides(at: nextPose) {
                 // Advance to (just before) the contact point: binary-search
                 // the largest collision-free fraction of this frame's travel
                 // (8 iterations, sub-millimetre gap at full speed).
                 var lo = 0.0, hi = 1.0
                 for _ in 0..<8 {
                     let mid = (lo + hi) / 2
-                    if !hitsAt(poseAt(mid)).isEmpty {
+                    if geometry.collides(at: poseAt(mid)) {
                         hi = mid
                     } else { lo = mid }
                 }
@@ -212,14 +211,9 @@ public final class GameEngine {
                     moveDir = md
                     pose = poseAt(lo)
                 }
-                let contactPose = Kinematics.advance(
-                    pose, ds: ds * (hi - lo), delta: steer, vehicle: vehicle)
-                let body = CarBody.shape(pose: contactPose, vehicle: vehicle)
-                lastCrashContacts = hits.map { obstacle in
-                    (obstacleIndex: obstacle.index,
-                     point: Collision.contactPoint(
-                        body, obstacle.collisionShape))
-                }
+                // Only the first contact belongs to this impact. An obstacle
+                // at the end of the full step may still be out of reach.
+                lastCrashContacts = geometry.contacts(at: poseAt(hi))
                 let dir = speed > 0 ? 1.0 : -1.0
                 if blockedDir != dir {
                     crashes += 1
@@ -240,17 +234,34 @@ public final class GameEngine {
                         if distSinceBlock > 0.5 { blockedDir = 0 }
                     }
                 }
-                checkCurbs()
+            }
+            if pose != startPose {
+                if !scenario.curbZones.isEmpty { checkCurbs() }
+                if sensorsEnabled && sensorsActive { sensors = computeSensors() }
             }
         }
 
-        sensors = computeSensors()
-        if let tick = sensorTickEvent() { events.append(tick) }
+        if sensorsEnabled {
+            if !sensorsActive { sensors = computeSensors() }
+            if let tick = sensorTickEvent() { events.append(tick) }
+        } else if sensorsActive {
+            sensors = Array(repeating: nil, count: 6)
+            nextBeep = 0
+            continuousBeep = false
+        }
+        sensorsActive = sensorsEnabled
         events.append(contentsOf: checkTargets(dt: dt))
         return events
     }
 
     // MARK: curbs
+
+    private func resetWheelZones() {
+        lastCurbClimbs = []
+        guard !scenario.curbZones.isEmpty else { return }
+        wheelPrev = Kinematics.wheelPositions(pose, vehicle: vehicle)
+        wheelZones = wheelPrev.map { zonesAt($0) }
+    }
 
     private func zonesAt(_ w: Vec2) -> [Int] {
         scenario.curbZones.enumerated().compactMap { i, z in
@@ -263,7 +274,7 @@ public final class GameEngine {
     public private(set) var lastCurbClimbs: [Int] = []
 
     private func checkCurbs() {
-        let prev = wheelPrev ?? Kinematics.wheelPositions(pose, vehicle: vehicle)
+        let prev = wheelPrev
         let cur = Kinematics.wheelPositions(pose, vehicle: vehicle)
         var climbed: [Int] = []
         for wi in cur.indices {
@@ -337,7 +348,7 @@ public final class GameEngine {
     /// Does the precise body silhouette touch any edge line of the target
     /// frame (within the painted line's width)?
     private func touchesTargetFrame(_ spec: TargetSpec) -> Bool {
-        let bodyPts = Collision.shapePoints(CarBody.shape(pose: pose, vehicle: vehicle))
+        let bodyPts = Collision.shapePoints(geometry.body(at: pose))
         let frame = Collision.corners(spec.rect)
         let tol = 0.03
         func segDist(_ p: Vec2, _ a: Vec2, _ b: Vec2) -> Double {
@@ -368,17 +379,22 @@ public final class GameEngine {
     /// Parking sensor step for a distance (web render.js sensorLevel):
     /// 0 out of range, 1 slow (1.0–1.5), 2 medium (0.6–1.0),
     /// 3 fast (0.3–0.6), 4 continuous (<0.3).
-    public static func sensorLevel(_ d: Double?) -> Int {
-        guard let d, d < sensorRange else { return 0 }
+    public static func sensorLevel(_ d: Double?, range: Double = GameEngine.sensorRange) -> Int {
+        guard let d, d < range else { return 0 }
         return d < 0.3 ? 4 : d < 0.6 ? 3 : d < 1.0 ? 2 : 1
     }
 
+    public var warningLevel: Int {
+        guard sensors.count == 6 else { return 0 }
+        let front = sensors[0..<3].lazy.compactMap { $0 }.min() ?? .infinity
+        let rear = sensors[3..<6].lazy.compactMap { $0 }.min() ?? .infinity
+        let nearest = min(front, rear)
+        let distance = nearest < 0.3 ? nearest : (lastDir >= 0 ? front : rear)
+        return Self.sensorLevel(distance, range: sensorRange)
+    }
+
     private func sensorTickEvent() -> GameEvent? {
-        let front = sensorFront.compactMap { $0 }.min() ?? .infinity
-        let rear = sensorRear.compactMap { $0 }.min() ?? .infinity
-        var d = lastDir >= 0 ? front : rear
-        if Self.sensorLevel(min(front, rear)) == 4 { d = min(front, rear) }
-        let level = Self.sensorLevel(d)
+        let level = warningLevel
         if level == 0 {
             nextBeep = 0; continuousBeep = false
             return nil
@@ -400,50 +416,7 @@ public final class GameEngine {
         return nil
     }
 
-    // Sensor rays in body-local coordinates (x forward, y right), web sensorRays.
-    private func sensorRays(length: Double? = nil, width: Double? = nil)
-        -> (front: [[(Double, Double, Double)]],
-            rear: [[(Double, Double, Double)]]) {
-        let hl = (length ?? vehicle.length) / 2
-        let hw = (width ?? vehicle.width) / 2
-        let d = Geometry.deg2rad
-        func zone(_ ox: Double, _ oy: Double, _ angles: [Double])
-            -> [(Double, Double, Double)] { angles.map { (ox, oy, $0 * d) } }
-        let front = [
-            zone(hl - 0.15, -hw + 0.15, [-55, -30, -8]),
-            zone(hl, 0, [-6, 0, 6]) + [(hl, -0.45, 0), (hl, 0.45, 0)],
-            zone(hl - 0.15, hw - 0.15, [8, 30, 55]),
-        ]
-        let rear = front.map { z in z.map { (-$0.0, $0.1, Double.pi - $0.2) } }
-        return (front, rear)
-    }
-
     public func computeSensors() -> [Double?] {
-        let body = CarBody.rect(pose: pose, vehicle: vehicle)
-        let c = cos(body.angle), s = sin(body.angle)
-        // Custom levels have a visible perimeter wall; built-ins keep the
-        // original sensor behaviour (bounds invisible to sensors).
-        let near = scenario.obstacles.filter {
-            ($0.type != "bound" || scenario.custom)
-                && hypot($0.x - body.x, $0.y - body.y) < hypot($0.hw, $0.hh) + 5
-        }
-        func zone(_ rays: [(Double, Double, Double)],
-                  origin: CollisionShape, oc: Double, os: Double) -> Double? {
-            var best = Double.infinity
-            for (lx, ly, a) in rays {
-                let ox = origin.x + lx * oc - ly * os
-                let oy = origin.y + lx * os + ly * oc
-                let dx = cos(origin.angle + a), dy = sin(origin.angle + a)
-                for o in near {
-                    best = min(best, Collision.rayShape(
-                        ox: ox, oy: oy, dx: dx, dy: dy,
-                        o.collisionShape, maxT: sensorRange))
-                }
-            }
-            return best < sensorRange ? best : nil
-        }
-        let r = sensorRays()
-        return r.front.map { zone($0, origin: body, oc: c, os: s) }
-            + r.rear.map { zone($0, origin: body, oc: c, os: s) }
+        geometry.sensors(at: pose)
     }
 }

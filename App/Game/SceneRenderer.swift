@@ -52,16 +52,17 @@ struct SceneSnapshot {
 
 final class SpriteCache: @unchecked Sendable {
     static let shared = SpriteCache()
-    private var cache: [String: UIImage] = [:]
-    private let lock = NSLock()
+    private let cache = NSCache<NSString, UIImage>()
+
+    private init() {
+        cache.totalCostLimit = 96 * 1024 * 1024
+    }
 
     /// Sprite for vehicle, multiply-tinted by "#rrggbb" when given
     /// (parked cars); black tint doubles as the drop shadow silhouette.
     func image(vehicleId: String, tintHex: String?) -> UIImage? {
         let key = vehicleId + "|" + (tintHex?.lowercased() ?? "")
-        lock.lock()
-        if let hit = cache[key] { lock.unlock(); return hit }
-        lock.unlock()
+        if let hit = cache.object(forKey: key as NSString) { return hit }
 
         guard let base = UIImage(named: "car-\(vehicleId)") else { return nil }
         var result = base
@@ -71,6 +72,8 @@ final class SpriteCache: @unchecked Sendable {
             // under every car, most visible for the shadow silhouette).
             let format = UIGraphicsImageRendererFormat()
             format.opaque = false
+            // Preserve source pixel dimensions, even on a 3x display.
+            format.scale = base.scale
             let renderer = UIGraphicsImageRenderer(size: base.size, format: format)
             result = renderer.image { ctx in
                 let rect = CGRect(origin: .zero, size: base.size)
@@ -91,7 +94,9 @@ final class SpriteCache: @unchecked Sendable {
                 }
             }
         }
-        lock.lock(); cache[key] = result; lock.unlock()
+        if let image = result.cgImage {
+            cache.setObject(result, forKey: key as NSString, cost: image.bytesPerRow * image.height)
+        }
         return result
     }
 
@@ -486,7 +491,7 @@ enum SceneRenderer {
 
     private static func drawAll(context: GraphicsContext, size: CGSize,
                                 snapshot s: SceneSnapshot, camera: SceneCamera) {
-        var base = context
+        let base = context
         base.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Theme.asphaltDeep))
         guard camera.ppm > 0, camera.ppm.isFinite else { return }
         let ctx = worldContext(context, snapshot: s, camera: camera)
@@ -1150,7 +1155,7 @@ enum SceneRenderer {
         }
     }
 
-    private static func sensorColor(_ d: Double) -> Color {
+    static func sensorColor(_ d: Double) -> Color {
         if d < 0.3 { return Color(red: 0.96, green: 0.26, blue: 0.21) }
         if d < 0.6 { return Color(red: 1.0, green: 0.60, blue: 0.0) }
         if d < 1.0 { return Color(red: 1.0, green: 0.92, blue: 0.23) }
@@ -1170,11 +1175,11 @@ enum SceneRenderer {
             let dir = side == 0 ? 1.0 : -1.0
             let cx = dir * (hl - 1.2)
             for i in 0..<3 {
-                let range = s.vehicle.vehicleClass == .large ? 2.5 : 1.5
+                let range = GameEngine.sensorRange(for: s.vehicle)
                 guard let d = s.sensors[side * 3 + i], d < range else { continue }
                 var a0 = spans[i].0 * .pi / 180, a1 = spans[i].1 * .pi / 180
                 if dir < 0 { (a0, a1) = (.pi - a1, .pi - a0) }
-                let bars = SoundEngine.sensorLevel(d)
+                let bars = GameEngine.sensorLevel(d, range: range)
                 for bar in 0..<bars {
                     var arc = Path()
                     arc.addArc(center: CGPoint(x: cx, y: 0), radius: CGFloat((s.vehicle.vehicleClass == .large ? 2.0 : 1.55) + Double(bar) * 0.18),

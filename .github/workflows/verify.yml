@@ -1,0 +1,74 @@
+name: Verify parking simulator
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: sh core-tests/run.sh
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Compile without signing or publishing
+        run: |
+          xcodebuild -quiet build -project ParkingSimulator.xcodeproj \
+            -scheme ParkingSimulator -configuration Release -sdk iphoneos \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      - name: Verify bundled maps and package a test IPA
+        run: |
+          app=build/Build/Products/Release-iphoneos/ParkingSimulator.app
+          for file in builtin large samples; do
+            test -s "$app/$file.json" || test -s "$app/Levels/$file.json"
+          done
+          mkdir -p Payload
+          cp -R "$app" Payload/
+          codesign --force --sign - Payload/ParkingSimulator.app
+          zip -qry ParkingSimulator-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ParkingSimulator-unsigned
+          path: ParkingSimulator-unsigned.ipa
+          retention-days: 14
+          if-no-files-found: error
+
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Launch a clean simulator and check startup
+        run: bash tools/smoke-ios.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Simulator-home
+          path: build/home.png
+          retention-days: 7
+          if-no-files-found: error
+
+  replay:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha || 'main' }}
+          path: baseline
+          sparse-checkout: Core
+      - name: Compare median step times on the same runner
+        run: sh core-tests/benchmark.sh baseline/Core

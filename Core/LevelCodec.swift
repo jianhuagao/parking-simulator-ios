@@ -22,8 +22,9 @@ public enum LevelCodec {
         mapType == .large ? 20 : 15
     }
 
-    public struct CodecError: Error, Equatable, Sendable {
+    public struct CodecError: LocalizedError, Equatable, Sendable {
         public var errors: [String]
+        public var errorDescription: String? { errors.first }
         public init(errors: [String]) { self.errors = errors }
     }
 
@@ -97,7 +98,7 @@ public enum LevelCodec {
                (fmt as? String) != format {
                 errors.append("Unknown file format: \(jsonRepr(fmt)). Expected \"\(format)\".")
             }
-            if (obj["schemaVersion"] as? NSNumber)?.intValue != schemaVersion
+            if (obj["schemaVersion"] as? NSNumber)?.doubleValue != Double(schemaVersion)
                 || isBoolValue(obj["schemaVersion"]) {
                 errors.append("Unsupported schema version: \(jsonRepr(obj["schemaVersion"])). Expected \(schemaVersion).")
             }
@@ -105,13 +106,8 @@ public enum LevelCodec {
                 errors.append("Exported file does not contain a level object.")
                 throw CodecError(errors: errors)
             }
-            do {
-                let level = try sanitize(levelObj)
-                if !errors.isEmpty { throw CodecError(errors: errors) }
-                return level
-            } catch let e as CodecError {
-                throw CodecError(errors: errors + e.errors)
-            }
+            guard errors.isEmpty else { throw CodecError(errors: errors) }
+            return try sanitize(levelObj)
         }
         return try sanitize(obj)
     }
@@ -137,7 +133,7 @@ public enum LevelCodec {
             let d = n.doubleValue
             return d.isFinite ? d : nil
         }
-        if (raw["schemaVersion"] as? NSNumber)?.intValue != schemaVersion
+        if (raw["schemaVersion"] as? NSNumber)?.doubleValue != Double(schemaVersion)
             || isBoolValue(raw["schemaVersion"]) {
             errors.append("Unsupported schema version: \(jsonRepr(raw["schemaVersion"])). Expected \(schemaVersion).")
         }

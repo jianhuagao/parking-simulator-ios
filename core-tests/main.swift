@@ -575,6 +575,8 @@ do { // import rejects
         (Data(repeating: 0x78, count: 1024 * 1024 + 1), "too large"),
         (mutated { $0["format"] = "something-else" }, "format"),
         (mutated { $0["schemaVersion"] = 2 }, "schema version"),
+        (mutated { $0["schemaVersion"] = 1.1 }, "schema version"),
+        (mutateLevel { $0["schemaVersion"] = 1.1 }, "schema version"),
         (mutateLevel { l in
             var items = l["items"] as! [[String: Any]]
             items.append(["id": "item-x", "type": "rocket", "x": 1, "y": 1, "w": 1, "h": 1, "angle": 0])
@@ -688,6 +690,122 @@ do { // samples valid/playable, spawn clamp, sensor perimeter
     check(GameEngine.sensorLevel(nil) == 0 && GameEngine.sensorLevel(1.5) == 0, "sensor level 0")
     check(GameEngine.sensorLevel(1.2) == 1 && GameEngine.sensorLevel(0.8) == 2
           && GameEngine.sensorLevel(0.4) == 3 && GameEngine.sensorLevel(0.2) == 4, "sensor levels")
+}
+
+// MARK: Local persistence
+do {
+    let fm = FileManager.default
+    let directory = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: directory) }
+    let url = directory.appendingPathComponent("custom-levels.json")
+    var store = JSONStore(url: url, initial: [Level]())
+    try store.load()
+    check(store.value.isEmpty, "missing library starts empty")
+    let level = LevelCodec.newCustomLevel()
+    try store.update { $0.append(level) }
+    var other = JSONStore(url: url, initial: [Level]())
+    try other.load()
+    check(other.value == [level], "atomic level write round trip")
+    do {
+        try store.update { $0[0].start.x = .nan }
+        check(false, "invalid number must fail encoding")
+    } catch {
+        check(store.value == [level], "encoding failure leaves memory unchanged")
+        try other.load()
+        check(other.value == [level], "encoding failure leaves file unchanged")
+    }
+    let corrupt = Data("{broken".utf8)
+    try corrupt.write(to: url)
+    var broken = JSONStore(url: url, initial: [Level]())
+    do {
+        try broken.load()
+        check(false, "unreadable file must surface an error")
+    } catch {
+        do {
+            try broken.update { $0.append(level) }
+            check(false, "must not overwrite an unreadable library")
+        } catch {
+            let bytes = try Data(contentsOf: url)
+            check(bytes == corrupt, "preserve damaged data for recovery")
+        }
+    }
+    try fm.removeItem(at: directory)
+    do {
+        try store.update { $0.removeAll() }
+        check(false, "missing directory must fail write")
+    } catch {
+        check(store.value == [level], "failed deletion does not change in-memory list")
+    }
+} catch {
+    check(false, "storage tests: \(error)")
+}
+
+// MARK: Frame pacing
+do {
+    for rate in [24, 30, 60, 80, 90, 120] {
+        var clock = SimulationClock()
+        var steps = 0
+        for frame in 0...(rate * 10) {
+            steps += clock.advance(to: 12345.0 + Double(frame) / Double(rate))
+        }
+        check(steps == 600, "ten seconds at \(rate) Hz produce 600 steps")
+    }
+    var clock = SimulationClock()
+    check(clock.advance(to: 10) == 0 && clock.advance(to: 10.01) == 0,
+          "first display callback and fractional step")
+    check(clock.advance(to: 11) == 6, "cap frame hitch at six steps")
+    check(clock.advance(to: 11.01) == 1, "keep fractional time across hitch")
+    check(clock.advance(to: 11) == 0 && clock.advance(to: .nan) == 0
+          && clock.advance(to: 11.02) == 0, "ignore invalid or reordered frame timestamps")
+}
+
+// MARK: Driving geometry and sensor regressions
+do {
+    let bus = Vehicles.byId("bus12")
+    let level = fakeLevel(items: [
+        item("wall", 20 + bus.length / 2 + 2.1, 20, 0.2, 3),
+        item("wall", 20 - bus.length / 2 - 0.5, 20, 0.2, 3)
+    ], start: StartPose(x: 20, y: 20, angle: 0))
+    let engine = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: bus), vehicle: bus)
+    checkClose(engine.sensorFront[1] ?? -1, 2, "bus detects short wall 2 m ahead")
+    checkClose(engine.sensorRear[1] ?? -1, 0.4, "bus rear bumper clearance")
+    check(engine.warningLevel == 1, "large vehicle slow warning extends beyond 1.5 m")
+    check(GameEngine.sensorLevel(2.5, range: engine.sensorRange) == 0, "bus range exclusive")
+    let dt = 1.0 / 60
+    var ticks: [GameEvent] = []
+    for _ in 0..<10 { ticks += engine.step(input: .none, dt: dt) }
+    check(ticks.contains(.sensorTick(level: 1)), "stationary sensors keep ticking")
+    for _ in 0..<10 { engine.step(input: DriveInput(brake: 1), dt: dt) }
+    check(engine.warningLevel == 3, "reverse selects nearer rear wall")
+    for _ in 0..<30 { engine.step(input: .none, dt: dt) }
+    check(engine.speed == 0 && engine.warningLevel == 3, "rear warning survives coast to rest")
+    ticks = []
+    for _ in 0..<60 { ticks += engine.step(input: .none, dt: dt, sensorsEnabled: false) }
+    check(ticks.isEmpty && engine.warningLevel == 0 && engine.sensorRear.count == 3,
+          "disabled radar silences haptic ticks and retains zone layout")
+    engine.step(input: .none, dt: dt)
+    check(engine.sensors == engine.computeSensors() && engine.warningLevel == 3,
+          "reenabling at rest refreshes readings")
+    engine.reset()
+    check(engine.warningLevel == 1 && engine.lastCrashContacts.isEmpty,
+          "reset restores forward radar and clears contacts")
+
+    let obstacles = [item("car", 24, 19, 4.5, 1.8, angle: 0.6),
+                     item("wall", 12, 14, 6, 0.2, angle: 1.2),
+                     item("cone", 19, 16, 0.5, 0.5)]
+    let scene = ScenarioBuilder.build(fakeLevel(items: obstacles,
+        start: StartPose(x: 6, y: 5, angle: 0)), vehicle: hatch)
+    let geometry = DrivingGeometry(scenario: scene, vehicle: hatch)
+    for i in 0..<180 {
+        let pose = Pose(x: 8 + Double(i % 20), y: 12 + Double(i / 20),
+                        theta: Double(i) * 0.12)
+        let body = CarBody.shape(pose: pose, vehicle: hatch)
+        let hits = scene.obstacles.filter { Collision.shapesOverlap(body, $0.collisionShape) }
+        check(geometry.collides(at: pose) == !hits.isEmpty, "cached collision at pose \(i)")
+        check(geometry.contacts(at: pose).map { $0.obstacleIndex } == hits.map { $0.index },
+              "cached contact identities at pose \(i)")
+    }
 }
 
 // MARK: Success / stages / scoring

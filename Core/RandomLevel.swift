@@ -47,6 +47,8 @@ public enum RandomLevelGenerator {
         var kindRng = SplitMix64(seed: seed ^ 0xA0761D6478BD642F)
         let kind = Kind.allCases[Int(kindRng.next() % UInt64(Kind.allCases.count))]
         for attempt in 0..<40 {
+            // A cancelled UI request discards the result. Avoid further searches.
+            if Task.isCancelled { break }
             var rng = SplitMix64(seed: seed &+ UInt64(attempt) &* 0x9E3779B97F4A7C15)
             let level = build(rng: &rng, seed: seed, vehicle: vehicle,
                               kind: kind)

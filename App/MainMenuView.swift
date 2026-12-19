@@ -2,32 +2,44 @@ import SwiftUI
 
 struct MainMenuView: View {
     @Bindable var appState: AppState
-    @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    private var vehicle: Vehicle { appState.vehicle }
+    private var campaign: [Level] {
+        appState.currentClass == .large ? appState.largeLevels : appState.builtinLevels
+    }
 
     var body: some View {
         ZStack {
             AsphaltBackground()
-            ScrollView {
-                VStack(spacing: 22) {
-                    header
-                    vehicleChip
-                    menuButtons
-                    if let error = appState.catalogError {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.accent)
-                            .multilineTextAlignment(.center)
+            GeometryReader { geo in
+                let wide = geo.size.width >= 670 && !textSize.isAccessibilitySize
+                ScrollView {
+                    VStack(spacing: 20) {
+                        header
+                        if wide {
+                            HStack(alignment: .top, spacing: 20) {
+                                driving
+                                modes
+                            }
+                        } else {
+                            driving
+                            modes
+                        }
+                        if let error = appState.catalogError {
+                            Label(error, systemImage: "exclamationmark.triangle.fill")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.accent)
+                        }
+                        footer
                     }
-                    Text("app.tagline")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.paintDim)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 18)
+                    .frame(maxWidth: wide ? 960 : 560)
+                    .frame(maxWidth: .infinity, minHeight: geo.size.height)
                 }
-                .padding(.horizontal, 22)
-                .padding(.vertical, 28)
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity)
+                .scrollBounceBehavior(.basedOnSize)
             }
-            githubButtonRow
         }
         .toolbar(.hidden, for: .navigationBar)
         .task(id: appState.vehicle.id) {
@@ -62,154 +74,202 @@ struct MainMenuView: View {
         }
     }
 
-    /// Top-right GitHub link: Octocat mark + label in a glass pill,
-    /// inside the safe area, clear of the centred header.
-    private var githubButton: some View {
-        Button {
-            Haptics.shared.buttonTap()
-            if let url = URL(string: "https://github.com/jianhuagao/parking-simulator-ios") {
-                openURL(url)
-            }
-        } label: {
-            HStack(spacing: 7) {
-                GitHubMark()
-                    .fill(Theme.paint, style: FillStyle(eoFill: true))
-                    .frame(width: 22, height: 22)
-                Text(verbatim: "GitHub")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.paint)
-            }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 44)
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .glassPanel(cornerRadius: 22, interactive: true)
-        .accessibilityLabel("a11y.githubRepo")
-    }
-
-    private var githubButtonRow: some View {
-        // Spacers (not a full-screen frame) so only the pill itself
-        // intercepts touches; the menu underneath stays tappable.
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                Spacer()
-                githubButton
-            }
-            Spacer()
-        }
-        .padding(.top, 4)
-        .padding(.trailing, 16)
-    }
-
     private var header: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "parkingsign.circle.fill")
-                .font(.system(size: 54))
+        HStack(spacing: 12) {
+            Image(systemName: "parkingsign.square.fill")
+                .font(.system(size: 40, weight: .bold))
                 .foregroundStyle(Theme.accent)
                 .accessibilityHidden(true)
-            HStack(alignment: .center, spacing: 10) {
-                Text("app.title")
-                    .font(.system(size: 44, weight: .black, design: .rounded))
-                    .foregroundStyle(Theme.paint)
-                    .multilineTextAlignment(.center)
-                if appState.currentClass == .large {
-                    // World badge: the selected vehicle is a large
-                    // one, so campaign/random/custom are the
-                    // large-vehicle set. Amber pill, same accent
-                    // language as the selected-vehicle chip.
-                    Label("menu.largeBadge", systemImage: "bus.fill")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(Theme.asphaltDeep)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Capsule().fill(Theme.accent))
-                        .transition(.scale.combined(with: .opacity))
-                }
+            Text("app.title")
+                .font(.system(.largeTitle, design: .rounded, weight: .black))
+                .foregroundStyle(Theme.paint)
+                .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            Button {
+                Haptics.shared.buttonTap()
+                appState.path.append(.settings)
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.title3.weight(.semibold))
+                    .frame(width: 46, height: 46)
+                    .contentShape(.circle)
             }
-            .animation(.spring(duration: 0.35), value: appState.currentClass)
-            Text("app.subtitle")
-                .font(.headline)
-                .foregroundStyle(Theme.paintDim)
+            .buttonStyle(.plain)
+            .glassPanel(cornerRadius: 23, interactive: true)
+            .accessibilityLabel("menu.settings")
         }
-        .padding(.top, 18)
     }
 
-    private var vehicleChip: some View {
+    private var driving: some View {
+        VStack(spacing: 12) {
+            Button {
+                Haptics.shared.buttonTap()
+                appState.path.append(.garage)
+            } label: {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        Text(appState.currentClass == .large ? "menu.largeBadge" : "menu.currentVehicle")
+                            .foregroundStyle(Theme.paintDim)
+                        Spacer()
+                        HStack(spacing: 4) {
+                            Text("menu.garage")
+                            Image(systemName: "chevron.forward").font(.caption2.bold())
+                        }
+                        .foregroundStyle(Theme.accent)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(verbatim: vehicle.label)
+                                .font(.title3.bold())
+                                .foregroundStyle(Theme.paint)
+                            Text(verbatim: String(format: "%.2f × %.2f m", vehicle.length, vehicle.width))
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(Theme.paintDim)
+                        }
+                        .layoutPriority(1)
+                        Spacer(minLength: 0)
+                        CarSpriteView(vehicleId: vehicle.id)
+                            .frame(width: 64, height: 126)
+                            .rotationEffect(.degrees(90))
+                            .frame(width: 126, height: 66)
+                            .shadow(color: .black.opacity(0.5), radius: 5, y: 4)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .padding(18)
+                .frame(maxWidth: .infinity)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .background(RoundedRectangle(cornerRadius: 24).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Theme.cardStroke))
+            .accessibilityHint("a11y.openGarage")
+            campaignButton
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var campaignButton: some View {
+        let completed = campaign.filter { appState.record(levelId: $0.id, vehicleId: vehicle.id) != nil }.count
+        return Button {
+            Haptics.shared.buttonTap()
+            appState.path.append(.levels)
+        } label: {
+            VStack(spacing: 11) {
+                HStack(spacing: 10) {
+                    Label("menu.campaign", systemImage: "flag.checkered")
+                        .font(.title3.bold())
+                    Spacer(minLength: 0)
+                    if !campaign.isEmpty {
+                        Text(verbatim: String(format: String(localized: "menu.progress"), completed, campaign.count))
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                    }
+                    Image(systemName: "arrow.right").font(.headline.bold())
+                }
+                ProgressView(value: Double(completed), total: Double(max(1, campaign.count)))
+                    .tint(Theme.asphaltDeep)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(Theme.asphaltDeep)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 16)
+            .background(Theme.accent, in: .rect(cornerRadius: 20))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var modes: some View {
+        VStack(spacing: 12) {
+            let layout = textSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                challenge("menu.random", icon: "dice.fill",
+                          detail: String(format: String(localized: "menu.clears"), appState.randomClears)) {
+                    appState.startRandomChallenge()
+                }
+                if appState.currentClass == .car {
+                    challenge("menu.exam", icon: "checkmark.seal.fill",
+                              detail: appState.examBestScore > 0
+                                ? String(format: String(localized: "menu.highScore"), appState.examBestScore)
+                                : String(localized: "menu.examPractice")) {
+                        appState.startExam()
+                    }
+                }
+            }
+            VStack(spacing: 0) {
+                libraryRow("menu.custom", icon: "square.stack", route: .customLevels)
+                Divider().padding(.leading, 54)
+                libraryRow("menu.editor", icon: "pencil.and.ruler", route: .editor(.new(appState.currentClass)))
+            }
+            .background(Theme.card, in: .rect(cornerRadius: 20))
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func challenge(_ title: LocalizedStringKey, icon: String, detail: String,
+                           action: @escaping () -> Void) -> some View {
         Button {
             Haptics.shared.buttonTap()
-            appState.path.append(.garage)
+            action()
         } label: {
-            HStack(spacing: 14) {
-                CarSpriteView(vehicleId: appState.vehicle.id)
-                    .frame(width: 52, height: 76)
-                    .rotationEffect(.degrees(90))
-                    .frame(width: 84, height: 56)
-                    .clipped()
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("menu.currentVehicle")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Theme.paintDim)
-                    Text(verbatim: "\(appState.vehicle.label) · \(appState.vehicle.ref)")
-                        .font(.headline)
-                        .foregroundStyle(Theme.paint)
-                        .lineLimit(1)
-                }
-                Spacer()
-                Image(systemName: "chevron.forward")
+            VStack(alignment: .leading, spacing: 5) {
+                Image(systemName: icon)
+                    .font(.title2)
+                    .foregroundStyle(Theme.accent)
+                    .padding(.bottom, 5)
+                Text(title).font(.headline)
+                Text(verbatim: detail)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(Theme.paintDim)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .glassPanel(cornerRadius: 20, interactive: true)
-        .accessibilityHint("a11y.openGarage")
     }
 
-    private var menuButtons: some View {
-        // Every entry follows the selected vehicle's class; the
-        // exam is car-only, so it simply isn't there in the large
-        // world (the stack closes up, nothing jumps sideways).
-        VStack(spacing: 14) {
-            MenuButton(titleKey: "menu.campaign",
-                       systemImage: "flag.checkered", prominent: true, minHeight: 56) {
-                go(.levels)
+    private func libraryRow(_ title: LocalizedStringKey, icon: String, route: Route) -> some View {
+        Button {
+            Haptics.shared.buttonTap()
+            appState.path.append(route)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 24)
+                Text(title).font(.body.weight(.semibold))
+                Spacer()
+                Image(systemName: "chevron.forward")
+                    .font(.caption.bold()).foregroundStyle(Theme.paintDim)
             }
-            MenuButton(titleKey: "menu.random",
-                       systemImage: "dice.fill", minHeight: 56) {
-                appState.startRandomChallenge()
-            }
-            if appState.currentClass == .car {
-                MenuButton(titleKey: "menu.exam",
-                           systemImage: "checkmark.seal.fill", minHeight: 56) {
-                    appState.startExam()
+            .padding(.horizontal, 18)
+            .frame(minHeight: 54)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var footer: some View {
+        HStack {
+            Text("app.tagline").font(.caption)
+            Spacer()
+            if let url = URL(string: "https://github.com/jianhuagao/parking-simulator-ios") {
+                Link(destination: url) {
+                    HStack(spacing: 5) {
+                        GitHubMark().fill(style: FillStyle(eoFill: true)).frame(width: 16, height: 16)
+                        Text(verbatim: "GitHub").font(.caption.bold())
+                    }
+                    .frame(minHeight: 44)
                 }
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-            MenuButton(titleKey: "menu.custom",
-                       systemImage: "square.and.pencil", minHeight: 56) {
-                go(.customLevels)
-            }
-            MenuButton(titleKey: "menu.editor",
-                       systemImage: "hammer.fill", minHeight: 56) {
-                go(.editor(.new(appState.currentClass)))
-            }
-            MenuButton(titleKey: "menu.garage",
-                       systemImage: "car.2.fill", minHeight: 56) {
-                go(.garage)
-            }
-            MenuButton(titleKey: "menu.settings",
-                       systemImage: "gearshape.fill", minHeight: 56) {
-                go(.settings)
+                .accessibilityLabel("a11y.githubRepo")
             }
         }
-        .animation(.spring(duration: 0.35), value: appState.currentClass)
-    }
-
-    private func go(_ route: Route) {
-        // MenuButton already fired the button haptic.
-        appState.path.append(route)
+        .foregroundStyle(Theme.paintDim)
     }
 }
