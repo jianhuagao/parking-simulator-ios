@@ -24,6 +24,7 @@ struct SceneSnapshot {
     var steer: Double = 0
     var sensors: [Double?] = []
     var showSensors: Bool = false
+    var showGuides: Bool = true
     var predictedPath: [[Vec2]] = []
     var targets: [TargetSpec]? = nil // nil = scenario first-stage targets
     var holdProgress: Double = 0

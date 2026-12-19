@@ -80,6 +80,21 @@ struct GameView: View {
                 if session.stageToastUntil != nil, !session.finished {
                     stageToast
                 }
+                if source == .random, !showHint, session.stageToastUntil == nil,
+                   !session.finished, !session.paused, !topExpanded,
+                   session.scenario.stageHints.indices.contains(session.stageNumber) {
+                    VStack {
+                        Text(verbatim: session.scenario.stageHints[session.stageNumber])
+                            .font(.caption.bold())
+                            .foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(.black.opacity(0.70), in: .capsule)
+                            .padding(.top, insets.top + 64)
+                        Spacer()
+                    }
+                    .frame(maxWidth: .infinity)
+                    .allowsHitTesting(false)
+                }
                 if source == .exam, !session.finished {
                     examBar
                 }
@@ -446,6 +461,7 @@ struct GameView: View {
             starsShown = 0
         }
         if source == .random {
+            seedTools
             overlayButton("game.newRandomMap", systemImage: "dice.fill",
                           compact: compact) {
                 appState.startRandomChallenge(replacing: true)
@@ -455,7 +471,7 @@ struct GameView: View {
                       compact: compact) {
             showSettings = true
         }
-        overlayButton(onExit == nil ? "game.quit" : "editor.backToEditor",
+        overlayButton(source == .random ? "challenge.back" : (onExit == nil ? "game.quit" : "editor.backToEditor"),
                       systemImage: onExit == nil ? "house.fill" : "hammer.fill",
                       compact: compact) {
             quitToMenu()
@@ -508,13 +524,17 @@ struct GameView: View {
                     .foregroundStyle(Theme.accent)
             }
 
+            if session.unaided && result.stars == 3 {
+                Label("challenge.gold", systemImage: "medal.fill")
+                    .font(.headline).foregroundStyle(Theme.accent)
+            }
             if session.isNewBest {
                 Label("game.newBest", systemImage: "trophy.fill")
                     .font(.headline)
                     .foregroundStyle(Theme.accent)
             }
 
-            if session.vehicle.id == "lil6" {
+            if session.vehicle.id == "lil6", source != .random {
                 Text("game.lil6")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(LinearGradient(
@@ -534,6 +554,7 @@ struct GameView: View {
     @ViewBuilder
     private func resultButtons(compact: Bool) -> some View {
         if source == .random {
+            seedTools
             overlayButton("game.newRandomMap", systemImage: "dice.fill",
                           prominent: true, compact: compact) {
                 appState.startRandomChallenge(replacing: true)
@@ -551,7 +572,7 @@ struct GameView: View {
             session.restart()
             starsShown = 0
         }
-        overlayButton(onExit == nil ? "game.backToMenu" : "editor.backToEditor",
+        overlayButton(source == .random ? "challenge.back" : (onExit == nil ? "game.backToMenu" : "editor.backToEditor"),
                       systemImage: onExit == nil ? "house.fill" : "hammer.fill",
                       compact: compact) {
             quitToMenu()
@@ -619,11 +640,35 @@ struct GameView: View {
         .glassPanel(cornerRadius: 16, interactive: true, tint: prominent ? Theme.accent : nil)
     }
 
+    @ViewBuilder
+    private var seedTools: some View {
+        if let seed = appState.activeSeed {
+            VStack(spacing: 3) {
+                Text(verbatim: seed.code).font(.system(.subheadline, design: .monospaced).bold())
+                Text(String(format: String(localized: "challenge.score"), appState.challengeScore,
+                            appState.challenge.streak))
+                    .font(.caption).foregroundStyle(Theme.paintDim)
+                HStack {
+                    SeedActions(seed: seed, appState: appState)
+                    Button {
+                        appState.challenge.abandon()
+                        appState.path = [.challenges, .editor(.copy(source: .random, levelId: level.id))]
+                    } label: {
+                        Label("challenge.edit", systemImage: "hammer").font(.caption.bold())
+                    }
+                }
+            }
+        }
+    }
+
     private func quitToMenu() {
         session.clearInputs()
         SoundEngine.shared.setActive(false, owner: session.soundOwner)
         if let onExit {
             onExit()
+        } else if source == .random {
+            appState.challenge.abandon()
+            appState.path = [.challenges]
         } else {
             appState.path = []
         }

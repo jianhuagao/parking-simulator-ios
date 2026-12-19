@@ -666,9 +666,11 @@ enum ReverseCameraRenderer {
         // mirrors stay guide-free like real glass)
 
         if camera.isReverse {
-        drawGuides(context: context, snapshot: s, carFrame: carFrame,
-                   cam: cam, project: project, fill: fill,
-                   focal: focal, cx: cx, cy: cy, minDepth: minDepth)
+        if s.showGuides {
+            drawGuides(context: context, snapshot: s, carFrame: carFrame,
+                       cam: cam, project: project, fill: fill,
+                       focal: focal, cx: cx, cy: cy, minDepth: minDepth)
+        }
 
         // Own rear bumper, projected for real: the bumper face
         // (d = 0, full car width, up to 0.6 m) drawn through the same

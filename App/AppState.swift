@@ -49,6 +49,7 @@ enum Route: Hashable {
     // decides the world"), so switching vehicle in the garage
     // re-skins the screens underneath it too.
     case garage
+    case challenges
     case levels
     case customLevels
     case settings
@@ -157,7 +158,7 @@ final class AppState {
     private(set) var records: [String: BestRecord] = [:]
 
     // Random challenge: the current generated map + lifetime clear
-    // count (random maps have no per-level records).
+    // count. P2 maps also keep records by code and vehicle.
     private(set) var currentRandomLevel: Level?
     private(set) var randomClears: Int {
         didSet { defaults.set(randomClears, forKey: Keys.randomClears) }
@@ -190,6 +191,7 @@ final class AppState {
         static let reverseCamera = "parksim.reverseCamera"
         static let sideMirrors = "parksim.sideMirrors"
         static let records = "parksim.records.v1"
+        static let challenges = "parksim.challenges.p2"
         static let randomClears = "parksim.randomClears"
         static let examBest = "parksim.examBestScore"
     }
@@ -246,6 +248,11 @@ final class AppState {
         sideMirrorsEnabled = d.object(forKey: Keys.sideMirrors) as? Bool ?? true
         randomClears = d.integer(forKey: Keys.randomClears)
         examBestScore = d.integer(forKey: Keys.examBest)
+        if let data = d.data(forKey: Keys.challenges),
+           var history = try? JSONDecoder().decode(ChallengeHistory.self, from: data) {
+            history.abandon()
+            challenge = history
+        }
         // Deferred: catalogues/records/custom/drafts + audio and
         // haptics singletons load in ensureDeferredData(), called
         // by the home screen after its first frame (and by every
@@ -314,18 +321,32 @@ final class AppState {
 
     private(set) var generatingMap = false
     @ObservationIgnored private var generationTask: Task<Void, Never>?
+    var challengeError: String?
+    var challenge = ChallengeHistory() {
+        didSet {
+            if let data = try? JSONEncoder().encode(challenge) {
+                defaults.set(data, forKey: Keys.challenges)
+            }
+        }
+    }
+    private(set) var activeSeed: ChallengeSeed?
+    private(set) var challengeVehicle: Vehicle?
+    private(set) var challengeScore = 0
 
-    func startRandomChallenge(replacing: Bool = false) {
+    func startRandomChallenge(seed requested: ChallengeSeed? = nil, swap: Bool = false,
+                              replacing: Bool = false) {
         guard !generatingMap else { return }
         let selected = vehicle
         let origin = path
-        let seed = UInt64.random(in: UInt64.min...UInt64.max)
+        let recent = challenge.recent.compactMap { ChallengeSeed(code: $0) }
+        let seed = requested ?? .fresh(vehicle: selected, tier: challenge.tier, recent: recent)
+        let driver = swap ? selected : seed.vehicle
         generatingMap = true
         generationTask = Task { [weak self] in
             let worker = Task.detached(priority: .userInitiated) {
-                RandomLevelGenerator.generate(seed: seed, vehicle: selected)
+                RandomLevelGenerator.generate(seed)
             }
-            let level = await withTaskCancellationHandler {
+            let generated = await withTaskCancellationHandler {
                 await worker.value
             } onCancel: {
                 worker.cancel()
@@ -334,7 +355,32 @@ final class AppState {
             self.generatingMap = false
             self.generationTask = nil
             guard self.path == origin, self.vehicle.id == selected.id else { return }
-            self.openRandomLevel(level, replacing: replacing)
+            guard let generated else {
+                self.challengeError = String(localized: "challenge.generationError")
+                return
+            }
+            guard !swap || generated.fits(driver) else {
+                self.challengeError = String(localized: "challenge.fitError")
+                return
+            }
+            self.ensureDeferredData()
+            self.challenge.begin(seed, fresh: requested == nil)
+            self.activeSeed = seed
+            self.challengeVehicle = driver
+            self.challengeScore = generated.score
+            var level = generated.level
+            level.name = seed.title
+            level.stageHints = (level.stages ?? []).enumerated().map { index, targets in
+                ChallengeText.goal(index, total: level.stages?.count ?? 1, entry: targets.first?.entry)
+            }
+            level.description = seed.title + "  ·  " + (level.stageHints?.first ?? "")
+            self.currentRandomLevel = level
+            let route = Route.game(source: .random, levelId: level.id)
+            if replacing, !self.path.isEmpty {
+                self.path[self.path.count - 1] = route
+            } else {
+                self.path.append(route)
+            }
         }
     }
 
@@ -344,31 +390,14 @@ final class AppState {
         generatingMap = false
     }
 
-    private func openRandomLevel(_ generated: Level, replacing: Bool) {
-        var level = generated
-        // Localise name/hint here; Core only tags the template in group.
-        level.name = String(localized: "menu.random")
-        switch level.group {
-        case RandomLevelGenerator.Kind.parallelStreet.groupTag:
-            level.description = String(localized: "random.hint.parallelStreet")
-        case RandomLevelGenerator.Kind.coneSlalom.groupTag:
-            level.description = String(localized: "random.hint.coneSlalom")
-        case RandomLevelGenerator.Kind.mixedL.groupTag:
-            level.description = String(localized: "random.hint.mixedL")
-        default:
-            level.description = String(localized: "random.hint.perpendicularLot")
+    func recordRandomClear(level: Level, driver: Vehicle, result: BestRecord) -> Bool {
+        guard let seed = activeSeed, level.id == "random-" + seed.code else { return false }
+        if !records.keys.contains(where: { $0.hasPrefix(level.id + "|") }) { randomClears += 1 }
+        challenge.finish(seed, clean: result.crashes == 0)
+        if challenge.unaided && result.stars == 3 {
+            challenge.medals.insert(level.id + "|" + driver.id)
         }
-        currentRandomLevel = level
-        let route = Route.game(source: .random, levelId: level.id)
-        if replacing, !path.isEmpty {
-            path[path.count - 1] = route
-        } else {
-            path.append(route)
-        }
-    }
-
-    func recordRandomClear() {
-        randomClears += 1
+        return saveRecord(levelId: level.id, vehicleId: driver.id, candidate: result)
     }
 
     // MARK: 科目二 exam
