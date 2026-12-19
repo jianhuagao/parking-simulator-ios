@@ -73,6 +73,8 @@ struct RootView: View {
     @ViewBuilder
     private func destination(_ route: Route) -> some View {
         switch route {
+        case .parkingLots:
+            ChallengeHub(appState: appState, lots: true)
         case .challenges:
             ChallengeHub(appState: appState)
         case .garage:

@@ -48,6 +48,7 @@ public final class GameEngine {
     public private(set) var reversals: Int = 0
     public private(set) var elapsed: Double = 0
     public private(set) var finished: Bool = false
+    private(set) var completedTargetIndex: Int?
     public private(set) var braking: Bool = false
     public private(set) var lastDir: Double = 1
     public private(set) var stageIndex: Int = 0
@@ -127,6 +128,7 @@ public final class GameEngine {
         pose = scenario.startPose
         steer = 0; speed = 0; braking = false; lastDir = 1
         crashes = 0; reversals = 0; moveDir = 0; elapsed = 0
+        completedTargetIndex = nil
         finished = false; blockedDir = 0; distSinceBlock = 0
         stageIndex = 0; hold = 0; holdProgress = 0
         entryDirection = nil
@@ -339,6 +341,7 @@ public final class GameEngine {
             hold = 0; holdProgress = 0
             return [.stageComplete(index: stageIndex)]
         }
+        completedTargetIndex = bestIndex >= 0 ? bestIndex : nil
         finished = true
         speed = 0
         let stars = Scoring.stars(crashes: crashes, reversals: reversals,

@@ -1182,6 +1182,105 @@ do {
     }
 }
 
+// MARK: Seeded lots and raised random challenge tiers
+do {
+    let car = Vehicles.byId("s60")
+    let mall = ChallengeSeed(vehicle: car, tier: .extreme, number: 193825, format: .free)
+    check(mall.code == "F1-S60-5-0005X918" && mall.site == .mall, "free lot example")
+    check(mall.counterpart.code == "L1-S60-5-0005X91E", "assigned lot example")
+    check(ChallengeSeed(code: "L1-S60-5-0005X918") == nil, "mode included in checksum")
+    var history: [ChallengeSeed] = []
+    for _ in 0..<12 {
+        let seed = ChallengeSeed.lot(vehicle: car, tier: .normal, free: true, site: nil,
+                                     recent: history, entropy: .max)
+        check(!history.prefix(3).contains { $0.site == seed.site }, "site cooldown")
+        history.insert(seed, at: 0)
+    }
+    for vehicle in Vehicles.all {
+        for site in ParkingSite.allCases {
+            let seed = ChallengeSeed.lot(vehicle: vehicle, tier: .extreme, free: true, site: site,
+                                         recent: [], entropy: 193825)
+            check(seed.site == site && ChallengeSeed(code: seed.code) == seed, "site \(seed.code)")
+            guard let lot = RandomLevelGenerator.generate(seed) else {
+                check(false, "unreachable lot \(seed.code)")
+                continue
+            }
+            let goals = lot.level.stages?.first ?? []
+            let values = Set(goals.compactMap { $0.label })
+            check(goals.count == site.count && values.count == site.count &&
+                  values.contains("800") && values.contains("100"), "scored alternatives")
+            check(lot.fits(vehicle) && !lot.level.items.isEmpty &&
+                  goals.allSatisfy { $0.requireStop == false && $0.entry == .either }, "valid lot")
+            if vehicle.id == car.id {
+                guard let fixed = RandomLevelGenerator.generate(seed.counterpart) else {
+                    check(false, "assigned lot \(seed.code)")
+                    continue
+                }
+                check(fixed.level.stages == [[fixed.level.target]] && fixed.level.target.label == "800",
+                      "extreme selects highest value")
+                check(fixed.level.start == lot.level.start && fixed.level.scenery == lot.level.scenery &&
+                      fixed.level.items.filter { $0.type != "bay" } == lot.level.items &&
+                      goals.contains(fixed.level.target), "mode switch preserves layout")
+            }
+        }
+    }
+    let pose = Kinematics.centerToRear(x: 0, y: 0, angle: 0, vehicle: car)
+    var wall = CollisionShape(x: 0, y: -car.width / 2 - 0.34, hw: 4, hh: 0.05, angle: 0)
+    let tight = ParkingScore.opening(pose: pose, vehicle: car, obstacles: [wall])
+    wall.y *= -1
+    let clear = ParkingScore.opening(pose: pose, vehicle: car, obstacles: [wall])
+    check(tight > 0 && tight < 45 && clear >= 65, "driver side sweep")
+    check(ParkingScore(base: 200, doorCM: 45, crashes: 1, reversals: 4, par: 2).points == 100,
+          "door bonus and penalties")
+    check(ParkingScore(base: 100, doorCM: 44, crashes: 2, reversals: 1, par: 2).points == 0,
+          "nonnegative score")
+    var target = RandomLevelGenerator.openBay(Target(x: 10, y: 10, w: 6, h: 3, angle: 0,
+                                                     headings: [0], tol: 10))
+    target.label = "800"
+    var first = target
+    first.x = 25
+    first.label = "100"
+    var level = fakeLevel(items: [], start: StartPose(x: 10, y: 10, angle: 0),
+                          target: first, stages: [[first, target]])
+    level.group = "parkingLot"
+    let engine = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: car), vehicle: car)
+    engine.step(input: .none, dt: ChallengeStroke.dt, sensorsEnabled: false)
+    check(engine.completedTargetIndex == 1 && ParkingScore.result(for: engine)?.points == 900,
+          "score the occupied bay even when it is not first")
+    engine.reset()
+    check(engine.completedTargetIndex == nil && ParkingScore.result(for: engine) == nil, "clear result")
+    var best = BestRecord(time: 40, crashes: 1, stars: 1, reversals: 2)
+    best.parkingPoints = 700
+    var lower = BestRecord(time: 10, crashes: 0, stars: 3, reversals: 1)
+    lower.parkingPoints = 600
+    check(Scoring.isBetter(best, than: lower) && !Scoring.isBetter(lower, than: best), "points first")
+}
+
+do {
+    let car = Vehicles.byId("s60")
+    let extreme = ChallengeSeed(vehicle: car, tier: .extreme, number: 319755, format: .advanced)
+    check(extreme.code == "P3-S60-5-0009R8BC" && RandomLevelGenerator.generate(extreme) != nil,
+          "four-stop example")
+    for tier in ChallengeTier.allCases {
+        let fresh = ChallengeSeed.fresh(vehicle: car, tier: tier, recent: [])
+        check(fresh.format == .advanced && fresh.clearance < tier.clearance &&
+              fresh.routeTier == min(5, tier.rawValue + 1), "raised tier \(tier)")
+        for scene in ChallengeScene.allCases {
+            let n = UInt32(tier.rawValue * 62964 + scene.rawValue)
+            let seed = ChallengeSeed(vehicle: car, tier: tier, number: n, format: .advanced)
+            guard let generated = RandomLevelGenerator.generate(seed) else {
+                check(false, "advanced generation \(seed.code)")
+                continue
+            }
+            let goals = generated.level.stages?.flatMap { $0 } ?? []
+            check(ChallengeSeed(code: seed.code) == seed && goals.count >= max(1, tier.rawValue - 1),
+                  "P3 sequence \(seed.code)")
+            check(goals.allSatisfy { $0.entry == .either && $0.requireStop == false },
+                  "P3 pass through")
+        }
+    }
+}
+
 // MARK: Random challenge generator
 do {
     for (n, tier, expected) in [(193825, ChallengeTier.hard, "P2-S60-3-0005X91H"),

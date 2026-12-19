@@ -34,7 +34,9 @@ enum RandomLevelGenerator {
     }
 
     static func generate(_ seed: ChallengeSeed) -> GeneratedChallenge? {
-        for attempt in 0..<12 {
+        if seed.isLot { return ParkingLot.generate(seed) }
+        let advanced = seed.format == .advanced
+        for attempt in 0..<(advanced ? 24 : 12) {
             guard !Task.isCancelled else { return nil }
             let route = ChallengeRoute(seed: seed, attempt: attempt)
             var yard = ChallengeYard(route)
@@ -42,15 +44,16 @@ enum RandomLevelGenerator {
             let raw = Int(route.turns * 4) + min(route.reversals, 7) * 4
                 + (route.stops.count - 1) * 9 + Int(route.distance / route.vehicle.length)
                 + yard.pressure
-            // Reserve headroom for the longest three-stop routes.
+            // Reserve headroom for the longest multi-stop routes.
             let score = raw <= 60 ? raw : min(100, 60 + (raw - 60) / 2)
             let result = GeneratedChallenge(level: level, seed: seed, score: score, attempt: attempt)
             guard score >= seed.tier.minimumScore, result.fits(route.vehicle),
                   route.replay(level) else { continue }
-            if seed.tier.rawValue >= 3, route.stops.count == 1,
+            if seed.routeTier >= 3, route.stops.count == 1,
                ChallengeSearch.trivial(level, vehicle: route.vehicle, budget: route.distance * 0.68) {
                 continue
             }
+            if advanced { return result }
             // Apply the relaxed rule only AFTER selecting the original P2
             // candidate. Otherwise old codes could resolve to a different map.
             var playable = level
@@ -75,7 +78,7 @@ private struct ChallengeYard {
     var v: Vehicle { route.vehicle }
     var large: Bool { v.vehicleClass == .large }
     var scene: ChallengeScene { route.seed.scene }
-    var gap: Double { route.seed.tier.clearance }
+    var gap: Double { route.seed.clearance }
     var half: Double { v.width / (2 * v.spriteBodyFrac) }
 
     init(_ route: ChallengeRoute) {
@@ -84,7 +87,7 @@ private struct ChallengeYard {
         let stops = route.stops.map { route.target(at: $0) }
         targets = stops
         let v = route.vehicle
-        let gap = route.seed.tier.clearance
+        let gap = route.seed.clearance
         let mask = route.sweep.map { body in
             CollisionShape(x: body.x, y: body.y, hw: v.length / 2 + gap,
                            hh: v.width / (2 * v.spriteBodyFrac) + gap, angle: body.angle)
@@ -142,7 +145,8 @@ private struct ChallengeYard {
     }
 
     mutating func corridor() {
-        let postSpacing = large ? 4.2 : 2.85
+        let density = route.seed.format == .advanced ? 1.0 - 0.07 * Double(route.seed.tier.rawValue) : 1
+        let postSpacing = (large ? 4.2 : 2.85) * density
         let step = Int(postSpacing / 0.2)
         let wall: String
         switch scene {
@@ -202,9 +206,27 @@ private struct ChallengeYard {
         for (i, t) in targets.enumerated() {
             let box = CollisionShape(x: t.x, y: t.y, hw: t.w / 2, hh: t.h / 2, angle: t.angle)
             if i == 0 && hypot(t.x - start.x, t.y - start.y) < v.length * 0.7 { return nil }
+            if route.seed.format == .advanced, i > 0 {
+                let previous = targets[i - 1]
+                if hypot(previous.x - t.x, previous.y - t.y) < v.length * 0.75 { return nil }
+            }
             neighbours(box, parallel: scene == .parallel)
         }
         neighbours(start, parallel: false)
+        if route.seed.format == .advanced {
+            // Try to close both sides of straight passages before placing
+            // scenery. Corners remain clear for the front overhang.
+            for i in route.strokes.indices where abs(route.strokes[i].steering) < 0.001 {
+                let pose = route.poses[i]
+                let mid = Kinematics.advance(pose, ds: route.strokes[i].distance / 2, delta: 0, vehicle: v)
+                let centre = Kinematics.bodyCenter(mid, vehicle: v)
+                let d = half + gap + 0.27
+                for side in [-1.0, 1.0] {
+                    place("post", centre.x - sin(pose.theta) * side * d,
+                          centre.y + cos(pose.theta) * side * d, 0.42, 0.42, pose.theta)
+                }
+            }
+        }
         corridor()
         rows()
         guard items.count >= 4 else { return nil }
@@ -216,7 +238,7 @@ private struct ChallengeYard {
         }
         let seed = route.seed
         return Level(id: "random-" + seed.code, name: seed.code, description: "",
-                     par: min(20, route.reversals + 5 - seed.tier.rawValue),
+                     par: min(20, route.reversals + 5 - seed.routeTier),
                      bounds: Bounds(x: 0, y: 0, w: bounds.w, h: bounds.h),
                      start: StartPose(x: -bounds.x, y: -bounds.y, angle: start.angle),
                      target: goals[0][0], items: items, custom: true,

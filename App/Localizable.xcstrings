@@ -1,6 +1,601 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "lot.detail.7": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "集装箱和装卸平台之间有直角位和斜列位。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Straight and angled bays between containers and loading docks."
+          }
+        }
+      }
+    },
+    "lot.site.7": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "物流园"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freight yard"
+          }
+        }
+      }
+    },
+    "lot.detail.6": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隔墙限制转向，进库前尽量对正。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Line up early. Partition walls limit your turn."
+          }
+        }
+      }
+    },
+    "lot.site.6": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "私人车库"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home garage"
+          }
+        }
+      }
+    },
+    "lot.detail.5": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两排车位的角度不同，注意柱子和挡杆。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The rows use different angles. Look out for columns and barriers."
+          }
+        }
+      }
+    },
+    "lot.site.5": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写字楼"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Office"
+          }
+        }
+      }
+    },
+    "lot.detail.4": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入口转折大，围墙会限制摆正车身的空间。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A sharp turn and close walls limit room to straighten up."
+          }
+        }
+      }
+    },
+    "lot.site.4": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "城中村"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Village lanes"
+          }
+        }
+      }
+    },
+    "lot.detail.3": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两侧都是侧方位，先看清前后车的间距。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parallel parking on both sides. Check the gap between cars."
+          }
+        }
+      }
+    },
+    "lot.site.3": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "路边停车"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Curbside"
+          }
+        }
+      }
+    },
+    "lot.detail.2": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "穿过斑马线，在锥桶和斜停车辆之间找角度。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cross the zebra stripes and line up between cones and angled cars."
+          }
+        }
+      }
+    },
+    "lot.site.2": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "医院停车场"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hospital"
+          }
+        }
+      }
+    },
+    "lot.detail.1": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两排车位之间有立柱，转弯时留意车头外侧。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch your front corner around the pillars between rows."
+          }
+        }
+      }
+    },
+    "lot.site.1": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商场地库"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mall garage"
+          }
+        }
+      }
+    },
+    "lot.detail.0": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "绕过入口围墙，在侧方位和垂直位之间选路线。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thread the walled entrance into a mix of parallel and perpendicular bays."
+          }
+        }
+      }
+    },
+    "lot.site.0": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "老旧小区"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Housing estate"
+          }
+        }
+      }
+    },
+    "lot.rules": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "驾驶侧开门余量达到 45 厘米加 40 分，达到 65 厘米加 100 分。每次碰撞扣 100 分，超出目标的每次换向扣 20 分。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated door clearance earns 40 points at 45 cm or 100 at 65 cm. Each collision costs 100 points and each change of direction over par costs 20."
+          }
+        }
+      }
+    },
+    "lot.assignedRules": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只停标分车位。难度越高，通道越窄，指定的车位也更紧。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the scored bay counts. Higher difficulty narrows the approach and the bay."
+          }
+        }
+      }
+    },
+    "lot.freeRules": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任选一个标分车位，整车进框即结算。分值越高，车位越窄。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter any scored bay to finish. Higher scores mean tighter spaces."
+          }
+        }
+      }
+    },
+    "lot.breakdown": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "车位 %d　开门 +%d　扣分 −%d"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bay %d   Door +%d   Penalties −%d"
+          }
+        }
+      }
+    },
+    "lot.blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受限"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restricted"
+          }
+        }
+      }
+    },
+    "lot.tight": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "偏窄"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tight"
+          }
+        }
+      }
+    },
+    "lot.clear": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "宽裕"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        }
+      }
+    },
+    "lot.door": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "驾驶侧开门约 %d 厘米"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Driver’s door ≈ %d cm"
+          }
+        }
+      }
+    },
+    "lot.points": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d 分"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d pts"
+          }
+        }
+      }
+    },
+    "lot.toAssigned": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同一张图 · 指定车位"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same lot · Assigned bay"
+          }
+        }
+      }
+    },
+    "lot.toFree": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同一张图 · 自由选位"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same lot · Free choice"
+          }
+        }
+      }
+    },
+    "lot.assignedHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整车进入标分车位"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the marked bay"
+          }
+        }
+      }
+    },
+    "lot.any": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任选标分车位 · 整车进框"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter any scored bay"
+          }
+        }
+      }
+    },
+    "lot.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回停车场选择"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to parking lots"
+          }
+        }
+      }
+    },
+    "lot.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进入停车场"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter lot"
+          }
+        }
+      }
+    },
+    "lot.random": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随机场景"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Random site"
+          }
+        }
+      }
+    },
+    "lot.assigned": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指定车位"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assigned bay"
+          }
+        }
+      }
+    },
+    "lot.free": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自由选位"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free choice"
+          }
+        }
+      }
+    },
+    "lot.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "真实停车场"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parking lots"
+          }
+        }
+      }
+    },
     "challenge.enter": {
       "extractionState": "manual",
       "localizations": {
@@ -449,13 +1044,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连续三站，车位更窄。整车进框即可前往下一站。"
+            "value": "连续四站。第三站后穿过错位窄道，再转入最后一个车位。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Three tight bays. Enter fully to advance."
+            "value": "Four stops. Thread the offset passage after the third bay and turn into the final space."
           }
         }
       }
@@ -466,13 +1061,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连续两个车位。进入第一站前，想好下一步怎么出来。"
+            "value": "连续三站。多次换向，留意车头外摆和后轮内侧。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Two bays in sequence. Plan your exit on the way in."
+            "value": "Three stops. Watch the front swing and inside rear wheel as you change direction."
           }
         }
       }
@@ -483,13 +1078,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "绕过障碍，进退自选。整车进框即通过。"
+            "value": "连续两站。狭窄起步，进第一站前先想好怎么出来。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Navigate the obstacles. Enter fully in either direction."
+            "value": "Two stops. Start tight and plan your exit before entering the first bay."
           }
         }
       }
@@ -500,13 +1095,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "收窄通道，提前选好入位角度。"
+            "value": "先倒出起点，再绕过窄口找入位角度。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tighter lanes. Plan your approach early."
+            "value": "Reverse out and line up through a narrow approach."
           }
         }
       }
@@ -517,13 +1112,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "车位宽松，整车进框就算通过。"
+            "value": "车位收窄，留意两侧障碍。整车进框即通过。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roomy spaces. Get the whole vehicle inside to clear."
+            "value": "Tighter bays. Watch both sides and get the whole vehicle inside."
           }
         }
       }
@@ -806,13 +1401,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请检查完整的 P2 种子码，包括末尾校验位。"
+            "value": "请检查种子码的版本、车型、难度和末尾校验位。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the full P2 code, including its last character."
+            "value": "Check the seed version, vehicle, difficulty and final check digit."
           }
         }
       }

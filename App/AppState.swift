@@ -50,6 +50,7 @@ enum Route: Hashable {
     // re-skins the screens underneath it too.
     case garage
     case challenges
+    case parkingLots
     case levels
     case customLevels
     case settings
@@ -333,6 +334,21 @@ final class AppState {
     private(set) var challengeVehicle: Vehicle?
     private(set) var challengeScore = 0
 
+    func startLot(site: ParkingSite?, free: Bool, tier: ChallengeTier, replacing: Bool = false) {
+        let seed = ChallengeSeed.lot(vehicle: vehicle, tier: tier, free: free, site: site,
+                                     recent: challenge.recent.compactMap { ChallengeSeed(code: $0) })
+        startRandomChallenge(seed: seed, replacing: replacing)
+    }
+
+    func nextChallenge() {
+        if let activeSeed, activeSeed.isLot {
+            startLot(site: activeSeed.site, free: activeSeed.format == .free,
+                     tier: activeSeed.tier, replacing: true)
+        } else {
+            startRandomChallenge(replacing: true)
+        }
+    }
+
     func startRandomChallenge(seed requested: ChallengeSeed? = nil, swap: Bool = false,
                               replacing: Bool = false) {
         guard !generatingMap else { return }
@@ -371,7 +387,12 @@ final class AppState {
             var level = generated.level
             level.name = seed.title
             let count = level.stages?.count ?? 1
-            level.stageHints = (0..<count).map { ChallengeText.goal($0, total: count) }
+            if seed.isLot {
+                let hint = seed.format == .free ? String(localized: "lot.any") : String(localized: "lot.assignedHint")
+                level.stageHints = [hint]
+            } else {
+                level.stageHints = (0..<count).map { ChallengeText.goal($0, total: count) }
+            }
             level.description = seed.title + "  ·  " + (level.stageHints?.first ?? "")
             self.currentRandomLevel = level
             let route = Route.game(source: .random, levelId: level.id)
@@ -391,7 +412,9 @@ final class AppState {
 
     func recordRandomClear(level: Level, driver: Vehicle, result: BestRecord) -> Bool {
         guard let seed = activeSeed, level.id == "random-" + seed.code else { return false }
-        if !records.keys.contains(where: { $0.hasPrefix(level.id + "|") }) { randomClears += 1 }
+        if !seed.isLot, !records.keys.contains(where: { $0.hasPrefix(level.id + "|") }) {
+            randomClears += 1
+        }
         challenge.finish(seed, clean: result.crashes == 0)
         if challenge.unaided && result.stars == 3 {
             challenge.medals.insert(level.id + "|" + driver.id)
@@ -460,8 +483,9 @@ final class AppState {
     func saveRecord(levelId: String, vehicleId: String, candidate: BestRecord) -> Bool {
         let key = "\(levelId)|\(vehicleId)"
         if let old = records[key], !Scoring.isBetter(candidate, than: old) {
-            // Only P2 seed races use time as the final tie-break.
-            guard levelId.hasPrefix("random-P2-"), old.crashes == candidate.crashes,
+            // Never replace a higher parking score with a quicker low-value bay.
+            guard levelId.hasPrefix("random-"), old.parkingPoints == candidate.parkingPoints,
+                  old.crashes == candidate.crashes,
                   old.reversals == candidate.reversals, candidate.time < old.time else { return false }
         }
         records[key] = candidate

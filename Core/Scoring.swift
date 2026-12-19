@@ -7,6 +7,7 @@ public struct BestRecord: Codable, Equatable, Sendable {
     public var crashes: Int
     public var stars: Int
     public var reversals: Int?
+    public var parkingPoints: Int?
     public init(time: Double, crashes: Int, stars: Int, reversals: Int? = nil) {
         self.time = time; self.crashes = crashes
         self.stars = stars; self.reversals = reversals
@@ -27,6 +28,9 @@ public enum Scoring {
     /// record without reversals loses to any new one at equal crashes).
     public static func isBetter(_ a: BestRecord, than b: BestRecord?) -> Bool {
         guard let b else { return true }
+        if let score = a.parkingPoints, score != b.parkingPoints {
+            return score > (b.parkingPoints ?? -1)
+        }
         if a.crashes != b.crashes { return a.crashes < b.crashes }
         guard let br = b.reversals else { return true }
         guard let ar = a.reversals else { return false }

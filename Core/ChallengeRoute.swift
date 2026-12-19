@@ -65,7 +65,7 @@ struct ChallengeRoute: Sendable {
     private let sign: Double
     private let radius: Double
     private var v: Vehicle { vehicle }
-    private var tier: Int { seed.tier.rawValue }
+    private var tier: Int { seed.routeTier }
     private var final: Pose { poses[poses.count - 1] }
 
     init(seed: ChallengeSeed, attempt: Int) {
@@ -74,11 +74,13 @@ struct ChallengeRoute: Sendable {
         var random = ChallengeRNG(state: UInt64(seed.number) ^ (UInt64(attempt) << 36))
         sign = (seed.number / 12) & 1 == 0 ? 1 : -1
         radius = vehicle.wheelbase / tan(vehicle.maxSteer) * random.value(1.05, 1.23)
-        let angle = (seed.number / 24) & 1 == 0 ? 0.0 : Double.pi
+        // Try the long axis of the map both ways for oversized vehicles.
+        let quarterTurn = seed.format == .advanced && attempt >= 12 && attempt.isMultiple(of: 2)
+        let angle = ((seed.number / 24) & 1 == 0 ? 0.0 : Double.pi) + (quarterTurn ? Double.pi / 2 : 0)
         poses = [Kinematics.centerToRear(x: 0, y: 0, angle: angle, vehicle: vehicle)]
         rng = random
         sweep.append(CarBody.rect(pose: final, vehicle: vehicle))
-        compose()
+        compose(mirrorExit: seed.format == .advanced && attempt >= 12)
         stops.append(strokes.count)
     }
 
@@ -124,11 +126,11 @@ struct ChallengeRoute: Sendable {
         straight(rng.value(0.63, 0.90), -1)
     }
 
-    private mutating func compose() {
+    private mutating func compose(mirrorExit: Bool) {
         let scene = seed.scene
-        let offset = rng.value(29, 44)
+        let offset = rng.value(seed.format == .advanced ? 35 : 29, 44)
         let longRun = rng.value(1.15, 1.85)
-        let hand = (seed.number / 48) & 1 == 0 ? 1.0 : -1.0
+        let hand = ((seed.number / 48) & 1 == 0) != mirrorExit ? 1.0 : -1.0
         // Start by reversing out of a skewed stall, or turn out of a
         // blocked row. A harder departure changes the entire approach.
         if tier >= 4 {
@@ -137,7 +139,7 @@ struct ChallengeRoute: Sendable {
             pivot(75 * hand, parts: tier == 5 ? 5 : 3)
             straight(0.85)
             if tier == 5 { stops.append(strokes.count) }
-        } else if (tier == 3 && hand < 0) || scene == .escape {
+        } else if (tier == 3 && (hand < 0 || seed.format == .advanced)) || scene == .escape {
             straight(0.70, -1)
             bend(-64, -1)
             straight(0.65)
@@ -223,6 +225,20 @@ struct ChallengeRoute: Sendable {
             bend(-hand * 85, direction)
             straight(1.05, direction)
         }
+        if seed.format == .advanced, seed.tier == .extreme {
+            // Clear the third box in the opposite gear, thread an offset
+            // corridor, then change direction again for the fourth bay.
+            stops.append(strokes.count)
+            let exit = -strokes[strokes.count - 1].gear
+            straight(0.90, exit)
+            let side = rng.pick([-1.0, 1.0])
+            bend(48 * side, exit)
+            straight(0.95, exit)
+            bend(-48 * side, exit)
+            straight(0.70, exit)
+            bend(82 * side, -exit)
+            straight(0.83, -exit)
+        }
     }
 
     var distance: Double { strokes.reduce(0) { $0 + abs($1.distance) } }
@@ -233,12 +249,12 @@ struct ChallengeRoute: Sendable {
     func target(at index: Int) -> Target {
         let pose = poses[index]
         let center = Kinematics.bodyCenter(pose, vehicle: vehicle)
-        let margin = seed.tier.clearance
+        let margin = seed.clearance
         var target = Target(x: center.x, y: center.y, w: v.length + margin * 2 + 0.36,
                             h: v.width + margin * 1.45 + 0.12, angle: pose.theta,
                             headings: [pose.theta], tol: seed.tier.tolerance, requireStop: true)
         target.entry = strokes[index - 1].gear > 0 ? .forward : .reverse
-        return target
+        return seed.format == .advanced ? RandomLevelGenerator.openBay(target) : target
     }
 
     /// Run actual button-equivalent pedals and rate-limited wheel commands

@@ -17,6 +17,16 @@ enum ChallengeScene: Int, CaseIterable, Sendable {
 }
 
 struct ChallengeSeed: Hashable, Sendable, Identifiable {
+    enum Format: String, Hashable, Sendable {
+        case classic = "P2", advanced = "P3", assigned = "L1", free = "F1"
+        var isLot: Bool { self == .assigned || self == .free }
+    }
+    let format: Format
+    var isLot: Bool { format.isLot }
+    var clearance: Double {
+        format == .advanced ? [0.62, 0.41, 0.28, 0.19, 0.13][tier.index] : tier.clearance
+    }
+    var routeTier: Int { format == .advanced ? min(5, tier.rawValue + 1) : tier.rawValue }
     let vehicleID: String
     let tier: ChallengeTier
     let number: UInt32
@@ -33,13 +43,14 @@ struct ChallengeSeed: Hashable, Sendable, Identifiable {
             let value = (number >> (shift * 5)) & 31
             return Self.alphabet[Int(value)]
         }
-        let prefix = "P2-\(vehicleID.uppercased())-\(tier.rawValue)-"
+        let prefix = "\(format.rawValue)-\(vehicleID.uppercased())-\(tier.rawValue)-"
         let initial = prefix.utf8.reduce(0) { ($0 * 17 + Int($1)) % 32 }
         let check = digits.reduce(initial) { ($0 * 17 + Self.alphabet.firstIndex(of: $1)!) % 32 }
         return prefix + String(digits) + String(Self.alphabet[check])
     }
 
-    init(vehicle: Vehicle, tier: ChallengeTier, number: UInt32) {
+    init(vehicle: Vehicle, tier: ChallengeTier, number: UInt32, format: Format = .classic) {
+        self.format = format
         self.vehicleID = vehicle.id
         self.tier = tier
         self.number = number
@@ -50,7 +61,7 @@ struct ChallengeSeed: Hashable, Sendable, Identifiable {
         var input = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         if input.first == "#" { input.removeFirst() }
         let parts = input.split(separator: "-", omittingEmptySubsequences: false)
-        guard parts.count == 4, parts[0] == "P2", parts[3].count == 8,
+        guard parts.count == 4, let format = Format(rawValue: String(parts[0])), parts[3].count == 8,
               Vehicles.exists(parts[1].lowercased()),
               let value = Int(parts[2]), let tier = ChallengeTier(rawValue: value) else { return nil }
         var n: UInt64 = 0
@@ -59,18 +70,19 @@ struct ChallengeSeed: Hashable, Sendable, Identifiable {
             n = n * 32 + UInt64(v)
         }
         guard let number = UInt32(exactly: n) else { return nil }
-        self.init(vehicle: Vehicles.byId(parts[1].lowercased()), tier: tier, number: number)
+        self.init(vehicle: Vehicles.byId(parts[1].lowercased()), tier: tier, number: number, format: format)
         guard code == input else { return nil }
     }
 
     /// History affects selection only. Replaying a code never consults it.
     static func fresh(vehicle: Vehicle, tier: ChallengeTier, recent: [ChallengeSeed],
                       entropy: UInt32 = .random(in: .min ... .max)) -> Self {
+        let recent = recent.filter { !$0.isLot }
         let scenes = Set(recent.prefix(4).map(\.scene))
         let patterns = Set(recent.prefix(20).map(\.signature))
         var n = entropy
         while true {
-            let seed = Self(vehicle: vehicle, tier: tier, number: n)
+            let seed = Self(vehicle: vehicle, tier: tier, number: n, format: .advanced)
             if !scenes.contains(seed.scene), !patterns.contains(seed.signature) { return seed }
             n &+= 37
         }

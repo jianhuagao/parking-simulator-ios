@@ -200,6 +200,8 @@ struct MainMenuView: View {
                 }
             }
             VStack(spacing: 0) {
+                libraryRow("lot.title", icon: "parkingsign.circle.fill", route: .parkingLots)
+                Divider().padding(.leading, 54)
                 libraryRow("menu.custom", icon: "square.stack", route: .customLevels)
                 Divider().padding(.leading, 54)
                 libraryRow("menu.editor", icon: "pencil.and.ruler", route: .editor(.new(appState.currentClass)))

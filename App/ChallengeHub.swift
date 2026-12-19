@@ -5,6 +5,10 @@ enum ChallengeText {
         NSLocalizedString("challenge.tier.\(tier.rawValue)", comment: "")
     }
 
+    static func points(_ value: Int) -> String {
+        String(format: String(localized: "lot.points"), value)
+    }
+
     static func goal(_ index: Int, total: Int) -> String {
         let action = String(localized: "challenge.enter")
         return "\(index + 1)/\(total)  ·  " + action
@@ -13,6 +17,10 @@ enum ChallengeText {
 
 extension ChallengeSeed {
     var title: String {
+        if isLot {
+            let mode = format == .free ? String(localized: "lot.free") : String(localized: "lot.assigned")
+            return site.title + " · " + mode + " · " + ChallengeText.tier(tier)
+        }
         let group = vehicle.vehicleClass == .large ? "yard" : "scene"
         let name = NSLocalizedString("challenge.\(group).\(scene.rawValue)", comment: "")
         return name + " · " + ChallengeText.tier(tier)
@@ -21,20 +29,21 @@ extension ChallengeSeed {
 
 struct ChallengeHub: View {
     @Bindable var appState: AppState
+    var lots = false
     @State private var code = ""
     @State private var favourites = false
     @FocusState private var typing: Bool
 
     private var history: ChallengeHistory { appState.challenge }
     private var seeds: [ChallengeSeed] {
-        (favourites ? history.favourites : history.recent).compactMap { ChallengeSeed(code: $0) }
+        (favourites ? history.favourites : history.recent).compactMap { ChallengeSeed(code: $0) }.filter { $0.isLot == lots }
     }
 
     var body: some View {
-        MenuScreen(titleKey: "menu.random") {
+        MenuScreen(titleKey: lots ? "lot.title" : "menu.random") {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
-                    launchCard
+                    if lots { ParkingLotCard(appState: appState) } else { launchCard }
                     codeField
                     if code.isEmpty {
                         Picker("menu.random", selection: $favourites) {
@@ -164,16 +173,25 @@ struct ChallengeHub: View {
             }
             Text(verbatim: seed.code).font(.system(.footnote, design: .monospaced))
                 .textSelection(.enabled).foregroundStyle(Theme.paintDim)
+            if seed.isLot {
+                Button {
+                    typing = false
+                    appState.startRandomChallenge(seed: seed.counterpart)
+                } label: {
+                    Label(seed.switchModeTitle, systemImage: "arrow.triangle.2.circlepath")
+                }.font(.footnote.bold())
+            }
             if let record = appState.records[key] {
                 HStack {
                     Label("\(record.stars)/3", systemImage: "star.fill").foregroundStyle(Theme.accent)
+                    if let points = record.parkingPoints { Text(verbatim: ChallengeText.points(points)) }
                     Text(verbatim: Format.time(record.time))
                     if history.medals.contains(key) {
                         Image(systemName: "medal.fill").foregroundStyle(Theme.accent)
                     }
                 }.font(.caption.bold())
             }
-            if seed.vehicleID != appState.vehicle.id, seed.vehicle.vehicleClass == appState.currentClass {
+            if !seed.isLot, seed.vehicleID != appState.vehicle.id, seed.vehicle.vehicleClass == appState.currentClass {
                 Button {
                     typing = false
                     appState.startRandomChallenge(seed: seed, swap: true)
@@ -232,5 +250,92 @@ struct SeedActions: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.accent)
+    }
+}
+
+extension ChallengeSeed {
+    var switchModeTitle: LocalizedStringKey {
+        format == .free ? "lot.toAssigned" : "lot.toFree"
+    }
+}
+
+extension ParkingSite {
+    var title: String { NSLocalizedString("lot.site.\(rawValue)", comment: "") }
+    var symbol: String {
+        ["building.2.fill", "cart.fill", "cross.case.fill", "road.lanes",
+         "house.fill", "building.fill", "door.garage.closed", "shippingbox.fill"][rawValue]
+    }
+}
+
+private struct ParkingLotCard: View {
+    @Bindable var appState: AppState
+    @State private var site: ParkingSite?
+    @AppStorage("parksim.lot.free") private var free = true
+    @AppStorage("parksim.lot.tier") private var tier: ChallengeTier = .hard
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack {
+                Label(appState.vehicle.label, systemImage: appState.currentClass == .car
+                      ? "car.fill" : "bus.fill").font(.headline)
+                Spacer()
+                Button { site = nil } label: {
+                    Label("lot.random", systemImage: "shuffle").font(.subheadline.bold())
+                }
+                .foregroundStyle(site == nil ? Theme.accent : Theme.paintDim)
+            }
+            Picker("lot.title", selection: $free) {
+                Text("lot.free").tag(true)
+                Text("lot.assigned").tag(false)
+            }.pickerStyle(.segmented)
+            LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 8) {
+                ForEach(ParkingSite.allCases, id: \.self) { option in
+                    siteButton(option)
+                }
+            }
+            if let site {
+                Text(verbatim: NSLocalizedString("lot.detail.\(site.rawValue)", comment: ""))
+                    .font(.footnote).foregroundStyle(Theme.paintDim)
+            }
+            Picker("challenge.difficulty", selection: $tier) {
+                ForEach(ChallengeTier.allCases, id: \.self) { option in
+                    Text(verbatim: ChallengeText.tier(option)).tag(option)
+                }
+            }.pickerStyle(.segmented)
+            Text(free ? LocalizedStringKey("lot.freeRules") : LocalizedStringKey("lot.assignedRules"))
+                .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            Toggle(isOn: $appState.challenge.unaided) {
+                Label("challenge.unaided", systemImage: "medal").font(.subheadline.weight(.medium))
+            }.tint(Theme.go)
+            Button {
+                appState.startLot(site: site, free: free, tier: tier)
+            } label: {
+                Label("lot.start", systemImage: "parkingsign.circle.fill")
+                    .font(.headline).foregroundStyle(Theme.asphaltDeep)
+                    .frame(maxWidth: .infinity, minHeight: 40)
+            }.buttonStyle(.glassProminent)
+            Text("lot.rules").font(.caption).foregroundStyle(Theme.paintDim)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .glassPanel(cornerRadius: 24)
+    }
+
+    private func siteButton(_ option: ParkingSite) -> some View {
+        let selected = site == option
+        return Button {
+            site = selected ? nil : option
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: option.symbol).frame(width: 20)
+                Text(verbatim: option.title).lineLimit(1).minimumScaleFactor(0.72)
+                Spacer(minLength: 0)
+                if selected { Image(systemName: "checkmark") }
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 10).frame(minHeight: 44)
+            .foregroundStyle(selected ? Theme.asphaltDeep : Theme.paint)
+            .background(selected ? Theme.accent : Theme.card, in: .rect(cornerRadius: 12))
+        }.buttonStyle(.plain)
     }
 }
