@@ -195,7 +195,7 @@ struct ChallengeRoute: Sendable {
             straight(longRun)
             pivot(180, parts: tier < 3 ? 3 : 5)
             straight(0.98)
-            if tier >= 3 { shift(32) }
+            shift(tier >= 3 ? 32 : 42)
             straight(1.12)
         case .escape:
             pivot(96, parts: 3)

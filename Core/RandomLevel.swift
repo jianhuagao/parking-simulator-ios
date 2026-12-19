@@ -33,6 +33,10 @@ enum RandomLevelGenerator {
             let result = GeneratedChallenge(level: level, seed: seed, score: score, attempt: attempt)
             guard score >= seed.tier.minimumScore, result.fits(route.vehicle),
                   route.replay(level) else { continue }
+            if seed.tier.rawValue >= 3, route.stops.count == 1,
+               ChallengeSearch.trivial(level, vehicle: route.vehicle, budget: route.distance * 0.68) {
+                continue
+            }
             return result
         }
         return nil

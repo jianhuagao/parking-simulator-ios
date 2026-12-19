@@ -29,7 +29,10 @@ struct ChallengeSeed: Hashable, Sendable, Identifiable {
     // catches single-character transcription errors, including the vehicle.
     private static let alphabet = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
     var code: String {
-        let digits = (0..<7).reversed().map { Self.alphabet[Int((number >> ($0 * 5)) & 31)] }
+        let digits = (0..<7).reversed().map { shift -> Character in
+            let value = (number >> (shift * 5)) & 31
+            return Self.alphabet[Int(value)]
+        }
         let body = "P2-\(vehicleID.uppercased())-\(tier.rawValue)-\(String(digits))"
         let check = body.utf8.reduce(0) { ($0 * 33 + Int($1)) % 32 }
         return body + String(Self.alphabet[check])

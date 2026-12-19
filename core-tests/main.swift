@@ -1141,6 +1141,34 @@ do {
 
 
 // MARK: Random challenge generator
+do {
+    var state = ChallengeHistory()
+    for n in 0..<3 {
+        let s = ChallengeSeed(vehicle: hatch, tier: .hard, number: UInt32(n))
+        state.begin(s, fresh: true)
+        state.finish(s, clean: true)
+        state.begin(s, fresh: false)
+        state.finish(s, clean: true)
+    }
+    check(state.tier == .expert && state.streak == 3 && state.best == 3, "streak and replay")
+    let code = ChallengeSeed(vehicle: hatch, tier: .casual, number: 0)
+    state.begin(code, fresh: true)
+    state.abandon()
+    state.finish(code, clean: true)
+    check(state.streak == 0 && state.best == 3, "abandon a run")
+    state.favourite(code.code)
+    let saved = try! JSONEncoder().encode(state)
+    let restored = try! JSONDecoder().decode(ChallengeHistory.self, from: saved)
+    check(restored.favourites == [code.code] && restored.recent.count == 4, "persist library")
+    var t = Target(x: 18, y: 10, w: 6, h: 3, angle: 0, headings: [0], tol: 8)
+    t.entry = .forward
+    var lot = fakeLevel(items: [], start: StartPose(x: 10, y: 10, angle: 0), target: t)
+    check(ChallengeSearch.trivial(lot, vehicle: hatch, budget: 10), "detect straight shortcut")
+    lot.items = [item("wall", 14, 10, 1, 19)]
+    check(!ChallengeSearch.trivial(lot, vehicle: hatch, budget: 10), "do not tunnel through wall")
+}
+
+
 
 do {
     var history: [ChallengeSeed] = []
@@ -1180,7 +1208,7 @@ do {
                 check(boxes.indices.allSatisfy { i in
                     !boxes.prefix(i).contains { Collision.rectsOverlap(boxes[i], $0) }
                 }, "obstacle separation")
-                if index == 0 {
+                if index == 0 || vehicle.id == "lil6" {
                     check(RandomLevelGenerator.generate(seed)?.level == level, "deterministic map")
                     var wrong = level
                     var last = goals.last!
