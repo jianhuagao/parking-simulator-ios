@@ -69,7 +69,7 @@ public final class GameEngine {
     private var nextBeep: Double = 0
     private var continuousBeep = false
     private var wheelZones: [[Int]] = []
-    private var wheelPrev: [Vec2]?
+    private var wheelPrev: [Vec2] = []
 
     public static let holdTime = 1.0
     public static let lil6HoldTime = 3.0
@@ -93,10 +93,8 @@ public final class GameEngine {
         self.vehicle = vehicle
         self.geometry = DrivingGeometry(scenario: scenario, vehicle: vehicle)
         self.pose = scenario.startPose
-        self.wheelZones = Kinematics.wheelPositions(pose, vehicle: vehicle)
-            .map { zonesAt($0) }
-        self.wheelPrev = Kinematics.wheelPositions(pose, vehicle: vehicle)
-        self.sensors = computeSensors()
+        resetWheelZones()
+        sensors = computeSensors()
     }
 
     public var stageTargets: [TargetSpec] {
@@ -132,9 +130,7 @@ public final class GameEngine {
         lastCrashContacts = []
         sensorsActive = true
         sensorClock = 0; nextBeep = 0; continuousBeep = false
-        wheelZones = Kinematics.wheelPositions(pose, vehicle: vehicle).map { zonesAt($0) }
-        wheelPrev = Kinematics.wheelPositions(pose, vehicle: vehicle)
-        lastCurbClimbs = []
+        resetWheelZones()
         sensors = computeSensors()
     }
 
@@ -260,6 +256,13 @@ public final class GameEngine {
 
     // MARK: curbs
 
+    private func resetWheelZones() {
+        lastCurbClimbs = []
+        guard !scenario.curbZones.isEmpty else { return }
+        wheelPrev = Kinematics.wheelPositions(pose, vehicle: vehicle)
+        wheelZones = wheelPrev.map { zonesAt($0) }
+    }
+
     private func zonesAt(_ w: Vec2) -> [Int] {
         scenario.curbZones.enumerated().compactMap { i, z in
             Collision.pointInRect(w.x, w.y, z.collisionShape) ? i : nil
@@ -271,7 +274,7 @@ public final class GameEngine {
     public private(set) var lastCurbClimbs: [Int] = []
 
     private func checkCurbs() {
-        let prev = wheelPrev ?? Kinematics.wheelPositions(pose, vehicle: vehicle)
+        let prev = wheelPrev
         let cur = Kinematics.wheelPositions(pose, vehicle: vehicle)
         var climbed: [Int] = []
         for wi in cur.indices {
