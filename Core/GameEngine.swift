@@ -305,7 +305,8 @@ public final class GameEngine {
                 abs(Geometry.wrapAngle(pose.theta - $0)) <= tol
             }
             let stopped = spec.requireStop == false || abs(speed) < Self.stopSpeed
-            let ok = headingOk && stopped
+            let approachOK = spec.entry.map { moveDir == ($0 == .forward ? 1 : -1) } ?? true
+            let ok = headingOk && stopped && approachOK
             if bestIndex < 0 || (ok && !bestOk) {
                 bestIndex = i; bestOk = ok
             }
@@ -315,7 +316,7 @@ public final class GameEngine {
         // (bay lines and EXIT frames alike).
         var eggOk = false
         if vehicle.id == "lil6", abs(speed) < Self.stopSpeed {
-            eggOk = stageTargets.contains { touchesTargetFrame($0) }
+            eggOk = stageTargets.contains { $0.entry == nil && touchesTargetFrame($0) }
         }
         let spec = bestIndex >= 0 ? stageTargets[bestIndex] : nil
         var holdNeeded = (spec?.requireStop == false) ? 0.0 : Self.holdTime
@@ -342,7 +343,7 @@ public final class GameEngine {
         if stageTargets.contains(where: { targetInside(body: body, theta: pose.theta, spec: $0, vehicleLength: vehicle.length) }) {
             return true
         }
-        return vehicle.id == "lil6" && stageTargets.contains { touchesTargetFrame($0) }
+        return vehicle.id == "lil6" && stageTargets.contains { $0.entry == nil && touchesTargetFrame($0) }
     }
 
     /// Does the precise body silhouette touch any edge line of the target

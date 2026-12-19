@@ -1,5 +1,7 @@
 name: Verify parking simulator
 on:
+  push:
+    branches: [codex/seeded-parking-challenges]
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -20,6 +22,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: sh core-tests/run.sh
   ios:
+    if: github.event_name != 'push'
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -47,6 +50,7 @@ jobs:
           if-no-files-found: error
 
   simulator:
+    if: github.event_name != 'push'
     runs-on: macos-26
     timeout-minutes: 15
     steps:
@@ -61,6 +65,7 @@ jobs:
           if-no-files-found: error
 
   replay:
+    if: github.event_name != 'push'
     runs-on: macos-26
     timeout-minutes: 10
     steps:

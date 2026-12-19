@@ -582,6 +582,7 @@ extension LevelCodec {
             (target.headings.first ?? target.angle) * Geometry.rad2deg)
         target.headings = [headingDeg * Geometry.deg2rad]
         target.tol = 10
+        target.entry = nil
         target.requireStop = true
         target.label = nil
         target.parkDeep = (headingDeg + 180) * Geometry.deg2rad
