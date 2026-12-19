@@ -24,6 +24,7 @@ struct SceneSnapshot {
     var steer: Double = 0
     var sensors: [Double?] = []
     var showSensors: Bool = false
+    var showGuides: Bool = true
     var predictedPath: [[Vec2]] = []
     var targets: [TargetSpec]? = nil // nil = scenario first-stage targets
     var holdProgress: Double = 0
@@ -179,7 +180,7 @@ enum SceneRenderer {
                             camera: SceneCamera) {
         guard camera.ppm > 0, camera.ppm.isFinite else { return }
         let ctx = worldContext(context, snapshot: s, camera: camera)
-        drawTargets(ctx: ctx, snapshot: s)
+        drawTargets(ctx: ctx, snapshot: s, camera: camera)
         drawPredicted(ctx: ctx, snapshot: s)
         drawPlayerCar(ctx: ctx, snapshot: s)
         if s.showSensors { drawSensorArcs(ctx: ctx, snapshot: s) }
@@ -437,7 +438,7 @@ enum SceneRenderer {
         // where (and only where) your light reaches it.
         let ctx = worldContext(context, snapshot: s, camera: camera)
         if !falloff {
-            drawTargets(ctx: ctx, snapshot: s)
+            drawTargets(ctx: ctx, snapshot: s, camera: camera)
         }
         drawPredicted(ctx: ctx, snapshot: s)
         if s.showSensors { drawSensorArcs(ctx: ctx, snapshot: s) }
@@ -501,7 +502,7 @@ enum SceneRenderer {
         drawScenery(ctx: ctx, snapshot: s, layer: "ground")
         if s.level.custom || s.editorMode { drawBoundaryWall(ctx: ctx, bounds: b) }
         for bay in s.scenario.bays { drawObstacle(ctx: ctx, obstacle: bay) }
-        drawTargets(ctx: ctx, snapshot: s)
+        drawTargets(ctx: ctx, snapshot: s, camera: camera)
         for zone in s.scenario.curbZones { drawObstacle(ctx: ctx, obstacle: zone) }
         for obstacle in s.scenario.obstacles where obstacle.type != "tree" {
             drawObstacle(ctx: ctx, obstacle: obstacle)
@@ -763,21 +764,38 @@ enum SceneRenderer {
     // MARK: Targets
 
     private static func drawTargets(ctx: GraphicsContext, snapshot s: SceneSnapshot,
-                                    alpha: Double = 1) {
+                                    camera: SceneCamera) {
         let pulse = 0.10 + 0.05 * (0.5 + 0.5 * sin(s.time * 2.4))
         for target in s.targets ?? s.scenario.targets {
             var c = ctx
-            c.opacity = alpha
             c.translateBy(x: CGFloat(target.x), y: CGFloat(target.y))
             c.rotate(by: .radians(target.angle))
             let rect = CGRect(x: -target.w / 2, y: -target.h / 2, width: target.w, height: target.h)
-            let tint = s.inTarget ? Theme.go : Theme.accent
+            let points = s.level.group == "parkingLot" ? Int(target.label ?? "") : nil
+            let tint: Color
+            switch points {
+            case 800: tint = Color(red: 1, green: 0.42, blue: 0.40)
+            case 500: tint = .orange
+            case 100, 200: tint = Theme.go
+            default: tint = s.inTarget ? Theme.go : Theme.accent
+            }
             c.fill(Path(rect), with: .color(tint.opacity(s.inTarget ? 0.30 : pulse)))
             let inset = rect.insetBy(dx: 0.06, dy: 0.06)
             c.stroke(Path(inset), with: .color(tint),
                      style: StrokeStyle(lineWidth: 0.12, dash: [0.5, 0.3],
                                         dashPhase: CGFloat(-s.time * 0.6)))
-            if let label = target.label, !label.isEmpty {
+            if let points {
+                var badge = c
+                badge.rotate(by: .radians(-target.angle - camera.rotation))
+                let scale = min(1.35, max(1, 10 / camera.ppm))
+                badge.scaleBy(x: scale, y: scale)
+                let pill = CGRect(x: -1.55, y: -0.60, width: 3.1, height: 1.20)
+                badge.fill(Path(roundedRect: pill, cornerRadius: 0.5), with: .color(Theme.asphaltDeep))
+                let gear = target.entry == .reverse ? "R " : "D "
+                badge.draw(Text(verbatim: gear + String(points))
+                    .font(.system(size: 0.91, weight: .bold, design: .rounded))
+                    .foregroundStyle(tint), at: .zero)
+            } else if let label = target.label, !label.isEmpty {
                 c.draw(Text(label).font(.system(size: 0.9, weight: .bold))
                         .foregroundStyle(Theme.accent.opacity(0.85)), at: .zero)
             }
@@ -787,15 +805,18 @@ enum SceneRenderer {
                             startAngle: .radians(-.pi / 2),
                             endAngle: .radians(-.pi / 2 + 2 * .pi * s.holdProgress),
                             clockwise: false)
-                var rc = ctx; rc.opacity = alpha
+                let rc = ctx
                 rc.stroke(ring, with: .color(Theme.go), lineWidth: 0.22)
             }
-            if target.label == nil, target.headings.count == 1 {
+            if (target.label == nil || points != nil), target.headings.count == 1 {
                 // Required-heading chevrons in the heading frame.
                 var h = ctx
-                h.opacity = alpha
                 h.translateBy(x: CGFloat(target.x), y: CGFloat(target.y))
                 h.rotate(by: .radians(target.headings[0]))
+                if points != nil {
+                    h.translateBy(x: target.w / 2 - 0.46, y: 0)
+                    h.scaleBy(x: 0.66, y: 0.8)
+                }
                 var chevrons = Path()
                 for dx in [-0.35, 0.25] {
                     chevrons.move(to: CGPoint(x: dx - 0.3, y: -0.5))

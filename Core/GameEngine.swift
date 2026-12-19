@@ -48,6 +48,7 @@ public final class GameEngine {
     public private(set) var reversals: Int = 0
     public private(set) var elapsed: Double = 0
     public private(set) var finished: Bool = false
+    private(set) var completedTargetIndex: Int?
     public private(set) var braking: Bool = false
     public private(set) var lastDir: Double = 1
     public private(set) var stageIndex: Int = 0
@@ -63,6 +64,8 @@ public final class GameEngine {
     private var blockedDir: Double = 0
     private var distSinceBlock: Double = 0
     private var moveDir: Double = 0
+    // Keep the original direction latch for P2 seed verification only.
+    private var entryDirection: Double?
     private var hold: Double = 0
     private var sensorsActive = true
     private var sensorClock: Double = 0
@@ -125,8 +128,10 @@ public final class GameEngine {
         pose = scenario.startPose
         steer = 0; speed = 0; braking = false; lastDir = 1
         crashes = 0; reversals = 0; moveDir = 0; elapsed = 0
+        completedTargetIndex = nil
         finished = false; blockedDir = 0; distSinceBlock = 0
         stageIndex = 0; hold = 0; holdProgress = 0
+        entryDirection = nil
         lastCrashContacts = []
         sensorsActive = true
         sensorClock = 0; nextBeep = 0; continuousBeep = false
@@ -305,17 +310,23 @@ public final class GameEngine {
                 abs(Geometry.wrapAngle(pose.theta - $0)) <= tol
             }
             let stopped = spec.requireStop == false || abs(speed) < Self.stopSpeed
-            let ok = headingOk && stopped
+            var approachOK = true
+            if let entry = spec.entry, entry != .either {
+                if entryDirection == nil { entryDirection = moveDir }
+                approachOK = entryDirection == (entry == .forward ? 1.0 : -1.0)
+            }
+            let ok = headingOk && stopped && approachOK
             if bestIndex < 0 || (ok && !bestOk) {
                 bestIndex = i; bestOk = ok
             }
         }
+        if bestIndex < 0 { entryDirection = nil }
         // lil6: resting against any line of the target frame also counts,
         // with a longer hold. Applies to every stage's target frame
         // (bay lines and EXIT frames alike).
         var eggOk = false
         if vehicle.id == "lil6", abs(speed) < Self.stopSpeed {
-            eggOk = stageTargets.contains { touchesTargetFrame($0) }
+            eggOk = stageTargets.contains { $0.entry == nil && touchesTargetFrame($0) }
         }
         let spec = bestIndex >= 0 ? stageTargets[bestIndex] : nil
         var holdNeeded = (spec?.requireStop == false) ? 0.0 : Self.holdTime
@@ -326,9 +337,11 @@ public final class GameEngine {
         guard bestOk, hold >= holdNeeded else { return [] }
         if stageIndex < scenario.stages.count - 1 {
             stageIndex += 1
+            entryDirection = nil
             hold = 0; holdProgress = 0
             return [.stageComplete(index: stageIndex)]
         }
+        completedTargetIndex = bestIndex >= 0 ? bestIndex : nil
         finished = true
         speed = 0
         let stars = Scoring.stars(crashes: crashes, reversals: reversals,
@@ -342,7 +355,7 @@ public final class GameEngine {
         if stageTargets.contains(where: { targetInside(body: body, theta: pose.theta, spec: $0, vehicleLength: vehicle.length) }) {
             return true
         }
-        return vehicle.id == "lil6" && stageTargets.contains { touchesTargetFrame($0) }
+        return vehicle.id == "lil6" && stageTargets.contains { $0.entry == nil && touchesTargetFrame($0) }
     }
 
     /// Does the precise body silhouette touch any edge line of the target

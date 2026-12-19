@@ -188,7 +188,7 @@ struct MainMenuView: View {
             layout {
                 challenge("menu.random", icon: "dice.fill",
                           detail: String(format: String(localized: "menu.clears"), appState.randomClears)) {
-                    appState.startRandomChallenge()
+                    appState.path.append(.challenges)
                 }
                 if appState.currentClass == .car {
                     challenge("menu.exam", icon: "checkmark.seal.fill",
@@ -200,6 +200,8 @@ struct MainMenuView: View {
                 }
             }
             VStack(spacing: 0) {
+                libraryRow("lot.title", icon: "parkingsign.circle.fill", route: .parkingLots)
+                Divider().padding(.leading, 54)
                 libraryRow("menu.custom", icon: "square.stack", route: .customLevels)
                 Divider().padding(.leading, 54)
                 libraryRow("menu.editor", icon: "pencil.and.ruler", route: .editor(.new(appState.currentClass)))

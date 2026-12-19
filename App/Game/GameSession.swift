@@ -92,8 +92,19 @@ final class GameSession {
     @ObservationIgnored private weak var appState: AppState?
     /// Editor playtests do not write best records.
     var recordsEnabled = true
-    /// Random maps count one clear per generated map, not per retry.
-    private var randomClearCounted = false
+    private(set) var parkingScore: ParkingScore?
+    private var lotCamera: CameraMode?
+    var cameraMode: CameraMode {
+        get { lotCamera ?? appState?.cameraMode ?? .follow }
+        set {
+            if lotCamera != nil { lotCamera = newValue }
+            else { appState?.cameraMode = newValue }
+        }
+    }
+    var leftMirror: CGPoint?
+    var rightMirror: CGPoint?
+    let unaided: Bool
+    private(set) var stageNumber = 0
 
     init(level: Level, source: LevelSource, appState: AppState) {
         self.level = level
@@ -102,12 +113,15 @@ final class GameSession {
         self.source = source
         // Vehicle resolves by the level's family: a large map always
         // drives the selected large vehicle, never the car selection.
-        let vehicle = appState.vehicle(for: level.mapType)
+        unaided = source == .random && appState.challenge.unaided
+        let vehicle = (source == .random ? appState.challengeVehicle : nil)
+            ?? appState.vehicle(for: level.mapType)
         self.vehicle = vehicle
         self.appState = appState
         let scenario = ScenarioBuilder.build(level, vehicle: vehicle)
         self.scenario = scenario
         self.engine = GameEngine(scenario: scenario, vehicle: vehicle)
+        if source == .random && level.group == "parkingLot" { lotCamera = .fit }
         if source == .exam {
             // Same generator + vehicle as AppState.startExam, so the
             // judge geometry matches the rendered course exactly
@@ -119,7 +133,7 @@ final class GameSession {
         self.cameraRotation = -engine.pose.theta - .pi / 2
         // Start at the target zoom: entering a level is not a transition.
         self.cameraZoom = appState.nearViewEnabled
-            && appState.cameraMode == .follow ? nearZoom : 1
+            && cameraMode == .follow ? nearZoom : 1
     }
 
     /// Jump the follow camera straight to nose-up (start / restart /
@@ -151,8 +165,8 @@ final class GameSession {
                       carCentre: carCentre, carAngle: engine.pose.theta,
                       braking: braking, reversing: reversing,
                       steer: engine.steer,
-                      sensors: engine.sensors, showSensors: sensorsEnabled,
-                      predictedPath: auxiliary || finished ? [] : predictedPaths(),
+                      sensors: engine.sensors, showSensors: sensorsEnabled && !unaided, showGuides: !unaided,
+                      predictedPath: auxiliary || unaided || finished ? [] : predictedPaths(),
                       targets: examGuideTargets() ?? engine.stageTargets,
                       holdProgress: engine.holdProgress,
                       inTarget: engine.isInTarget,
@@ -194,6 +208,11 @@ final class GameSession {
     }
 
     func restart() {
+        parkingScore = nil
+        leftMirror = nil
+        rightMirror = nil
+        if source == .random { appState?.challenge.abandon() }
+        stageNumber = 0
         engine.reset()
         examJudge?.reset()
         examScore = 100
@@ -237,7 +256,8 @@ final class GameSession {
 
     // MARK: Fixed-step loop (driven by CADisplayLink, see GameView)
 
-    func tick(now: Double, steeringMode: SteeringMode, sensorsEnabled: Bool) {
+    func tick(now: Double, steeringMode: SteeringMode, sensorsEnabled requested: Bool) {
+        let sensorsEnabled = requested && !unaided
         guard !paused, !finished else { return }
         let count = clock.advance(to: now)
         guard count > 0 else { return }
@@ -297,7 +317,7 @@ final class GameSession {
         // follow mode, 1x otherwise); assigned only while actually
         // moving so views observing it are not invalidated at rest.
         let zoomTarget = (appState?.nearViewEnabled == true
-                          && appState?.cameraMode == .follow)
+                          && cameraMode == .follow)
             ? nearZoom : 1.0
         if cameraZoom != zoomTarget {
             cameraZoom += (zoomTarget - cameraZoom) * min(1, dt * 5)
@@ -379,6 +399,7 @@ final class GameSession {
         case .sensorTick(let level):
             Haptics.shared.sensorTick(level: level)
         case .stageComplete(let index):
+            stageNumber = index
             Haptics.shared.stageComplete()
             stageHint = scenario.stageHints.indices.contains(index)
                 ? scenario.stageHints[index] : nil
@@ -390,10 +411,12 @@ final class GameSession {
             SoundEngine.shared.success()
             SoundEngine.shared.setActive(false, owner: soundOwner)
             if source == .random {
-                if !randomClearCounted {
-                    randomClearCounted = true
-                    appState?.recordRandomClear()
-                }
+                parkingScore = ParkingScore.result(for: engine)
+                var record = BestRecord(time: time, crashes: crashes, stars: stars,
+                                        reversals: engine.reversals)
+                record.parkingPoints = parkingScore?.points
+                isNewBest = appState?.recordRandomClear(level: level, driver: vehicle,
+                                                        result: record) ?? false
             } else if let appState, recordsEnabled {
                 isNewBest = appState.saveRecord(
                     levelId: level.id, vehicleId: vehicle.id,

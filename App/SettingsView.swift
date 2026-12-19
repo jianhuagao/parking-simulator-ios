@@ -4,6 +4,7 @@ struct SettingsView: View {
     @Bindable var appState: AppState
     /// True when presented as a sheet from the pause menu.
     var embedded: Bool = false
+    var sessionCamera: Binding<CameraMode>? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -45,7 +46,7 @@ struct SettingsView: View {
             }
 
             Section {
-                Picker("settings.camera", selection: $appState.cameraMode) {
+                Picker("settings.camera", selection: sessionCamera ?? $appState.cameraMode) {
                     Label("settings.cameraFollow", systemImage: "scope")
                         .tag(CameraMode.follow)
                     Label("settings.cameraFit", systemImage: "arrow.up.left.and.arrow.down.right")
@@ -177,7 +178,7 @@ struct SettingsView: View {
         .onChange(of: appState.steeringMode) { _, _ in
             Haptics.shared.buttonTap()
         }
-        .onChange(of: appState.cameraMode) { _, _ in
+        .onChange(of: sessionCamera?.wrappedValue ?? appState.cameraMode) { _, _ in
             Haptics.shared.buttonTap()
         }
         .onChange(of: appState.wheelIndicatorMode) { _, _ in

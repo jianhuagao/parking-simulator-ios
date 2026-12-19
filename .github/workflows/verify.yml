@@ -48,7 +48,7 @@ jobs:
 
   simulator:
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - name: Launch a clean simulator and check startup
@@ -56,7 +56,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Simulator-home
-          path: build/home.png
+          path: |
+            build/home.png
+            build/challenges.png
+            build/drive.png
+            build/dual.png
           retention-days: 7
           if-no-files-found: error
 

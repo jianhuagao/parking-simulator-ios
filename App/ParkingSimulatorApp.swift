@@ -23,6 +23,19 @@ struct RootView: View {
                 }
         }
         .tint(Theme.accent)
+        #if DEBUG && targetEnvironment(simulator)
+        .task {
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-showChallenges") {
+                appState.path = [.challenges]
+                if args.contains("-driveSeed") {
+                    appState.cameraMode = .fit
+                    appState.startRandomChallenge(seed: ChallengeSeed(
+                        vehicle: Vehicles.byId("s60"), tier: .hard, number: 193825))
+                }
+            }
+        }
+        #endif
         .alert("storage.title", isPresented: Binding(
             get: { appState.storageError != nil },
             set: { if !$0 { appState.storageError = nil } }
@@ -30,6 +43,14 @@ struct RootView: View {
             Button("common.ok", role: .cancel) { appState.storageError = nil }
         } message: {
             Text(verbatim: appState.storageError ?? "")
+        }
+        .alert("menu.random", isPresented: Binding(
+            get: { appState.challengeError != nil },
+            set: { if !$0 { appState.challengeError = nil } }
+        )) {
+            Button("common.ok", role: .cancel) { appState.challengeError = nil }
+        } message: {
+            Text(verbatim: appState.challengeError ?? "")
         }
         .disabled(appState.generatingMap)
         .overlay {
@@ -52,6 +73,10 @@ struct RootView: View {
     @ViewBuilder
     private func destination(_ route: Route) -> some View {
         switch route {
+        case .parkingLots:
+            ChallengeHub(appState: appState, lots: true)
+        case .challenges:
+            ChallengeHub(appState: appState)
         case .garage:
             GarageView(appState: appState)
         case .levels:

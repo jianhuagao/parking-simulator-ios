@@ -41,6 +41,10 @@ public struct Target: Codable, Equatable, Sendable {
     public var requireStop: Bool?
     public var label: String?
     public var parkDeep: Double?
+    /// P2 uses the original directed targets to select its layout, then
+    /// opens each bay to either approach for play. Old maps omit this.
+    public var entry: Entry?
+    public enum Entry: String, Codable, Sendable { case forward, reverse, either }
 
     public init(x: Double, y: Double, w: Double, h: Double, angle: Double,
                 headings: [Double], tol: Double, requireStop: Bool? = nil,
@@ -51,7 +55,7 @@ public struct Target: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case x, y, w, h, angle, headings, tol, requireStop, label, parkDeep
+        case x, y, w, h, angle, headings, tol, requireStop, label, parkDeep, entry
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -64,6 +68,7 @@ public struct Target: Codable, Equatable, Sendable {
         tol = try c.decodeIfPresent(Double.self, forKey: .tol) ?? 10
         requireStop = try c.decodeIfPresent(Bool.self, forKey: .requireStop)
         label = try c.decodeIfPresent(String.self, forKey: .label)
+        entry = try c.decodeIfPresent(Entry.self, forKey: .entry)
         parkDeep = try c.decodeIfPresent(Double.self, forKey: .parkDeep)
     }
 }
