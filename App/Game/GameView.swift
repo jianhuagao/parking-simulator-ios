@@ -866,15 +866,15 @@ private struct GameHUDView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: 4) {
                 topCluster
-                Spacer()
+                Spacer(minLength: 0)
                 // Top-right: wheel indicator only. Hidden when the
                 // top panel is expanded in portrait (panel + cluster
                 // overflow the width; landscape has room, so it
                 // stays). Also hides in near view, where it moves
                 // onto the car's windshield.
-                if landscape || !topExpanded {
+                if (landscape || !topExpanded) && controlWidth >= 292 {
                     if carHidden || !(appState.nearViewEnabled
                          && appState.cameraMode == .follow) {
                         SteeringWheelIndicator(
@@ -886,9 +886,9 @@ private struct GameHUDView: View {
                 }
             }
             Spacer()
-            HStack(alignment: .bottom, spacing: 12) {
+            HStack(alignment: .bottom, spacing: 6) {
                 steeringControl
-                Spacer(minLength: 8)
+                Spacer(minLength: 4)
                 pedals
             }
             .padding(.bottom, max(landscape ? 14 : 26, insets.bottom + 10))
@@ -908,8 +908,12 @@ private struct GameHUDView: View {
     // invisible-car toggles.
     // Expanded: level/vehicle, live stats, pause/restart.
     @ViewBuilder
+    private var nearViewActive: Bool {
+        appState.cameraMode == .follow && appState.nearViewEnabled
+    }
+
     private var topCluster: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: controlWidth < 342 ? 2 : 7) {
             if topExpanded {
                 expandedPanel
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -934,16 +938,20 @@ private struct GameHUDView: View {
             .transition(.opacity)
             // Near-view toggle, right of the camera toggle; same
             // hide-while-expanded rule as the camera toggle.
-            roundButton(systemImage: appState.nearViewEnabled
+            roundButton(systemImage: nearViewActive
                             ? "minus.magnifyingglass"
                             : "plus.magnifyingglass",
                         label: "a11y.nearViewToggle",
-                        active: appState.nearViewEnabled) {
-                withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                        active: nearViewActive) {
+                if appState.cameraMode == .fit {
+                    appState.cameraMode = .follow
+                    session.snapCamera()
+                    appState.nearViewEnabled = true
+                } else {
                     appState.nearViewEnabled.toggle()
                 }
             }
-            .accessibilityValue(appState.nearViewEnabled
+            .accessibilityValue(nearViewActive
                 ? Text("a11y.on") : Text("a11y.off"))
             .transition(.opacity)
             // Side-mirror toggle, right of the near-view toggle; same
@@ -1035,7 +1043,7 @@ private struct GameHUDView: View {
             Haptics.shared.buttonTap()
             action()
         } label: {
-            // 38pt visual disc inside a 42pt touch target (same
+            // 38pt visual disc inside a 44pt touch target (same
             // pattern as the editor top bar; .glass button style
             // would inflate the disc back up).
             Image(systemName: systemImage)
@@ -1050,7 +1058,7 @@ private struct GameHUDView: View {
                     }
                 }
                 .glassPanel(cornerRadius: 19)
-                .frame(width: 42, height: 42)
+                .frame(width: 44, height: 44)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -1084,6 +1092,20 @@ private struct GameHUDView: View {
         .accessibilityValue(value)
     }
 
+    // Reserve space for both thumbs, including the extra touch margins
+    // on button steering. Split View can be narrower than a small phone.
+    private var controlWidth: CGFloat {
+        size.width - insets.leading - insets.trailing - (landscape ? 36 : 24)
+    }
+
+    private var pedalWidth: CGFloat {
+        min(landscape ? 76 : 68, max(44, (controlWidth - 48) / 4))
+    }
+
+    private var steeringWidth: CGFloat {
+        max(88, controlWidth - 2 * pedalWidth - 26)
+    }
+
     @ViewBuilder
     private var steeringControl: some View {
         // Buttons mode: tighter gap to the indicator bar offsets the
@@ -1092,14 +1114,14 @@ private struct GameHUDView: View {
         VStack(spacing: appState.steeringMode == .buttons ? 4 : 8) {
             switch appState.steeringMode {
             case .wheel:
-                SteeringWheel(session: session, diameter: landscape ? 142 : 132)
+                SteeringWheel(session: session, diameter: min(steeringWidth, landscape ? 142 : 132))
             case .buttons:
-                SteerButtons(session: session, buttonSize: landscape ? 78 : 68)
+                SteerButtons(session: session, buttonSize: min((steeringWidth - 22) / 2, landscape ? 78 : 68))
             }
             // Subview reads displaySteer itself so angle changes redraw
             // only the bar (+ top-right wheel), not the whole HUD body.
             SteerIndicatorBar(session: session)
-                .frame(width: landscape ? 142 : 124)
+                .frame(width: min(steeringWidth, landscape ? 142 : 124))
         }
     }
 
@@ -1107,12 +1129,12 @@ private struct GameHUDView: View {
         HStack(alignment: .bottom, spacing: 10) {
             PedalButton(titleKey: "game.brakeReverse", systemImage: "arrow.down.to.line",
                         tint: Theme.danger, accessibilityLabel: "a11y.brakeReverse",
-                        width: landscape ? 76 : 68) {
+                        width: pedalWidth) {
                 session.brakeHeld = $0
             }
             PedalButton(titleKey: "game.gas", systemImage: "arrow.up.to.line",
                         tint: Theme.go, accessibilityLabel: "a11y.gas",
-                        width: landscape ? 76 : 68) {
+                        width: pedalWidth) {
                 session.gasHeld = $0
             }
         }

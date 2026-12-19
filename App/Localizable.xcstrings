@@ -1,6 +1,74 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "menu.examPractice": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "四项连考"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Four-part test"
+          }
+        }
+      }
+    },
+    "menu.highScore": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最高 %d 分"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best score %d"
+          }
+        }
+      }
+    },
+    "menu.clears": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "累计通关 %d 次"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d clears"
+          }
+        }
+      }
+    },
+    "menu.progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已通关 %d / %d"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d / %d cleared"
+          }
+        }
+      }
+    },
     "storage.exitWithoutDraft": {
       "extractionState": "manual",
       "localizations": {
@@ -2361,13 +2429,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "内置关卡资源缺失（builtin.json / samples.json），请检查 App 打包。"
+            "value": "内置关卡资源缺失（builtin.json / large.json / samples.json），请检查 App 打包。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bundled level resources are missing (builtin.json / samples.json). Check the app bundle."
+            "value": "Bundled level resources are missing (builtin.json / large.json / samples.json). Check the app bundle."
           }
         }
       }

@@ -23,7 +23,7 @@ import UIKit
 final class TouchCaptureView: UIView {
     /// Touch location in view coordinates, or nil when released.
     var onTouch: ((CGPoint?) -> Void)?
-    private var tracked: Set<UITouch> = []
+    private var tracked: [UITouch] = []
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -37,21 +37,21 @@ final class TouchCaptureView: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        tracked.formUnion(touches)
+        tracked.append(contentsOf: touches.filter { !tracked.contains($0) })
         report()
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        if !tracked.isDisjoint(with: touches) { report() }
+        if let primary = tracked.first, touches.contains(primary) { report() }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        tracked.subtract(touches)
+        tracked.removeAll { touches.contains($0) }
         report()
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        tracked.subtract(touches)
+        tracked.removeAll { touches.contains($0) }
         report()
     }
 
@@ -239,10 +239,16 @@ struct SteeringWheel: View {
                 guard let point else { endDrag(); return }
                 // Same press feedback as the driving buttons, once at
                 // drag start (extra fingers find lastTouchAngle set).
-                if lastTouchAngle == nil { Haptics.shared.buttonTap() }
+                if !session.wheelDragging { Haptics.shared.buttonTap() }
                 let centre = CGPoint(x: diameter / 2, y: diameter / 2)
-                let angle = atan2(point.y - centre.y, point.x - centre.x)
                 session.wheelDragging = true
+                // Moving through the hub must not turn a tiny drag into
+                // half a revolution. Re-anchor on leaving the dead zone.
+                guard hypot(point.x - centre.x, point.y - centre.y) > diameter * 0.10 else {
+                    lastTouchAngle = nil
+                    return
+                }
+                let angle = atan2(point.y - centre.y, point.x - centre.x)
                 if let last = lastTouchAngle {
                     var delta = angle - last
                     while delta > .pi { delta -= 2 * .pi }
@@ -337,6 +343,8 @@ struct PedalButton: View {
                     .font(.title2.weight(.bold))
                 Text(titleKey)
                     .font(.subheadline.weight(.bold))
+                    .lineLimit(2).minimumScaleFactor(0.75)
+                    .multilineTextAlignment(.center)
             }
             .foregroundStyle(held ? .white : Theme.paint)
             .frame(width: width, height: 118)

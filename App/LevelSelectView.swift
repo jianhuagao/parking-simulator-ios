@@ -38,7 +38,7 @@ struct LevelSelectView: View {
             appState.path.append(.garage)
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: "car.fill").foregroundStyle(Theme.accent)
+                Image(systemName: mapType == .large ? "bus.fill" : "car.fill").foregroundStyle(Theme.accent)
                 Text(String(format: String(localized: "levels.recordsFor"),
                             vehicle.label))
                     .font(.subheadline.weight(.semibold))
@@ -123,28 +123,30 @@ struct LevelCard: View {
                         RoundedRectangle(cornerRadius: 14)
                             .strokeBorder(Theme.cardStroke, lineWidth: 1)
                     )
-                HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 5) {
                     Text(verbatim: level.name)
                         .font(.headline)
                         .foregroundStyle(Theme.paint)
-                        .lineLimit(1)
-                    Spacer()
+                        .lineLimit(2, reservesSpace: true)
+                        .multilineTextAlignment(.leading)
                     StarsView(stars: record?.stars ?? 0)
                 }
                 Text(verbatim: level.description)
                     .font(.caption)
                     .foregroundStyle(Theme.paintDim)
-                    .lineLimit(2)
+                    .lineLimit(2, reservesSpace: true)
                     .multilineTextAlignment(.leading)
-                HStack(spacing: 12) {
-                    if let record {
-                        Label(Format.time(record.time), systemImage: "timer")
-                        Label(String(record.crashes), systemImage: "car.side.fill")
-                    } else {
-                        Label("levels.notPlayed", systemImage: "play.circle")
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        if let record {
+                            Label(Format.time(record.time), systemImage: "timer")
+                            Label(String(record.crashes), systemImage: "car.side.fill")
+                        } else {
+                            Label("levels.notPlayed", systemImage: "play.circle")
+                        }
                     }
-                    Spacer()
                     Text(String(format: String(localized: "levels.par"), level.par))
+                        .foregroundStyle(Theme.paintDim)
                 }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.paint.opacity(0.85))
@@ -156,7 +158,7 @@ struct LevelCard: View {
         .buttonStyle(.plain)
         .background(RoundedRectangle(cornerRadius: 22).fill(Theme.card))
         .glassPanel(cornerRadius: 22, interactive: true)
-        .accessibilityLabel(Text(verbatim: level.name))
+        .accessibilityElement(children: .combine)
         .accessibilityHint("a11y.playLevel")
     }
 }

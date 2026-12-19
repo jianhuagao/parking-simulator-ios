@@ -252,10 +252,8 @@ struct CarSpriteView: View {
 
 enum Format {
     static func time(_ seconds: Double) -> String {
-        let total = max(0, seconds)
-        let m = Int(total) / 60
-        let s = total - Double(m * 60)
-        return String(format: "%d:%04.1f", m, s)
+        let tenths = Int((max(0, seconds) * 10).rounded())
+        return String(format: "%d:%02d.%d", tenths / 600, tenths / 10 % 60, tenths % 10)
     }
 
     static func metres(_ value: Double) -> String {
