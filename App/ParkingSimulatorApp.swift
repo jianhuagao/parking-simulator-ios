@@ -25,6 +25,22 @@ struct RootView: View {
                 }
         }
         .tint(Theme.accent)
+        .disabled(appState.generatingMap)
+        .overlay {
+            if appState.generatingMap {
+                ZStack {
+                    Color.black.opacity(0.38).ignoresSafeArea()
+                    VStack(spacing: 16) {
+                        ProgressView().tint(Theme.accent)
+                        Text("random.generating").font(.headline)
+                        Button("common.cancel") { appState.cancelRandomChallenge() }
+                            .buttonStyle(.glass)
+                    }
+                    .padding(24)
+                    .glassPanel(cornerRadius: 24)
+                }
+            }
+        }
     }
 
     @ViewBuilder

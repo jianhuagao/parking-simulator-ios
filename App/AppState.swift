@@ -305,13 +305,40 @@ final class AppState {
 
     // MARK: Random challenge
 
-    /// Generate a fresh random map for the current vehicle and open it.
-    /// `replacing` swaps the current game route (result/pause "new map")
-    /// instead of pushing a new one from the menu.
+    private(set) var generatingMap = false
+    @ObservationIgnored private var generationTask: Task<Void, Never>?
+
     func startRandomChallenge(replacing: Bool = false) {
-        var level = RandomLevelGenerator.generate(
-            seed: UInt64.random(in: UInt64.min...UInt64.max),
-            vehicle: vehicle)
+        guard !generatingMap else { return }
+        let selected = vehicle
+        let origin = path
+        let seed = UInt64.random(in: UInt64.min...UInt64.max)
+        generatingMap = true
+        generationTask = Task { [weak self] in
+            let worker = Task.detached(priority: .userInitiated) {
+                RandomLevelGenerator.generate(seed: seed, vehicle: selected)
+            }
+            let level = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.generatingMap = false
+            self.generationTask = nil
+            guard self.path == origin, self.vehicle.id == selected.id else { return }
+            self.openRandomLevel(level, replacing: replacing)
+        }
+    }
+
+    func cancelRandomChallenge() {
+        generationTask?.cancel()
+        generationTask = nil
+        generatingMap = false
+    }
+
+    private func openRandomLevel(_ generated: Level, replacing: Bool) {
+        var level = generated
         // Localise name/hint here; Core only tags the template in group.
         level.name = String(localized: "menu.random")
         switch level.group {
@@ -392,7 +419,7 @@ final class AppState {
         return records["\(levelId)|\(vehicleId)"]
     }
 
-    /// Store if better (more stars, then fewer crashes, then faster).
+    /// Store if better (fewer crashes, then fewer reversals).
     /// Returns true when this run set a new best.
     @discardableResult
     func saveRecord(levelId: String, vehicleId: String, candidate: BestRecord) -> Bool {

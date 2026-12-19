@@ -120,14 +120,20 @@ struct GameView: View {
                 session.tick(now: date, steeringMode: appState.steeringMode,
                              sensorsEnabled: appState.sensorsEnabled)
             }
-            loop.start()
+            if !session.paused && !session.finished { loop.start() }
+        }
+        .onChange(of: session.paused || session.finished) { _, idle in
+            if idle { loop.stop() }
+            else if loop.onTick != nil { loop.start() }
         }
         .task {
             Haptics.shared.enabled = appState.hapticsEnabled
             Haptics.shared.prepare()
             SoundEngine.shared.setEnabled(appState.soundEnabled)
-            SoundEngine.shared.setActive(true, owner: session.soundOwner)
+            SoundEngine.shared.setActive(!session.paused && !session.finished,
+                                         owner: session.soundOwner)
             try? await Task.sleep(for: .seconds(4.5))
+            guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.4)) { showHint = false }
         }
         .onDisappear {
@@ -141,30 +147,25 @@ struct GameView: View {
                 session.setPaused(true)
             }
         }
-        .onChange(of: session.examToastUntil) { _, until in
-            guard until != nil else { return }
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(2.3))
-                session.expireExamToast()
-            }
+        .task(id: session.examToastUntil) {
+            guard session.examToastUntil != nil else { return }
+            try? await Task.sleep(for: .seconds(2.3))
+            if !Task.isCancelled { session.expireExamToast() }
         }
-        .onChange(of: session.stageToastUntil) { _, until in
-            guard until != nil else { return }
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(2.7))
-                session.expireStageToast()
-            }
+        .task(id: session.stageToastUntil) {
+            guard session.stageToastUntil != nil else { return }
+            try? await Task.sleep(for: .seconds(2.7))
+            if !Task.isCancelled { session.expireStageToast() }
         }
-        .onChange(of: session.result?.stars) { _, stars in
-            guard let stars else { starsShown = 0; return }
-            Task { @MainActor in
-                for i in 1...max(1, stars) {
-                    try? await Task.sleep(for: .milliseconds(reduceMotion ? 60 : 380))
-                    withAnimation(.spring(duration: 0.45, bounce: 0.45)) {
-                        starsShown = min(i, stars)
-                    }
-                    Haptics.shared.uiTap()
-                }
+        .task(id: session.result?.stars) {
+            starsShown = 0
+            guard let stars = session.result?.stars, stars > 0 else { return }
+            if reduceMotion { starsShown = stars; return }
+            for i in 1...stars {
+                try? await Task.sleep(for: .milliseconds(380))
+                guard !Task.isCancelled else { return }
+                withAnimation(.spring(duration: 0.45, bounce: 0.45)) { starsShown = i }
+                Haptics.shared.uiTap()
             }
         }
     }
@@ -664,12 +665,13 @@ private struct OverlayCardContent<Content: View>: View {
 /// input and froze the HUD).
 @MainActor
 final class GameLoopDriver: NSObject {
-    var onTick: ((Date) -> Void)?
+    var onTick: ((Double) -> Void)?
     private var link: CADisplayLink?
 
     func start() {
         guard link == nil else { return }
         let link = CADisplayLink(target: self, selector: #selector(step(_:)))
+        link.preferredFramesPerSecond = 60
         link.add(to: .main, forMode: .common)
         self.link = link
     }
@@ -680,7 +682,7 @@ final class GameLoopDriver: NSObject {
     }
 
     @objc private func step(_ link: CADisplayLink) {
-        onTick?(Date(timeIntervalSince1970: link.timestamp))
+        onTick?(link.timestamp)
     }
 }
 
@@ -693,6 +695,7 @@ private struct GameSceneView: View {
     var landscape: Bool
     var reduceMotion: Bool
     var carHidden: Bool
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         _ = session.frame // redraw every tick
@@ -717,7 +720,9 @@ private struct GameSceneView: View {
                                           camera: camera)
             }
             .frame(width: size.width, height: size.height)
-            staticLayer(snapshot: snapshot, camera: camera, canopy: true)
+            if session.hasCanopy {
+                staticLayer(snapshot: snapshot, camera: camera, canopy: true)
+            }
             if snapshot.night {
                 // Darkness + light pools over everything (canopy too);
                 // guides are redrawn inside drawNight. The static
@@ -779,13 +784,11 @@ private struct GameSceneView: View {
         let m = SceneRenderer.staticMargin
         let worldW = b.w + 2 * m
         let worldH = b.h + 2 * m
-        // Raster resolution: crisp at follow zoom, capped texture
-        // size. Large yards (100 m+) get a 2048 cap or the static
-        // layer turns to mush at follow zoom; car maps keep 1280.
-        let cap = max(worldW, worldH) > 80 ? 2048.0 : 1280.0
-        let ppm0 = min(32.0, cap / max(worldW, worldH))
-        let key = "\(session.level.id)|\(session.level.updatedAt ?? "")"
-            + "|\(session.level.items.count)|\(session.level.scenery?.count ?? 0)"
+        // drawingGroup works in points; limit the actual pixel allocation
+        // on 2x/3x displays, especially for a 140 m yard plus its canopy.
+        let pixelCap = max(worldW, worldH) > 80 ? 4096.0 : 3072.0
+        let ppm0 = min(32.0, pixelCap / (Double(displayScale) * max(worldW, worldH)))
+        let key = ObjectIdentifier(session)
         // Canvas centre is the bounds centre; place it so the camera
         // transform maps world → screen exactly like the dynamic layer.
         let dx = (b.x + b.w / 2 - camera.centre.x) * camera.ppm
@@ -820,7 +823,7 @@ private struct GameSceneView: View {
 /// Equatable so SwiftUI skips re-rendering the static canvas while the
 /// camera transform (applied outside) changes every frame.
 private struct StaticSceneCanvas: View, Equatable {
-    var key: String
+    var key: ObjectIdentifier
     var level: Level
     var scenario: Scenario
     var ppm: Double

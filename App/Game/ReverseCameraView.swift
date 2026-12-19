@@ -38,7 +38,6 @@ struct ReverseCameraView: View {
     var exam: Bool
 
     var body: some View {
-        _ = session.frame // redraw every tick: car and steer move
         let visibility = session.reverseCameraVisibility
         return ZStack(alignment: .top) {
             if visibility > 0.01, !session.paused, !session.finished {
@@ -77,7 +76,8 @@ struct ReverseCameraView: View {
     }
 
     private var window: some View {
-        var snapshot = session.snapshot(sensorsEnabled: appState.sensorsEnabled)
+        _ = session.cameraFrame
+        var snapshot = session.snapshot(sensorsEnabled: appState.sensorsEnabled, auxiliary: true)
         snapshot.night = appState.nightModeEnabled
         let winSize = windowSize
         return ZStack(alignment: .topLeading) {
@@ -132,7 +132,6 @@ struct SideMirrorsView: View {
     var insets: EdgeInsets
 
     var body: some View {
-        _ = session.frame // redraw every tick: car moves
         return ZStack {
             if appState.sideMirrorsEnabled, !session.paused, !session.finished {
                 mirror(side: -1)
@@ -165,7 +164,8 @@ struct SideMirrorsView: View {
     }
 
     private func mirror(side: Double) -> some View {
-        var snapshot = session.snapshot(sensorsEnabled: appState.sensorsEnabled)
+        _ = session.cameraFrame
+        var snapshot = session.snapshot(sensorsEnabled: appState.sensorsEnabled, auxiliary: true)
         snapshot.night = appState.nightModeEnabled
         let camera = ReverseCameraRenderer.VirtualCamera.mirror(
             side: side, vehicle: snapshot.vehicle)
@@ -593,7 +593,7 @@ enum ReverseCameraRenderer {
 
         var drawList: [(obstacle: Obstacle, l: Double, d: Double,
                         lat: Double, depth: Double)] = []
-        for obstacle in s.scenario.curbZones + s.scenario.obstacles {
+        for obstacle in [s.scenario.curbZones, s.scenario.obstacles].joined() {
             if obstacle.type == "bound", !s.level.custom { continue }
             let centre = carFrame(Vec2(x: obstacle.x, y: obstacle.y))
             let rel = depthLat(centre.l, centre.d)

@@ -52,16 +52,17 @@ struct SceneSnapshot {
 
 final class SpriteCache: @unchecked Sendable {
     static let shared = SpriteCache()
-    private var cache: [String: UIImage] = [:]
-    private let lock = NSLock()
+    private let cache = NSCache<NSString, UIImage>()
+
+    private init() {
+        cache.totalCostLimit = 96 * 1024 * 1024
+    }
 
     /// Sprite for vehicle, multiply-tinted by "#rrggbb" when given
     /// (parked cars); black tint doubles as the drop shadow silhouette.
     func image(vehicleId: String, tintHex: String?) -> UIImage? {
         let key = vehicleId + "|" + (tintHex?.lowercased() ?? "")
-        lock.lock()
-        if let hit = cache[key] { lock.unlock(); return hit }
-        lock.unlock()
+        if let hit = cache.object(forKey: key as NSString) { return hit }
 
         guard let base = UIImage(named: "car-\(vehicleId)") else { return nil }
         var result = base
@@ -71,6 +72,8 @@ final class SpriteCache: @unchecked Sendable {
             // under every car, most visible for the shadow silhouette).
             let format = UIGraphicsImageRendererFormat()
             format.opaque = false
+            // Preserve source pixel dimensions, even on a 3x display.
+            format.scale = base.scale
             let renderer = UIGraphicsImageRenderer(size: base.size, format: format)
             result = renderer.image { ctx in
                 let rect = CGRect(origin: .zero, size: base.size)
@@ -91,7 +94,9 @@ final class SpriteCache: @unchecked Sendable {
                 }
             }
         }
-        lock.lock(); cache[key] = result; lock.unlock()
+        if let image = result.cgImage {
+            cache.setObject(result, forKey: key as NSString, cost: image.bytesPerRow * image.height)
+        }
         return result
     }
 

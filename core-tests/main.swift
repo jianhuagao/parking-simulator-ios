@@ -690,6 +690,25 @@ do { // samples valid/playable, spawn clamp, sensor perimeter
           && GameEngine.sensorLevel(0.4) == 3 && GameEngine.sensorLevel(0.2) == 4, "sensor levels")
 }
 
+// MARK: Frame pacing
+do {
+    for rate in [24, 30, 60, 80, 90, 120] {
+        var clock = SimulationClock()
+        var steps = 0
+        for frame in 0...(rate * 10) {
+            steps += clock.advance(to: 12345.0 + Double(frame) / Double(rate))
+        }
+        check(steps == 600, "ten seconds at \(rate) Hz produce 600 steps")
+    }
+    var clock = SimulationClock()
+    check(clock.advance(to: 10) == 0 && clock.advance(to: 10.01) == 0,
+          "first display callback and fractional step")
+    check(clock.advance(to: 11) == 6, "cap frame hitch at six steps")
+    check(clock.advance(to: 11.01) == 1, "keep fractional time across hitch")
+    check(clock.advance(to: 11) == 0 && clock.advance(to: .nan) == 0
+          && clock.advance(to: 11.02) == 0, "ignore invalid or reordered frame timestamps")
+}
+
 // MARK: Driving geometry and sensor regressions
 do {
     let bus = Vehicles.byId("bus12")
