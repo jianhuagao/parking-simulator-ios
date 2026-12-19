@@ -27,6 +27,43 @@ import SwiftUI
 // slightly outward, mirrored like real glass, with the car's own
 // flank as the side-distance reference and no guide lines.
 
+/// Keep the whole challenge visible in fit mode. Reserve a fixed space
+/// for the camera, so shifting into reverse never moves the map.
+struct ChallengeOverview {
+    let viewport: CGRect
+    let mirrorSize: CGSize
+    let mirrorY: CGFloat
+    let reverse: CGRect
+
+    init(size: CGSize, insets: EdgeInsets, landscape: Bool, mirrors: Bool, camera: Bool) {
+        let top = insets.top + 96
+        if landscape {
+            let side: CGFloat = 186
+            let height = min(96, max(46, (size.height - insets.top - insets.bottom - 228) / 2))
+            mirrorSize = CGSize(width: height / 0.72, height: height)
+            mirrorY = insets.top + 72 + height / 2
+            let width = height / 0.57
+            reverse = CGRect(x: size.width - insets.trailing - 14 - width,
+                             y: insets.top + 72 + (mirrors ? height + 12 : 0),
+                             width: width, height: height)
+            viewport = CGRect(x: insets.leading + side, y: top,
+                              width: max(120, size.width - insets.leading - insets.trailing - 2 * side),
+                              height: max(120, size.height - top - insets.bottom - 8))
+        } else {
+            let width = min(200, size.width * 0.41)
+            let mirror = min(126, size.width * 0.23)
+            mirrorSize = CGSize(width: mirror, height: mirror * 0.72)
+            let bottom = size.height - max(26, insets.bottom + 10) - 162
+            let strip = max(mirrors ? mirror * 0.72 + 10 : 0, camera ? width * 0.57 : 0)
+            mirrorY = bottom - strip / 2
+            reverse = CGRect(x: (size.width - width) / 2, y: mirrorY - width * 0.285,
+                             width: width, height: width * 0.57)
+            viewport = CGRect(x: 6, y: top, width: max(120, size.width - 12),
+                              height: max(120, bottom - strip - top - 8))
+        }
+    }
+}
+
 struct ReverseCameraView: View {
     var session: GameSession
     var appState: AppState
@@ -36,6 +73,7 @@ struct ReverseCameraView: View {
     /// Exam mode has a persistent bar under the top cluster; the
     /// window drops below it instead of covering the score.
     var exam: Bool
+    var overview: ChallengeOverview?
 
     var body: some View {
         let visibility = session.reverseCameraVisibility
@@ -44,7 +82,8 @@ struct ReverseCameraView: View {
                 window
                     .opacity(visibility)
                     .scaleEffect(0.96 + 0.04 * visibility, anchor: .top)
-                    .offset(y: (1 - visibility) * -14)
+                    .offset(x: (overview?.reverse.midX ?? size.width / 2) - size.width / 2,
+                            y: (1 - visibility) * -14)
             }
         }
         .frame(width: size.width, height: size.height, alignment: .top)
@@ -54,6 +93,7 @@ struct ReverseCameraView: View {
     }
 
     private var topPadding: CGFloat {
+        if let overview { return overview.reverse.minY }
         if landscape { return insets.top + 10 }
         // Below the collapsed top-bar row (44 pt buttons at +12), clear
         // of the Dynamic Island; exam bar pushes it further down.
@@ -61,6 +101,7 @@ struct ReverseCameraView: View {
     }
 
     private var windowSize: CGSize {
+        if let overview { return overview.reverse.size }
         if landscape {
             var width = min(380, size.width * 0.44)
             var height = width * 0.57
@@ -130,6 +171,7 @@ struct SideMirrorsView: View {
     var landscape: Bool
     var size: CGSize
     var insets: EdgeInsets
+    var overview: ChallengeOverview?
 
     var body: some View {
         return ZStack {
@@ -155,9 +197,10 @@ struct SideMirrorsView: View {
         // +16pt: the mirror tops used to kiss the reverse-camera
         // window's lower corners; a small drop clears it without
         // reaching the bottom controls in either orientation.
-        size.height * (landscape ? 0.44 : 0.40) + 16
+        overview?.mirrorY ?? (size.height * (landscape ? 0.44 : 0.40) + 16)
     }
     private var mirrorSize: CGSize {
+        if let overview { return overview.mirrorSize }
         let width = landscape ? min(150, size.width * 0.185)
                               : min(112, size.width * 0.29)
         return CGSize(width: width, height: width * 0.72)
@@ -666,9 +709,11 @@ enum ReverseCameraRenderer {
         // mirrors stay guide-free like real glass)
 
         if camera.isReverse {
-        drawGuides(context: context, snapshot: s, carFrame: carFrame,
-                   cam: cam, project: project, fill: fill,
-                   focal: focal, cx: cx, cy: cy, minDepth: minDepth)
+        if s.showGuides {
+            drawGuides(context: context, snapshot: s, carFrame: carFrame,
+                       cam: cam, project: project, fill: fill,
+                       focal: focal, cx: cx, cy: cy, minDepth: minDepth)
+        }
 
         // Own rear bumper, projected for real: the bumper face
         // (d = 0, full car width, up to 0.6 m) drawn through the same

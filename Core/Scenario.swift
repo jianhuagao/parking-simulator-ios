@@ -49,11 +49,12 @@ public struct TargetSpec: Equatable, Sendable {
     public var requireStop: Bool?
     public var label: String?
     public var parkDeep: Double?
+    public var entry: Target.Entry?
 
     public init(_ t: Target) {
         x = t.x; y = t.y; w = t.w; h = t.h; angle = t.angle
         headings = t.headings; tol = t.tol
-        requireStop = t.requireStop; label = t.label; parkDeep = t.parkDeep
+        requireStop = t.requireStop; label = t.label; parkDeep = t.parkDeep; entry = t.entry
     }
     public var rect: CollisionShape {
         CollisionShape(x: x, y: y, hw: w / 2, hh: h / 2, angle: angle)

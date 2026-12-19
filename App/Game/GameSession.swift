@@ -92,8 +92,8 @@ final class GameSession {
     @ObservationIgnored private weak var appState: AppState?
     /// Editor playtests do not write best records.
     var recordsEnabled = true
-    /// Random maps count one clear per generated map, not per retry.
-    private var randomClearCounted = false
+    let unaided: Bool
+    private(set) var stageNumber = 0
 
     init(level: Level, source: LevelSource, appState: AppState) {
         self.level = level
@@ -102,7 +102,9 @@ final class GameSession {
         self.source = source
         // Vehicle resolves by the level's family: a large map always
         // drives the selected large vehicle, never the car selection.
-        let vehicle = appState.vehicle(for: level.mapType)
+        unaided = source == .random && appState.challenge.unaided
+        let vehicle = (source == .random ? appState.challengeVehicle : nil)
+            ?? appState.vehicle(for: level.mapType)
         self.vehicle = vehicle
         self.appState = appState
         let scenario = ScenarioBuilder.build(level, vehicle: vehicle)
@@ -151,11 +153,11 @@ final class GameSession {
                       carCentre: carCentre, carAngle: engine.pose.theta,
                       braking: braking, reversing: reversing,
                       steer: engine.steer,
-                      sensors: engine.sensors, showSensors: sensorsEnabled,
-                      predictedPath: auxiliary || finished ? [] : predictedPaths(),
+                      sensors: engine.sensors, showSensors: sensorsEnabled && !unaided, showGuides: !unaided,
+                      predictedPath: auxiliary || unaided || finished ? [] : predictedPaths(),
                       targets: examGuideTargets() ?? engine.stageTargets,
                       holdProgress: engine.holdProgress,
-                      inTarget: engine.isInTarget,
+                      inTarget: engine.parkingIssue == nil && engine.isInTarget,
                       crashMarkers: auxiliary ? [] : crashMarkers,
                       time: auxiliary ? 0 : elapsedWall, shake: auxiliary ? .zero : shake)
     }
@@ -194,6 +196,8 @@ final class GameSession {
     }
 
     func restart() {
+        if source == .random { appState?.challenge.abandon() }
+        stageNumber = 0
         engine.reset()
         examJudge?.reset()
         examScore = 100
@@ -237,7 +241,8 @@ final class GameSession {
 
     // MARK: Fixed-step loop (driven by CADisplayLink, see GameView)
 
-    func tick(now: Double, steeringMode: SteeringMode, sensorsEnabled: Bool) {
+    func tick(now: Double, steeringMode: SteeringMode, sensorsEnabled requested: Bool) {
+        let sensorsEnabled = requested && !unaided
         guard !paused, !finished else { return }
         let count = clock.advance(to: now)
         guard count > 0 else { return }
@@ -379,6 +384,7 @@ final class GameSession {
         case .sensorTick(let level):
             Haptics.shared.sensorTick(level: level)
         case .stageComplete(let index):
+            stageNumber = index
             Haptics.shared.stageComplete()
             stageHint = scenario.stageHints.indices.contains(index)
                 ? scenario.stageHints[index] : nil
@@ -390,10 +396,10 @@ final class GameSession {
             SoundEngine.shared.success()
             SoundEngine.shared.setActive(false, owner: soundOwner)
             if source == .random {
-                if !randomClearCounted {
-                    randomClearCounted = true
-                    appState?.recordRandomClear()
-                }
+                let record = BestRecord(time: time, crashes: crashes, stars: stars,
+                                        reversals: engine.reversals)
+                isNewBest = appState?.recordRandomClear(level: level, driver: vehicle,
+                                                        result: record) ?? false
             } else if let appState, recordsEnabled {
                 isNewBest = appState.saveRecord(
                     levelId: level.id, vehicleId: vehicle.id,

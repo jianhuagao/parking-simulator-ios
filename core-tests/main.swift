@@ -1141,178 +1141,118 @@ do {
 
 
 // MARK: Random challenge generator
-
 do {
-    // Many seeds x several vehicles (incl. the biggest): every map must
-    // pass validation with no hard errors, have exactly one empty bay
-    // (the target), and keep the target/start clear of solids.
-    let testVehicles = [hatch, Vehicles.byId("mini"), Vehicles.byId("maybach"),
-                        Vehicles.byId("gls"), Vehicles.byId("lil6")]
-    var kindsSeen = Set<String>()
-    var allValid = true, oneEmpty = true, sizesOK = true, targetAligned = true
-    var denseOK = true, partitionOK = true, parOK = true
-    // Pocket difficulty: tight side/end clearance, clipped mouth,
-    // compressed opposite side, provably parkable.
-    var pocketOK = true, feasibleOK = true
-    var perpCount = 0, perpTight = 0, oppCompressed = 0, extremeSeen = false
-    for vehicle in testVehicles {
-        for seed in UInt64(1)...UInt64(120) {
-            let level = RandomLevelGenerator.generate(seed: seed &* 7919,
-                                                      vehicle: vehicle)
-            kindsSeen.insert(level.group ?? "")
-            let v = LevelCodec.validateDetailed(level: level, vehicle: vehicle)
-            if !v.errors.isEmpty {
-                allValid = false
-                print("random seed \(seed) \(vehicle.id): \(v.errors)")
-            }
-            let bays = level.items.filter { $0.type == "bay" }
-            let cars = level.items.filter { $0.type == "car" }
-            // Every bay but one has a car parked in it (car centre inside
-            // the bay rect); the empty one is the target.
-            let empty = bays.filter { bay in
-                !cars.contains {
-                    Collision.pointInRect(
-                        $0.x, $0.y,
-                        CollisionShape(x: bay.x, y: bay.y, hw: bay.w / 2,
-                                       hh: bay.h / 2, angle: bay.angle))
-                }
-            }
-            if empty.count != 1 { oneEmpty = false }
-            if let e = empty.first,
-               abs(e.x - level.target.x) > 0.01 || abs(e.y - level.target.y) > 0.01 {
-                targetAligned = false
-            }
-            if !(38...46).contains(level.bounds.w)
-                || !(25...32).contains(level.bounds.h) { sizesOK = false }
-            if level.items.count < 20 { denseOK = false }
-            if level.items.filter({ $0.type == "wall" || $0.type == "barrier" }).count < 4 {
-                partitionOK = false
-            }
-            if level.par < 1 || level.par > 4 { parOK = false }
-            let m = PocketCheck.metrics(level: level, vehicle: vehicle)
-            if level.group == "random-parallelStreet" {
-                if m.endClearance < 1.6 || m.endClearance > 3.0 {
-                    pocketOK = false
-                    print("random parallel end \(seed) \(vehicle.id): \(m.endClearance)")
-                }
-            } else {
-                perpCount += 1
-                if m.sideClearance > 0.75 || m.mouthWidth > 5.0 {
-                    pocketOK = false
-                    print("random pocket \(seed) \(vehicle.id): side \(m.sideClearance) mouth \(m.mouthWidth)")
-                }
-                if m.sideClearance <= 0.55 { perpTight += 1 }
-                if vehicle.id == "hatchback" && m.sideClearance <= 0.40 {
-                    extremeSeen = true
-                }
-                if m.oppositeDistance <= 8.5 { oppCompressed += 1 }
-            }
-            if seed <= 12
-                && !PocketCheck.entryFeasible(level: level, vehicle: vehicle) {
-                feasibleOK = false
-                print("random infeasible \(seed) \(vehicle.id)")
-            }
-        }
+    for (n, tier, expected) in [(193825, ChallengeTier.hard, "P2-S60-3-0005X91H"),
+                                (256799, .expert, "P2-S60-4-0007TRZE"),
+                                (319755, .extreme, "P2-S60-5-0009R8BB")] {
+        let seed = ChallengeSeed(vehicle: Vehicles.byId("s60"), tier: tier, number: UInt32(n))
+        check(seed.code == expected && ChallengeSeed(code: expected) == seed, "published P2 example")
     }
-    check(allValid, "random: 600 maps all validate clean")
-    check(oneEmpty, "random: exactly one empty bay per map")
-    check(targetAligned, "random: empty bay is the target")
-    check(sizesOK, "random: map sizes within 38-46 x 25-32")
-    check(denseOK, "random: dense clutter (>=20 items per map)")
-    check(partitionOK, "random: partition wall/barriers present (scenery)")
-    check(parOK, "random: par within 1-4 by tier")
-    check(pocketOK, "random: pocket tight (side<=0.75, mouth<=5.0, parallel end 1.6-3.0)")
-    check(perpTight * 2 >= perpCount,
-          "random: most pockets side clearance <=0.55 (\(perpTight)/\(perpCount))")
-    check(extremeSeen, "random: extreme tier appears (hatch side <=0.40)")
-    check(oppCompressed * 20 >= perpCount * 7,
-          "random: opposite side compressed on >=35% (\(oppCompressed)/\(perpCount))")
-    check(feasibleOK, "random: entry feasible (subset rechecked)")
-    check(kindsSeen.count >= 3, "random: at least 3 templates appear (\(kindsSeen))")
+    check(ChallengeSeed(code: "P2-S60-3-P005X91H") == nil, "0 and P must have distinct checks")
+    // Once completely inside a directed bay, touching the other pedal
+    // must neither undo a good entry nor turn a wrong one into a win.
+    for entry in [Target.Entry.forward, .reverse] {
+        let approach = ChallengeStroke(vehicle: hatch, length: 4, yaw: 0, gear: 1)
+        let adjust = ChallengeStroke(vehicle: hatch, length: 0.08, yaw: 0, gear: -1)
+        var target = Target(x: 10 + approach.distance, y: 10, w: 6, h: 3, angle: 0,
+                            headings: [0], tol: 10)
+        target.entry = entry
+        let level = fakeLevel(items: [], start: StartPose(x: 10, y: 10, angle: 0), target: target)
+        let engine = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: hatch), vehicle: hatch)
+        check(approach.replay(on: engine), "enter bay")
+        for _ in 0..<adjust.powered {
+            engine.step(input: DriveInput(brake: 1), dt: ChallengeStroke.dt)
+        }
+        for _ in 0..<120 { engine.step(input: .none, dt: ChallengeStroke.dt) }
+        check(engine.finished == (entry == .forward), "latch direction at bay boundary")
+        check((engine.parkingIssue == .wrongEntry) == (entry == .reverse), "entry feedback")
+        engine.reset()
+        check(engine.parkingIssue == nil, "reset entry issue")
+    }
 
-    // Deterministic per seed; different seeds differ.
-    let a = RandomLevelGenerator.generate(seed: 42, vehicle: hatch)
-    let a2 = RandomLevelGenerator.generate(seed: 42, vehicle: hatch)
-    let b = RandomLevelGenerator.generate(seed: 43, vehicle: hatch)
-    check(a == a2, "random: same seed same map")
-    check(a.items != b.items || a.bounds != b.bounds,
-          "random: different seed different map")
-    check(a.custom && a.id == "random-42", "random: id/custom flags")
+    var state = ChallengeHistory()
+    for n in 0..<3 {
+        let s = ChallengeSeed(vehicle: hatch, tier: .hard, number: UInt32(n))
+        state.begin(s, fresh: true)
+        state.finish(s, clean: true)
+        state.begin(s, fresh: false)
+        state.finish(s, clean: true)
+    }
+    check(state.tier == .expert && state.streak == 3 && state.best == 3, "streak and replay")
+    let code = ChallengeSeed(vehicle: hatch, tier: .casual, number: 0)
+    state.begin(code, fresh: true)
+    state.abandon()
+    state.finish(code, clean: true)
+    check(state.streak == 0 && state.best == 3, "abandon a run")
+    state.favourite(code.code)
+    let saved = try! JSONEncoder().encode(state)
+    let restored = try! JSONDecoder().decode(ChallengeHistory.self, from: saved)
+    check(restored.favourites == [code.code] && restored.recent.count == 4, "persist library")
+    var t = Target(x: 18, y: 10, w: 6, h: 3, angle: 0, headings: [0], tol: 8)
+    t.entry = .forward
+    var lot = fakeLevel(items: [], start: StartPose(x: 10, y: 10, angle: 0), target: t)
+    check(ChallengeSearch.trivial(lot, vehicle: hatch, budget: 10), "detect straight shortcut")
+    lot.items = [item("wall", 14, 10, 1, 19)]
+    check(!ChallengeSearch.trivial(lot, vehicle: hatch, budget: 10), "do not tunnel through wall")
 }
 
-// MARK: Large-vehicle random challenge
+
+
 do {
-    // All five large vehicles x 60 seeds: validated clean, mapType
-    // large, yard-scale maps, exactly one empty (target) bay, dense
-    // clutter, partition present, par in a sane band.
-    var allValid = true, oneEmpty = true, typeOK = true
-    var sizesOK = true, denseOK = true, partitionOK = true, parOK = true
-    var pocketOK = true, feasibleOK = true
-    var kindsSeen = Set<String>()
-    for vehicle in Vehicles.all(in: .large) {
-        for seed in UInt64(1)...UInt64(60) {
-            let level = RandomLevelGenerator.generate(seed: seed &* 104729,
-                                                      vehicle: vehicle)
-            kindsSeen.insert(level.group ?? "")
-            let v = LevelCodec.validateDetailed(level: level, vehicle: vehicle)
-            if !v.errors.isEmpty {
-                allValid = false
-                print("large random seed \(seed) \(vehicle.id): \(v.errors)")
-            }
-            if level.mapType != .large { typeOK = false }
-            // Yard scale: bigger than any car map, inside large limits.
-            if level.bounds.w < 33 || level.bounds.w > 70
-                || level.bounds.h < 24 || level.bounds.h > 70 {
-                sizesOK = false
-                print("large random size \(vehicle.id) \(level.bounds.w)x\(level.bounds.h)")
-            }
-            let bays = level.items.filter { $0.type == "bay" }
-            let cars = level.items.filter { $0.type == "car" }
-            let empty = bays.filter { bay in
-                !cars.contains {
-                    Collision.pointInRect(
-                        $0.x, $0.y,
-                        CollisionShape(x: bay.x, y: bay.y, hw: bay.w / 2,
-                                       hh: bay.h / 2, angle: bay.angle))
+    var history: [ChallengeSeed] = []
+    for _ in 0..<80 {
+        let seed = ChallengeSeed.fresh(vehicle: hatch, tier: .hard, recent: history, entropy: .max)
+        check(!history.prefix(4).contains { $0.scene == seed.scene }, "scene cooldown")
+        check(!history.prefix(20).contains { $0.signature == seed.signature }, "pattern cooldown")
+        history.insert(seed, at: 0)
+    }
+    for text in ["", "P3-XYZ-5-123", "P2-S60-9-12345678", "P2-S60-1-ZZZZZZZZ"] {
+        check(ChallengeSeed(code: text) == nil, "reject invalid seed")
+    }
+    for tier in ChallengeTier.allCases {
+        var count = 0, retries = 0, total = 0
+        for (index, vehicle) in Vehicles.all.enumerated() {
+            for scene in ChallengeScene.allCases {
+                let n = UInt32((index * 137 + tier.rawValue * 5247) * 12 + scene.rawValue)
+                let seed = ChallengeSeed(vehicle: vehicle, tier: tier, number: n)
+                check(ChallengeSeed(code: seed.code.lowercased()) == seed, "roundtrip \(seed.code)")
+                let wrong = String(seed.code.dropLast()) + (seed.code.last == "X" ? "Y" : "X")
+                check(ChallengeSeed(code: wrong) == nil, "reject typo")
+                guard let result = RandomLevelGenerator.generate(seed) else {
+                    check(false, "generation \(seed.code) \(scene)")
+                    continue
                 }
-            }
-            if empty.count != 1 { oneEmpty = false }
-            if level.items.count < 18 { denseOK = false }
-            if level.items.filter({ $0.type == "wall" || $0.type == "barrier" }).count < 4 {
-                partitionOK = false
-            }
-            if level.par < 2 || level.par > 5 { parOK = false }
-            // Parked props are large vehicles, not stretched hatchbacks.
-            if cars.contains(where: { $0.w < 6.0 }) { denseOK = false }
-            let m = PocketCheck.metrics(level: level, vehicle: vehicle)
-            if level.group == "random-parallelStreet" {
-                if m.endClearance < 1.8 || m.endClearance > 3.0 {
-                    pocketOK = false
-                    print("large random parallel end \(seed) \(vehicle.id): \(m.endClearance)")
+                let level = result.level
+                let goals = level.stages?.flatMap { $0 } ?? []
+                let route = ChallengeRoute(seed: seed, attempt: result.attempt)
+                check(goals.count == route.stops.count && goals.first == level.target, "stops")
+                check(goals.allSatisfy { $0.headings.count == 1 && $0.entry != nil }, "direction")
+                check(goals.count >= max(1, tier.rawValue - 2), "tier stages")
+                check(result.score >= tier.minimumScore && result.fits(vehicle), "quality")
+                check(route.replay(level), "drive \(seed.code)")
+                let boxes = level.items.map {
+                    CollisionShape(x: $0.x, y: $0.y, hw: $0.w/2, hh: $0.h/2, angle: $0.angle)
                 }
-            } else if m.sideClearance > 1.0 || m.mouthWidth > 6.2 {
-                pocketOK = false
-                print("large random pocket \(seed) \(vehicle.id): side \(m.sideClearance) mouth \(m.mouthWidth)")
-            }
-            if seed <= 8
-                && !PocketCheck.entryFeasible(level: level, vehicle: vehicle) {
-                feasibleOK = false
-                print("large random infeasible \(seed) \(vehicle.id)")
+                check(boxes.indices.allSatisfy { i in
+                    !boxes.prefix(i).contains { Collision.rectsOverlap(boxes[i], $0) }
+                }, "obstacle separation")
+                if index == 0 || vehicle.id == "lil6" {
+                    check(RandomLevelGenerator.generate(seed)?.level == level, "deterministic map")
+                    var wrong = level
+                    var last = goals.last!
+                    last.entry = last.entry == .forward ? .reverse : .forward
+                    wrong.stages?[goals.count - 1] = [last]
+                    if goals.count == 1 { wrong.target = last }
+                    check(!route.replay(wrong), "wrong direction cannot win")
+                }
+                count += 1
+                total += result.score
+                retries += result.attempt
             }
         }
+        print("CHALLENGE \(tier) generated=\(count) retries=\(retries) mean=\(total / max(count, 1))")
     }
-    check(allValid, "large random: 300 maps all validate clean")
-    check(typeOK, "large random: mapType is large")
-    check(oneEmpty, "large random: exactly one empty bay per map")
-    check(sizesOK, "large random: yard-scale map sizes")
-    check(denseOK, "large random: dense large-vehicle clutter")
-    check(partitionOK, "large random: partition wall/barriers present")
-    check(parOK, "large random: par within 2-5")
-    check(pocketOK, "large random: pocket tight (side<=1.0, mouth<=6.2, parallel end 1.8-3.0)")
-    check(feasibleOK, "large random: entry feasible (subset rechecked)")
-    check(kindsSeen.count >= 3, "large random: at least 3 templates appear (\(kindsSeen))")
 }
-
 
 // MARK: Regression — screenshot pocket (west bay row + opposite
 // column + partition trapping the swing area). The old exit-trajectory

@@ -63,6 +63,11 @@ public final class GameEngine {
     private var blockedDir: Double = 0
     private var distSinceBlock: Double = 0
     private var moveDir: Double = 0
+    // P2 has one directed bay per stage. Latch the motion at first full
+    // containment. A small correction inside cannot fake an entry or undo it.
+    private var entryDirection: Double?
+    enum ParkingIssue { case wrongEntry, wrongHeading }
+    private(set) var parkingIssue: ParkingIssue?
     private var hold: Double = 0
     private var sensorsActive = true
     private var sensorClock: Double = 0
@@ -127,6 +132,8 @@ public final class GameEngine {
         crashes = 0; reversals = 0; moveDir = 0; elapsed = 0
         finished = false; blockedDir = 0; distSinceBlock = 0
         stageIndex = 0; hold = 0; holdProgress = 0
+        entryDirection = nil
+        parkingIssue = nil
         lastCrashContacts = []
         sensorsActive = true
         sensorClock = 0; nextBeep = 0; continuousBeep = false
@@ -298,6 +305,7 @@ public final class GameEngine {
     private func checkTargets(dt: Double) -> [GameEvent] {
         let body = CarBody.rect(pose: pose, vehicle: vehicle)
         var bestIndex = -1, bestOk = false
+        parkingIssue = nil
         for (i, spec) in stageTargets.enumerated() {
             guard targetInside(body: body, theta: pose.theta, spec: spec, vehicleLength: vehicle.length) else { continue }
             let tol = spec.tol * Geometry.deg2rad
@@ -305,17 +313,25 @@ public final class GameEngine {
                 abs(Geometry.wrapAngle(pose.theta - $0)) <= tol
             }
             let stopped = spec.requireStop == false || abs(speed) < Self.stopSpeed
-            let ok = headingOk && stopped
+            var approachOK = true
+            if let entry = spec.entry {
+                if entryDirection == nil { entryDirection = moveDir }
+                approachOK = entryDirection == (entry == .forward ? 1.0 : -1.0)
+                if !approachOK { parkingIssue = .wrongEntry }
+                else if !headingOk { parkingIssue = .wrongHeading }
+            }
+            let ok = headingOk && stopped && approachOK
             if bestIndex < 0 || (ok && !bestOk) {
                 bestIndex = i; bestOk = ok
             }
         }
+        if bestIndex < 0 { entryDirection = nil }
         // lil6: resting against any line of the target frame also counts,
         // with a longer hold. Applies to every stage's target frame
         // (bay lines and EXIT frames alike).
         var eggOk = false
         if vehicle.id == "lil6", abs(speed) < Self.stopSpeed {
-            eggOk = stageTargets.contains { touchesTargetFrame($0) }
+            eggOk = stageTargets.contains { $0.entry == nil && touchesTargetFrame($0) }
         }
         let spec = bestIndex >= 0 ? stageTargets[bestIndex] : nil
         var holdNeeded = (spec?.requireStop == false) ? 0.0 : Self.holdTime
@@ -326,6 +342,8 @@ public final class GameEngine {
         guard bestOk, hold >= holdNeeded else { return [] }
         if stageIndex < scenario.stages.count - 1 {
             stageIndex += 1
+            entryDirection = nil
+            parkingIssue = nil
             hold = 0; holdProgress = 0
             return [.stageComplete(index: stageIndex)]
         }
@@ -342,7 +360,7 @@ public final class GameEngine {
         if stageTargets.contains(where: { targetInside(body: body, theta: pose.theta, spec: $0, vehicleLength: vehicle.length) }) {
             return true
         }
-        return vehicle.id == "lil6" && stageTargets.contains { touchesTargetFrame($0) }
+        return vehicle.id == "lil6" && stageTargets.contains { $0.entry == nil && touchesTargetFrame($0) }
     }
 
     /// Does the precise body silhouette touch any edge line of the target

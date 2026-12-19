@@ -34,6 +34,10 @@ struct GameView: View {
     var body: some View {
         GeometryReader { geo in
             let landscape = geo.size.width > geo.size.height
+            let overview = source == .random && appState.cameraMode == .fit
+                ? ChallengeOverview(size: geo.size, insets: insets, landscape: landscape,
+                                    mirrors: appState.sideMirrorsEnabled, camera: appState.reverseCameraEnabled)
+                : nil
             // Pin the root to the GeometryReader size, top-leading.
             // A child wider than the screen (the portrait control row
             // was ~395pt on a 375pt phone) otherwise inflates the
@@ -43,18 +47,18 @@ struct GameView: View {
                 GameSceneView(session: session, appState: appState,
                               size: geo.size, landscape: landscape,
                               reduceMotion: reduceMotion,
-                              carHidden: carHidden)
+                              carHidden: carHidden, overview: overview)
                 // Reverse camera under the HUD and the near-view wheel:
                 // the expanded top panel and controls always draw (and
                 // touch) over it.
                 ReverseCameraView(session: session, appState: appState,
                                   landscape: landscape, size: geo.size,
-                                  insets: insets, exam: source == .exam)
+                                  insets: insets, exam: source == .exam, overview: overview)
                 // Side mirrors under the HUD like the reverse camera:
                 // edge windows that never take touches.
                 SideMirrorsView(session: session, appState: appState,
                                 landscape: landscape, size: geo.size,
-                                insets: insets)
+                                insets: insets, overview: overview)
                     .animation(.spring(duration: 0.35, bounce: 0.2),
                                value: appState.sideMirrorsEnabled)
                 // Near view: wheel indicator on the windshield instead
@@ -79,6 +83,20 @@ struct GameView: View {
                 if showHint, !session.finished { hintBanner }
                 if session.stageToastUntil != nil, !session.finished {
                     stageToast
+                }
+                if source == .random, !showHint, session.stageToastUntil == nil,
+                   !session.finished, !session.paused, !topExpanded,
+                   session.scenario.stageHints.indices.contains(session.stageNumber) {
+                    VStack {
+                        ChallengeStatus(session: session, follow: appState.cameraMode == .follow)
+                            .font(.caption.bold())
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(.black.opacity(0.70), in: .capsule)
+                            .padding(.top, insets.top + 64)
+                        Spacer()
+                    }
+                    .frame(maxWidth: .infinity)
+                    .allowsHitTesting(false)
                 }
                 if source == .exam, !session.finished {
                     examBar
@@ -446,6 +464,7 @@ struct GameView: View {
             starsShown = 0
         }
         if source == .random {
+            seedTools
             overlayButton("game.newRandomMap", systemImage: "dice.fill",
                           compact: compact) {
                 appState.startRandomChallenge(replacing: true)
@@ -455,7 +474,7 @@ struct GameView: View {
                       compact: compact) {
             showSettings = true
         }
-        overlayButton(onExit == nil ? "game.quit" : "editor.backToEditor",
+        overlayButton(source == .random ? "challenge.back" : (onExit == nil ? "game.quit" : "editor.backToEditor"),
                       systemImage: onExit == nil ? "house.fill" : "hammer.fill",
                       compact: compact) {
             quitToMenu()
@@ -508,13 +527,17 @@ struct GameView: View {
                     .foregroundStyle(Theme.accent)
             }
 
+            if session.unaided && result.stars == 3 {
+                Label("challenge.gold", systemImage: "medal.fill")
+                    .font(.headline).foregroundStyle(Theme.accent)
+            }
             if session.isNewBest {
                 Label("game.newBest", systemImage: "trophy.fill")
                     .font(.headline)
                     .foregroundStyle(Theme.accent)
             }
 
-            if session.vehicle.id == "lil6" {
+            if session.vehicle.id == "lil6", source != .random {
                 Text("game.lil6")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(LinearGradient(
@@ -534,6 +557,7 @@ struct GameView: View {
     @ViewBuilder
     private func resultButtons(compact: Bool) -> some View {
         if source == .random {
+            seedTools
             overlayButton("game.newRandomMap", systemImage: "dice.fill",
                           prominent: true, compact: compact) {
                 appState.startRandomChallenge(replacing: true)
@@ -551,7 +575,7 @@ struct GameView: View {
             session.restart()
             starsShown = 0
         }
-        overlayButton(onExit == nil ? "game.backToMenu" : "editor.backToEditor",
+        overlayButton(source == .random ? "challenge.back" : (onExit == nil ? "game.backToMenu" : "editor.backToEditor"),
                       systemImage: onExit == nil ? "house.fill" : "hammer.fill",
                       compact: compact) {
             quitToMenu()
@@ -619,14 +643,72 @@ struct GameView: View {
         .glassPanel(cornerRadius: 16, interactive: true, tint: prominent ? Theme.accent : nil)
     }
 
+    @ViewBuilder
+    private var seedTools: some View {
+        if let seed = appState.activeSeed {
+            VStack(spacing: 3) {
+                Text(verbatim: seed.code).font(.system(.subheadline, design: .monospaced).bold())
+                Text(String(format: String(localized: "challenge.score"), appState.challengeScore,
+                            appState.challenge.streak))
+                    .font(.caption).foregroundStyle(Theme.paintDim)
+                HStack {
+                    SeedActions(seed: seed, appState: appState)
+                    Button {
+                        appState.challenge.abandon()
+                        appState.path = [.challenges, .editor(.copy(source: .random, levelId: level.id))]
+                    } label: {
+                        Label("challenge.edit", systemImage: "hammer").font(.caption.bold())
+                    }
+                }
+            }
+        }
+    }
+
     private func quitToMenu() {
         session.clearInputs()
         SoundEngine.shared.setActive(false, owner: session.soundOwner)
         if let onExit {
             onExit()
+        } else if source == .random {
+            appState.challenge.abandon()
+            appState.path = [.challenges]
         } else {
             appState.path = []
         }
+    }
+}
+
+/// Isolate the live bearing from the parent and the touch controls.
+private struct ChallengeStatus: View {
+    let session: GameSession
+    let follow: Bool
+
+    var body: some View {
+        let _ = session.cameraFrame
+        let problem = session.engine.parkingIssue
+        HStack(spacing: 7) {
+            switch problem {
+            case .wrongEntry:
+                Label("challenge.reenter", systemImage: "arrow.uturn.backward")
+            case .wrongHeading:
+                Label("challenge.align", systemImage: "steeringwheel")
+            case nil:
+                if follow, let goal = session.engine.stageTargets.first {
+                    let dx = goal.x - session.carCentre.x
+                    let dy = goal.y - session.carCentre.y
+                    let metres = hypot(dx, dy)
+                    if metres > session.vehicle.length {
+                        Image(systemName: "arrow.right")
+                            .rotationEffect(.radians(atan2(dy, dx) + session.cameraRotation))
+                        Text(verbatim: "\(Int(metres.rounded())) m").monospacedDigit()
+                    }
+                }
+                if let hints = session.level.stageHints, hints.indices.contains(session.stageNumber) {
+                    Text(verbatim: hints[session.stageNumber])
+                }
+            }
+        }
+        .foregroundStyle(problem == nil ? Theme.accent : Color.orange)
     }
 }
 
@@ -695,6 +777,7 @@ private struct GameSceneView: View {
     var landscape: Bool
     var reduceMotion: Bool
     var carHidden: Bool
+    var overview: ChallengeOverview?
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
@@ -756,7 +839,9 @@ private struct GameSceneView: View {
             // Whole level between the controls; the collapsed top bar
             // only needs a slim strip now.
             let viewport: CGRect
-            if landscape {
+            if let overview {
+                viewport = overview.viewport
+            } else if landscape {
                 viewport = CGRect(x: 170, y: 6,
                                   width: max(120, size.width - 340),
                                   height: max(120, size.height - 12))

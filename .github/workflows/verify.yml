@@ -56,7 +56,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Simulator-home
-          path: build/home.png
+          path: |
+            build/home.png
+            build/challenges.png
+            build/drive.png
           retention-days: 7
           if-no-files-found: error
 

@@ -188,7 +188,7 @@ struct MainMenuView: View {
             layout {
                 challenge("menu.random", icon: "dice.fill",
                           detail: String(format: String(localized: "menu.clears"), appState.randomClears)) {
-                    appState.startRandomChallenge()
+                    appState.path.append(.challenges)
                 }
                 if appState.currentClass == .car {
                     challenge("menu.exam", icon: "checkmark.seal.fill",
