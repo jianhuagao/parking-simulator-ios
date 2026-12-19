@@ -100,9 +100,9 @@ struct GameView: View {
             .frame(width: geo.size.width, height: geo.size.height,
                    alignment: .topLeading)
             .clipped()
-            .onAppear { insets = OrientationLock.safeAreaInsets }
+            .onAppear { insets = WindowMetrics.safeAreaInsets }
             .onChange(of: geo.size) { _, _ in
-                insets = OrientationLock.safeAreaInsets
+                insets = WindowMetrics.safeAreaInsets
             }
         }
         .ignoresSafeArea()
@@ -907,7 +907,6 @@ private struct GameHUDView: View {
     // Collapsed: expand + camera + near-view + side-mirror +
     // invisible-car toggles.
     // Expanded: level/vehicle, live stats, pause/restart.
-    @ViewBuilder
     private var nearViewActive: Bool {
         appState.cameraMode == .follow && appState.nearViewEnabled
     }
@@ -929,56 +928,56 @@ private struct GameHUDView: View {
             // Hidden while expanded: panel + toggles overflow
             // portrait width and shove the bottom controls sideways.
             if !topExpanded {
-            roundButton(systemImage: appState.cameraMode == .follow
-                            ? "scope" : "arrow.up.left.and.arrow.down.right",
-                        label: "a11y.cameraMode") {
-                appState.cameraMode = appState.cameraMode == .follow ? .fit : .follow
-                if appState.cameraMode == .follow { session.snapCamera() }
-            }
-            .transition(.opacity)
-            // Near-view toggle, right of the camera toggle; same
-            // hide-while-expanded rule as the camera toggle.
-            roundButton(systemImage: nearViewActive
-                            ? "minus.magnifyingglass"
-                            : "plus.magnifyingglass",
-                        label: "a11y.nearViewToggle",
-                        active: nearViewActive) {
-                if appState.cameraMode == .fit {
-                    appState.cameraMode = .follow
-                    session.snapCamera()
-                    appState.nearViewEnabled = true
-                } else {
-                    appState.nearViewEnabled.toggle()
+                roundButton(systemImage: appState.cameraMode == .follow
+                                ? "scope" : "arrow.up.left.and.arrow.down.right",
+                            label: "a11y.cameraMode") {
+                    appState.cameraMode = appState.cameraMode == .follow ? .fit : .follow
+                    if appState.cameraMode == .follow { session.snapCamera() }
                 }
-            }
-            .accessibilityValue(nearViewActive
-                ? Text("a11y.on") : Text("a11y.off"))
-            .transition(.opacity)
-            // Side-mirror toggle, right of the near-view toggle; same
-            // hide-while-expanded rule as the other toggles.
-            roundButton(systemImage: "rectangle.split.2x1.fill",
-                        label: "a11y.sideMirrorsToggle",
-                        active: appState.sideMirrorsEnabled) {
-                withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
-                    appState.sideMirrorsEnabled.toggle()
+                .transition(.opacity)
+                // Near-view toggle, right of the camera toggle; same
+                // hide-while-expanded rule as the camera toggle.
+                roundButton(systemImage: nearViewActive
+                                ? "minus.magnifyingglass"
+                                : "plus.magnifyingglass",
+                            label: "a11y.nearViewToggle",
+                            active: nearViewActive) {
+                    if appState.cameraMode == .fit {
+                        appState.cameraMode = .follow
+                        session.snapCamera()
+                        appState.nearViewEnabled = true
+                    } else {
+                        appState.nearViewEnabled.toggle()
+                    }
                 }
-            }
-            .accessibilityValue(appState.sideMirrorsEnabled
-                ? Text("a11y.on") : Text("a11y.off"))
-            .transition(.opacity)
-            // Invisible-car toggle, right of the side-mirror toggle;
-            // same hide-while-expanded rule. Mirrors/reverse camera
-            // are not force-enabled: blind driving is the user's call.
-            roundButton(systemImage: carHidden ? "eye.slash.fill" : "eye",
-                        label: "a11y.carHiddenToggle",
-                        active: carHidden) {
-                withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
-                    carHidden.toggle()
+                .accessibilityValue(nearViewActive
+                    ? Text("a11y.on") : Text("a11y.off"))
+                .transition(.opacity)
+                // Side-mirror toggle, right of the near-view toggle; same
+                // hide-while-expanded rule as the other toggles.
+                roundButton(systemImage: "rectangle.split.2x1.fill",
+                            label: "a11y.sideMirrorsToggle",
+                            active: appState.sideMirrorsEnabled) {
+                    withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                        appState.sideMirrorsEnabled.toggle()
+                    }
                 }
-            }
-            .accessibilityValue(carHidden
-                ? Text("a11y.on") : Text("a11y.off"))
-            .transition(.opacity)
+                .accessibilityValue(appState.sideMirrorsEnabled
+                    ? Text("a11y.on") : Text("a11y.off"))
+                .transition(.opacity)
+                // Invisible-car toggle, right of the side-mirror toggle;
+                // same hide-while-expanded rule. Mirrors/reverse camera
+                // are not force-enabled: blind driving is the user's call.
+                roundButton(systemImage: carHidden ? "eye.slash.fill" : "eye",
+                            label: "a11y.carHiddenToggle",
+                            active: carHidden) {
+                    withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                        carHidden.toggle()
+                    }
+                }
+                .accessibilityValue(carHidden
+                    ? Text("a11y.on") : Text("a11y.off"))
+                .transition(.opacity)
             }
         }
     }

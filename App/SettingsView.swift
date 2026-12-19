@@ -162,15 +162,13 @@ struct SettingsView: View {
             }
         }
         .onChange(of: appState.hapticsEnabled) { _, enabled in
-            Haptics.shared.enabled = enabled
             if enabled { Haptics.shared.uiTap() }
         }
         .onChange(of: appState.buttonHapticsLevel) { _, level in
             // AppState's didSet already synced the level; preview it.
             if level != .off { Haptics.shared.buttonTap() }
         }
-        .onChange(of: appState.soundEnabled) { _, enabled in
-            SoundEngine.shared.setEnabled(enabled)
+        .onChange(of: appState.soundEnabled) { _, _ in
             Haptics.shared.buttonTap()
         }
         .onChange(of: appState.sensorsEnabled) { _, _ in

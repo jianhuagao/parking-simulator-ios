@@ -140,11 +140,11 @@ struct EditorView: View {
                    alignment: .topLeading)
             .clipped()
             .onAppear {
-                insets = OrientationLock.safeAreaInsets
+                insets = WindowMetrics.safeAreaInsets
                 fit(size: geo.size, force: fittedSize == .zero)
             }
             .onChange(of: geo.size) { _, size in
-                insets = OrientationLock.safeAreaInsets
+                insets = WindowMetrics.safeAreaInsets
                 // Keep the same world centre on rotation; refit only the
                 // first time so the user's zoom survives.
                 if fittedSize == .zero { fit(size: size, force: true) }
@@ -161,7 +161,6 @@ struct EditorView: View {
             if phase != .active { flushDraft() }
         }
         .onDisappear {
-            OrientationLock.unlock()
             autosaveTask?.cancel()
         }
         .confirmationDialog("storage.exitTitle", isPresented: $confirmExitWithoutDraft,

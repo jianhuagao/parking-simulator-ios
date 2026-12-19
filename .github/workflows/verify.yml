@@ -60,3 +60,16 @@ jobs:
           path: build/home.png
           retention-days: 7
           if-no-files-found: error
+
+  replay:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha || 'main' }}
+          path: baseline
+          sparse-checkout: Core
+      - name: Compare median step times on the same runner
+        run: sh core-tests/benchmark.sh baseline/Core

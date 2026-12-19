@@ -44,6 +44,7 @@ final class SoundEngine: @unchecked Sendable {
     // the audio thread ever mutates the playback cursors and envelopes.
     private var pendingBump: Double?
     private var pendingChime = false
+    private var activityRevision: UInt = 0
 
     // Render state.
     private var sampleRate: Double = 44100
@@ -95,10 +96,12 @@ final class SoundEngine: @unchecked Sendable {
     func setEnabled(_ value: Bool) {
         lock.lock()
         enabled = value
+        activityRevision &+= 1
         if !value { pendingBump = nil; pendingChime = false }
         let active = isActive
         lock.unlock()
         if value && active { startIfNeeded() }
+        else { pauseWhenIdle() }
     }
 
     /// Owned activation: sound runs while at least one owner holds it.
@@ -107,11 +110,13 @@ final class SoundEngine: @unchecked Sendable {
     /// new level.
     func setActive(_ value: Bool, owner: UUID) {
         lock.lock()
+        activityRevision &+= 1
         if value { activeOwners.insert(owner) } else { activeOwners.remove(owner) }
         let shouldStart = value && enabled
         if !isActive { warningLevel = 0; throttle = 0; speedFrac = 0 }
         lock.unlock()
         if shouldStart { startIfNeeded() }
+        else { pauseWhenIdle() }
     }
 
     /// The simulation resolves direction, vehicle range and emergency override.
@@ -148,6 +153,25 @@ final class SoundEngine: @unchecked Sendable {
     }
 
     // MARK: Engine lifecycle
+
+    /// Let the success chime (0.9 s) and fade finish before suspending the
+    /// audio callback. A quick resume/level swap invalidates the old timer.
+    private func pauseWhenIdle() {
+        lock.lock()
+        let revision = activityRevision
+        let idle = !enabled || !isActive
+        lock.unlock()
+        guard idle else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
+            guard let self else { return }
+            self.lifecycleLock.lock()
+            defer { self.lifecycleLock.unlock() }
+            self.lock.lock()
+            let stillIdle = self.activityRevision == revision && (!self.enabled || !self.isActive)
+            self.lock.unlock()
+            if stillIdle && self.engine.isRunning { self.engine.pause() }
+        }
+    }
 
     private func healIfNeeded(force: Bool = false) {
         lock.lock(); let shouldRun = enabled && isActive; lock.unlock()

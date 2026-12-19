@@ -14,7 +14,7 @@ import SwiftUI
 // predicted trajectory from the bicycle model (Kinematics.advance),
 // split red / yellow / green by distance behind the bumper.
 //
-// The window is a leaf view reading session.frame itself (like
+// The window is a leaf view reading session.cameraFrame (like
 // NearSteeringWheelIndicator), so per-frame redraws stay out of the
 // HUD. It never takes touches, and GameView places it under the HUD
 // in the ZStack, so the expanded top panel always draws over it.

@@ -2,8 +2,6 @@ import SwiftUI
 
 @main
 struct ParkingSimulatorApp: App {
-    // Vends the editor's landscape-only orientation mask (Orientation.swift).
-    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var appState = AppState()
 
     var body: some Scene {

@@ -345,7 +345,7 @@ public final class GameEngine {
     /// Does the precise body silhouette touch any edge line of the target
     /// frame (within the painted line's width)?
     private func touchesTargetFrame(_ spec: TargetSpec) -> Bool {
-        let bodyPts = Collision.shapePoints(CarBody.shape(pose: pose, vehicle: vehicle))
+        let bodyPts = Collision.shapePoints(geometry.body(at: pose))
         let frame = Collision.corners(spec.rect)
         let tol = 0.03
         func segDist(_ p: Vec2, _ a: Vec2, _ b: Vec2) -> Double {
