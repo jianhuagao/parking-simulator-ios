@@ -34,6 +34,10 @@ struct GameView: View {
     var body: some View {
         GeometryReader { geo in
             let landscape = geo.size.width > geo.size.height
+            let overview = source == .random && appState.cameraMode == .fit
+                ? ChallengeOverview(size: geo.size, insets: insets, landscape: landscape,
+                                    mirrors: appState.sideMirrorsEnabled, camera: appState.reverseCameraEnabled)
+                : nil
             // Pin the root to the GeometryReader size, top-leading.
             // A child wider than the screen (the portrait control row
             // was ~395pt on a 375pt phone) otherwise inflates the
@@ -43,18 +47,18 @@ struct GameView: View {
                 GameSceneView(session: session, appState: appState,
                               size: geo.size, landscape: landscape,
                               reduceMotion: reduceMotion,
-                              carHidden: carHidden)
+                              carHidden: carHidden, overview: overview)
                 // Reverse camera under the HUD and the near-view wheel:
                 // the expanded top panel and controls always draw (and
                 // touch) over it.
                 ReverseCameraView(session: session, appState: appState,
                                   landscape: landscape, size: geo.size,
-                                  insets: insets, exam: source == .exam)
+                                  insets: insets, exam: source == .exam, overview: overview)
                 // Side mirrors under the HUD like the reverse camera:
                 // edge windows that never take touches.
                 SideMirrorsView(session: session, appState: appState,
                                 landscape: landscape, size: geo.size,
-                                insets: insets)
+                                insets: insets, overview: overview)
                     .animation(.spring(duration: 0.35, bounce: 0.2),
                                value: appState.sideMirrorsEnabled)
                 // Near view: wheel indicator on the windshield instead
@@ -773,6 +777,7 @@ private struct GameSceneView: View {
     var landscape: Bool
     var reduceMotion: Bool
     var carHidden: Bool
+    var overview: ChallengeOverview?
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
@@ -834,7 +839,9 @@ private struct GameSceneView: View {
             // Whole level between the controls; the collapsed top bar
             // only needs a slim strip now.
             let viewport: CGRect
-            if landscape {
+            if let overview {
+                viewport = overview.viewport
+            } else if landscape {
                 viewport = CGRect(x: 170, y: 6,
                                   width: max(120, size.width - 340),
                                   height: max(120, size.height - 12))
