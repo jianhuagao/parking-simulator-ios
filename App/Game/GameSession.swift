@@ -249,7 +249,8 @@ final class GameSession {
         while accumulator >= Self.step, steps < 6 {
             accumulator -= Self.step
             steps += 1
-            let events = engine.step(input: currentInput(mode: steeringMode), dt: Self.step)
+            let events = engine.step(input: currentInput(mode: steeringMode),
+                                     dt: Self.step, sensorsEnabled: sensorsEnabled)
             for event in events { handle(event) }
             if let judge = examJudge {
                 for event in judge.update(pose: engine.pose, speed: engine.speed,
@@ -428,19 +429,10 @@ final class GameSession {
     private func updateAudio(sensorsEnabled: Bool) {
         let dyn = Dynamics.profile(for: vehicle)
         let maxSpeed = engine.speed >= 0 ? dyn.maxFwd : dyn.maxRev
-        var distance = Double.infinity
-        if sensorsEnabled, engine.sensors.count >= 6 {
-            let front = engine.sensors[0..<3].compactMap { $0 }.min() ?? .infinity
-            let rear = engine.sensors[3..<6].compactMap { $0 }.min() ?? .infinity
-            distance = engine.speed >= 0 ? front : rear
-            if SoundEngine.sensorLevel(min(front, rear)) == 4 {
-                distance = min(front, rear)
-            }
-        }
         SoundEngine.shared.update(
             speedFrac: min(1, abs(engine.speed) / maxSpeed),
-            throttle: (gasHeld || brakeHeld) && !braking ? 1 : 0,
-            sensorDistance: distance,
+            throttle: (gasHeld != brakeHeld) && !braking ? 1 : 0,
+            warningLevel: sensorsEnabled ? engine.warningLevel : 0,
             pitchScale: vehicle.vehicleClass == .large ? 0.62 : 1.0)
     }
 }

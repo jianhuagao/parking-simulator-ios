@@ -38,7 +38,12 @@ final class SoundEngine: @unchecked Sendable {
     private var speedFrac: Double = 0
     private var pitchScale: Double = 1.0
     private var throttle: Double = 0
-    private var sensorDistance: Double = .infinity
+    private var warningLevel = 0
+
+    // Commands are transferred once at the start of a render buffer. Only
+    // the audio thread ever mutates the playback cursors and envelopes.
+    private var pendingBump: Double?
+    private var pendingChime = false
 
     // Render state.
     private var sampleRate: Double = 44100
@@ -88,7 +93,11 @@ final class SoundEngine: @unchecked Sendable {
     // MARK: Control
 
     func setEnabled(_ value: Bool) {
-        lock.lock(); enabled = value; let active = isActive; lock.unlock()
+        lock.lock()
+        enabled = value
+        if !value { pendingBump = nil; pendingChime = false }
+        let active = isActive
+        lock.unlock()
         if value && active { startIfNeeded() }
     }
 
@@ -99,19 +108,20 @@ final class SoundEngine: @unchecked Sendable {
     func setActive(_ value: Bool, owner: UUID) {
         lock.lock()
         if value { activeOwners.insert(owner) } else { activeOwners.remove(owner) }
+        let shouldStart = value && enabled
+        if !isActive { warningLevel = 0; throttle = 0; speedFrac = 0 }
         lock.unlock()
-        if value { startIfNeeded() }
+        if shouldStart { startIfNeeded() }
     }
 
-    /// Called every frame while playing. sensorDistance = nearest relevant
-    /// sensor reading in metres (.infinity when out of range / disabled).
-    func update(speedFrac: Double, throttle: Double, sensorDistance: Double,
+    /// The simulation resolves direction, vehicle range and emergency override.
+    func update(speedFrac: Double, throttle: Double, warningLevel: Int,
                 pitchScale: Double = 1.0) {
         lock.lock()
         self.pitchScale = pitchScale
         self.speedFrac = min(1, max(0, speedFrac))
         self.throttle = throttle
-        self.sensorDistance = sensorDistance
+        self.warningLevel = warningLevel
         let shouldRun = enabled && isActive
         lock.unlock()
         // Per-frame watchdog (throttled): if the engine died under us
@@ -123,14 +133,17 @@ final class SoundEngine: @unchecked Sendable {
     /// Collision thud; intensity is impact speed in m/s (audio.js bump()).
     func bump(intensity: Double) {
         lock.lock()
-        bumpVolume = min(0.7, 0.3 + intensity / 6)
-        bumpTime = 0
+        guard enabled else { lock.unlock(); return }
+        pendingBump = min(0.7, 0.3 + intensity / 6)
         lock.unlock()
         startIfNeeded()
     }
 
     func success() {
-        lock.lock(); chimeTime = 0; lock.unlock()
+        lock.lock()
+        guard enabled else { lock.unlock(); return }
+        pendingChime = true
+        lock.unlock()
         startIfNeeded()
     }
 
@@ -147,6 +160,7 @@ final class SoundEngine: @unchecked Sendable {
 
     private func startIfNeeded() {
         lifecycleLock.lock(); defer { lifecycleLock.unlock() }
+        if started && engine.isRunning { return }
         // Ambient + mix: never interrupt the user's music. Re-assert on
         // every heal: an interruption may have deactivated the session.
         let session = AVAudioSession.sharedInstance()
@@ -174,17 +188,21 @@ final class SoundEngine: @unchecked Sendable {
         }
         started = false
         lock.lock(); let shouldRun = enabled && isActive; lock.unlock()
+        guard shouldRun else { return }
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
         try? session.setActive(true)
-        if shouldRun { buildGraphLocked() }
+        buildGraphLocked()
     }
 
     /// Caller holds lifecycleLock.
     private func buildGraphLocked() {
-        let format = engine.outputNode.inputFormat(forBus: 0)
+        let output = engine.outputNode.inputFormat(forBus: 0)
+        guard output.sampleRate > 0, output.channelCount > 0,
+              let format = AVAudioFormat(standardFormatWithSampleRate: output.sampleRate,
+                                          channels: 1) else { return }
         lock.lock()
-        sampleRate = format.sampleRate > 0 ? format.sampleRate : 44100
+        sampleRate = format.sampleRate
         lock.unlock()
         let node = AVAudioSourceNode(format: format) { [weak self] _, _, frameCount, audioBufferList in
             guard let self else { return noErr }
@@ -199,6 +217,9 @@ final class SoundEngine: @unchecked Sendable {
             try engine.start()
             started = true
         } catch {
+            engine.disconnectNodeOutput(node)
+            engine.detach(node)
+            sourceNode = nil
             started = false
         }
     }
@@ -217,10 +238,18 @@ final class SoundEngine: @unchecked Sendable {
         let oneShotsEnabled = enabled
         let targetSpeedFrac = speedFrac
         let targetThrottle = throttle
-        let level = Self.sensorLevel(sensorDistance)
+        let level = warningLevel
+        let bump = pendingBump
+        let chime = pendingChime
+        pendingBump = nil
+        pendingChime = false
         let sr = sampleRate
         let pitch = pitchScale
         lock.unlock()
+
+        if let bump { bumpVolume = bump; bumpTime = 0 }
+        if chime { chimeTime = 0 }
+        if !oneShotsEnabled { bumpTime = 99; chimeTime = 99 }
 
         let dt = 1.0 / sr
         let noiseAlpha = 1 - exp(-2 * Double.pi * 600 * dt)
@@ -316,11 +345,5 @@ final class SoundEngine: @unchecked Sendable {
                 ptr[frame] = value
             }
         }
-    }
-
-    /// Shared with SceneRenderer arcs (web sensorLevel()).
-    static func sensorLevel(_ d: Double) -> Int {
-        guard d < 1.5 else { return 0 }
-        return d < 0.3 ? 4 : d < 0.6 ? 3 : d < 1.0 ? 2 : 1
     }
 }

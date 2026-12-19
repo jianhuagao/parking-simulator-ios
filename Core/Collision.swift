@@ -177,6 +177,11 @@ public enum Collision {
     /// Touching counts as overlapping. Exact for the non-convex silhouette,
     /// where SAT would false-positive in the mirror notches.
     public static func shapesOverlap(_ a: CollisionShape, _ b: CollisionShape) -> Bool {
+        shapesOverlap(a, b, worldPointsB: nil)
+    }
+
+    static func shapesOverlap(_ a: CollisionShape, _ b: CollisionShape,
+                              worldPointsB: [Vec2]?) -> Bool {
         let rr = a.boundingRadius + b.boundingRadius
         let dx = b.x - a.x, dy = b.y - a.y
         if dx * dx + dy * dy > rr * rr { return false }
@@ -193,7 +198,7 @@ public enum Collision {
                 segDist(circ.x, circ.y, pts[$0], pts[($0 + 1) % pts.count]) <= rad
             }
         }
-        let pa = shapePoints(a), pb = shapePoints(b)
+        let pa = shapePoints(a), pb = worldPointsB ?? shapePoints(b)
         func aabb(_ pts: [Vec2]) -> (Double, Double, Double, Double) {
             var minX = Double.infinity, maxX = -Double.infinity
             var minY = Double.infinity, maxY = -Double.infinity
@@ -263,6 +268,11 @@ public enum Collision {
     /// so sensors report the same outline collision uses, mirrors included).
     public static func rayShape(ox: Double, oy: Double, dx: Double, dy: Double,
                                 _ r: CollisionShape, maxT: Double) -> Double {
+        rayShape(ox: ox, oy: oy, dx: dx, dy: dy, r, maxT: maxT, worldPoints: nil)
+    }
+
+    static func rayShape(ox: Double, oy: Double, dx: Double, dy: Double,
+                         _ r: CollisionShape, maxT: Double, worldPoints: [Vec2]?) -> Double {
         if r.kind == .circle {
             let rx = ox - r.x, ry = oy - r.y, rad = r.effectiveCircleRadius
             let b = rx * dx + ry * dy
@@ -280,7 +290,7 @@ public enum Collision {
         let b = rx * dx + ry * dy
         if b > 0 && rx * rx + ry * ry > rad * rad { return .infinity }
         if b * b - (rx * rx + ry * ry - rad * rad) < 0 { return .infinity }
-        let pts = shapePoints(r)
+        let pts = worldPoints ?? shapePoints(r)
         if pointInPolygon(ox, oy, pts) { return 0 }
         var best = Double.infinity
         for i in pts.indices {

@@ -690,6 +690,54 @@ do { // samples valid/playable, spawn clamp, sensor perimeter
           && GameEngine.sensorLevel(0.4) == 3 && GameEngine.sensorLevel(0.2) == 4, "sensor levels")
 }
 
+// MARK: Driving geometry and sensor regressions
+do {
+    let bus = Vehicles.byId("bus12")
+    let level = fakeLevel(items: [
+        item("wall", 20 + bus.length / 2 + 2.1, 20, 0.2, 3),
+        item("wall", 20 - bus.length / 2 - 0.5, 20, 0.2, 3)
+    ], start: StartPose(x: 20, y: 20, angle: 0))
+    let engine = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: bus), vehicle: bus)
+    checkClose(engine.sensorFront[1] ?? -1, 2, "bus detects short wall 2 m ahead")
+    checkClose(engine.sensorRear[1] ?? -1, 0.4, "bus rear bumper clearance")
+    check(engine.warningLevel == 1, "large vehicle slow warning extends beyond 1.5 m")
+    check(GameEngine.sensorLevel(2.5, range: engine.sensorRange) == 0, "bus range exclusive")
+    let dt = 1.0 / 60
+    var ticks: [GameEvent] = []
+    for _ in 0..<10 { ticks += engine.step(input: .none, dt: dt) }
+    check(ticks.contains(.sensorTick(level: 1)), "stationary sensors keep ticking")
+    for _ in 0..<10 { engine.step(input: DriveInput(brake: 1), dt: dt) }
+    check(engine.warningLevel == 3, "reverse selects nearer rear wall")
+    for _ in 0..<30 { engine.step(input: .none, dt: dt) }
+    check(engine.speed == 0 && engine.warningLevel == 3, "rear warning survives coast to rest")
+    ticks = []
+    for _ in 0..<60 { ticks += engine.step(input: .none, dt: dt, sensorsEnabled: false) }
+    check(ticks.isEmpty && engine.warningLevel == 0 && engine.sensorRear.count == 3,
+          "disabled radar silences haptic ticks and retains zone layout")
+    engine.step(input: .none, dt: dt)
+    check(engine.sensors == engine.computeSensors() && engine.warningLevel == 3,
+          "reenabling at rest refreshes readings")
+    engine.reset()
+    check(engine.warningLevel == 1 && engine.lastCrashContacts.isEmpty,
+          "reset restores forward radar and clears contacts")
+
+    let obstacles = [item("car", 24, 19, 4.5, 1.8, angle: 0.6),
+                     item("wall", 12, 14, 6, 0.2, angle: 1.2),
+                     item("cone", 19, 16, 0.5, 0.5)]
+    let scene = ScenarioBuilder.build(fakeLevel(items: obstacles,
+        start: StartPose(x: 6, y: 5, angle: 0)), vehicle: hatch)
+    let geometry = DrivingGeometry(scenario: scene, vehicle: hatch)
+    for i in 0..<180 {
+        let pose = Pose(x: 8 + Double(i % 20), y: 12 + Double(i / 20),
+                        theta: Double(i) * 0.12)
+        let body = CarBody.shape(pose: pose, vehicle: hatch)
+        let hits = scene.obstacles.filter { Collision.shapesOverlap(body, $0.collisionShape) }
+        check(geometry.collides(at: pose) == !hits.isEmpty, "cached collision at pose \(i)")
+        check(geometry.contacts(at: pose).map { $0.obstacleIndex } == hits.map { $0.index },
+              "cached contact identities at pose \(i)")
+    }
+}
+
 // MARK: Success / stages / scoring
 
 do {

@@ -716,11 +716,8 @@ enum ReverseCameraRenderer {
                                   y: height - 24, width: segW - 3, height: 5)
                 let color: Color
                 if let d = s.sensors[3 + i],
-                   d < (s.vehicle.vehicleClass == .large ? 2.5 : 1.5) {
-                    color = d < 0.3 ? Color(red: 0.96, green: 0.26, blue: 0.21)
-                        : d < 0.6 ? Color(red: 1.0, green: 0.60, blue: 0.0)
-                        : d < 1.0 ? Color(red: 1.0, green: 0.92, blue: 0.23)
-                        : Color(red: 0.55, green: 0.76, blue: 0.29)
+                   d < GameEngine.sensorRange(for: s.vehicle) {
+                    color = SceneRenderer.sensorColor(d)
                 } else {
                     color = .white.opacity(0.18)
                 }
