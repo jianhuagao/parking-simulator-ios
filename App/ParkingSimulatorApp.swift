@@ -25,6 +25,14 @@ struct RootView: View {
                 }
         }
         .tint(Theme.accent)
+        .alert("storage.title", isPresented: Binding(
+            get: { appState.storageError != nil },
+            set: { if !$0 { appState.storageError = nil } }
+        )) {
+            Button("common.ok", role: .cancel) { appState.storageError = nil }
+        } message: {
+            Text(verbatim: appState.storageError ?? "")
+        }
         .disabled(appState.generatingMap)
         .overlay {
             if appState.generatingMap {

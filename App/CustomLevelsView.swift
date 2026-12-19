@@ -16,6 +16,7 @@ struct CustomLevelsView: View {
     @State private var pasteText = ""
     @State private var exportItem: ExportItem?
     @State private var errorMessage: String?
+    @State private var pasteError: String?
     @State private var pendingDelete: Level?
 
     private let columns = [GridItem(.adaptive(minimum: 168, maximum: 260), spacing: 16)]
@@ -54,7 +55,7 @@ struct CustomLevelsView: View {
         .sheet(item: $exportItem) { item in
             ShareSheet(items: [item.url])
         }
-        .alert("custom.importFailed", isPresented: errorBinding) {
+        .alert("menu.custom", isPresented: errorBinding) {
             Button("common.ok", role: .cancel) { errorMessage = nil }
         } message: {
             Text(verbatim: errorMessage ?? "")
@@ -64,7 +65,8 @@ struct CustomLevelsView: View {
             Button("custom.delete", role: .destructive) {
                 Haptics.shared.buttonTap()
                 if let level = pendingDelete {
-                    appState.deleteCustomLevel(id: level.id)
+                    do { try appState.deleteCustomLevel(id: level.id) }
+                    catch { errorMessage = error.localizedDescription }
                 }
                 pendingDelete = nil
             }
@@ -184,8 +186,7 @@ struct CustomLevelsView: View {
                 Label("editor.edit", systemImage: "hammer.fill")
             }
             Button {
-                _ = appState.duplicateCustomLevel(id: level.id)
-                Haptics.shared.success()
+                duplicate(level)
             } label: {
                 Label("editor.duplicate", systemImage: "plus.square.on.square")
             }
@@ -211,8 +212,7 @@ struct CustomLevelsView: View {
                     Label("editor.edit", systemImage: "hammer.fill")
                 }
                 Button {
-                    _ = appState.duplicateCustomLevel(id: level.id)
-                    Haptics.shared.success()
+                    duplicate(level)
                 } label: {
                     Label("editor.duplicate", systemImage: "plus.square.on.square")
                 }
@@ -248,7 +248,12 @@ struct CustomLevelsView: View {
                 Text("custom.pasteHint")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                if let pasteError {
+                    Text(verbatim: pasteError).font(.footnote).foregroundStyle(Theme.danger)
+                        .lineLimit(3)
+                }
                 TextEditor(text: $pasteText)
+                    .onChange(of: pasteText) { _, _ in pasteError = nil }
                     .font(.system(.footnote, design: .monospaced))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
@@ -278,11 +283,21 @@ struct CustomLevelsView: View {
 
     // MARK: Actions
 
+    private func duplicate(_ level: Level) {
+        do {
+            if try appState.duplicateCustomLevel(id: level.id) != nil {
+                Haptics.shared.success()
+            }
+        } catch { errorMessage = error.localizedDescription }
+    }
+
     private func importFromFile(_ url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
-            let data = try Data(contentsOf: url)
+            let file = try FileHandle(forReadingFrom: url)
+            defer { try? file.close() }
+            let data = try file.read(upToCount: LevelCodec.maxImportLength + 1) ?? Data()
             let imported = try appState.importLevel(data: data)
             Haptics.shared.success()
             if imported.mapType != mapType {
@@ -296,13 +311,14 @@ struct CustomLevelsView: View {
     private func importFromPaste() {
         do {
             let imported = try appState.importLevel(data: Data(pasteText.utf8))
+            pasteError = nil
             showPaste = false
             Haptics.shared.success()
             if imported.mapType != mapType {
                 errorMessage = String(localized: "custom.importedOtherType")
             }
         } catch {
-            errorMessage = error.localizedDescription
+            pasteError = error.localizedDescription
         }
     }
 

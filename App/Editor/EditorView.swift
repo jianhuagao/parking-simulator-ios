@@ -74,7 +74,9 @@ struct EditorView: View {
 
     @State private var savedSnapshot: Level?
     @State private var restoredDraft: Bool
-    @State private var suppressDraftSave = false
+    @State private var confirmExitWithoutDraft = false
+    @State private var draftBaseline: Level?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var autosaveTask: Task<Void, Never>?
     @State private var statusMessage: String?
 
@@ -100,6 +102,9 @@ struct EditorView: View {
             x: initial.level.bounds.x + initial.level.bounds.w / 2,
             y: initial.level.bounds.y + initial.level.bounds.h / 2))
         _restoredDraft = State(initialValue: appState.editorDraft(for: launch) != nil)
+        if appState.editorDraft(for: launch) == nil {
+            _draftBaseline = State(initialValue: initial.level)
+        }
         if case .custom(let id) = launch {
             _savedSnapshot = State(initialValue: appState.level(source: .custom, id: id))
         }
@@ -152,12 +157,17 @@ struct EditorView: View {
         .onChange(of: editor.level) { _, _ in scheduleAutosave() }
         .onChange(of: editor.snapToGrid) { _, _ in Haptics.shared.buttonTap() }
         .onChange(of: editor.snapAngle) { _, _ in Haptics.shared.buttonTap() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { flushDraft() }
+        }
         .onDisappear {
             OrientationLock.unlock()
             autosaveTask?.cancel()
-            if !suppressDraftSave, isDirty {
-                appState.saveEditorDraft(editor.draft, for: launch)
-            }
+        }
+        .confirmationDialog("storage.exitTitle", isPresented: $confirmExitWithoutDraft,
+                            titleVisibility: .visible) {
+            Button("storage.exitWithoutDraft", role: .destructive) { dismiss() }
+            Button("common.cancel", role: .cancel) {}
         }
         .sheet(isPresented: $showLevelSettings) { levelSettingsSheet }
         .sheet(isPresented: $showValidation) { validationSheet }
@@ -471,7 +481,7 @@ struct EditorView: View {
                     .multilineTextAlignment(.center)
                 Button {
                     Haptics.shared.buttonTap()
-                    dismiss()
+                    requestExit()
                 } label: {
                     Label("editor.back", systemImage: "chevron.backward")
                         .font(.headline)
@@ -527,7 +537,7 @@ struct EditorView: View {
             HStack(spacing: 2) {
                 Button {
                     Haptics.shared.buttonTap()
-                    dismiss()
+                    requestExit()
                 } label: {
                     Image(systemName: "chevron.backward")
                         .font(.subheadline.weight(.semibold))
@@ -611,19 +621,20 @@ struct EditorView: View {
     }
 
     private var validationBadge: some View {
-        Button {
+        let errors = validation.errors
+        return Button {
             Haptics.shared.buttonTap()
             showValidation = true
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: validation.errors.isEmpty
+                Image(systemName: errors.isEmpty
                       ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                if !validation.errors.isEmpty {
-                    Text(verbatim: String(validation.errors.count))
+                if !errors.isEmpty {
+                    Text(verbatim: String(errors.count))
                         .font(.subheadline.weight(.bold).monospacedDigit())
                 }
             }
-            .foregroundStyle(validation.errors.isEmpty ? Theme.go : Theme.danger)
+            .foregroundStyle(errors.isEmpty ? Theme.go : Theme.danger)
             .frame(minWidth: 38, minHeight: 38)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(.rect)
@@ -845,10 +856,10 @@ struct EditorView: View {
         case .start:
             numberRow("editor.x", value: binding(
                 get: { editor.level.start.x },
-                set: { v in editor.updateStart { $0.x = v } }), range: -20...100)
+                set: { v in editor.updateStart { $0.x = v } }), range: -20...(editor.level.bounds.w + 20))
             numberRow("editor.y", value: binding(
                 get: { editor.level.start.y },
-                set: { v in editor.updateStart { $0.y = v } }), range: -20...140)
+                set: { v in editor.updateStart { $0.y = v } }), range: -20...(editor.level.bounds.h + 20))
             angleRow(value: binding(
                 get: { editor.level.start.angle * Geometry.rad2deg },
                 set: { v in editor.updateStart { $0.angle = v * Geometry.deg2rad } }))
@@ -856,10 +867,10 @@ struct EditorView: View {
         case .target:
             numberRow("editor.x", value: binding(
                 get: { editor.level.target.x },
-                set: { v in editor.updateTarget { $0.x = v } }), range: -20...100)
+                set: { v in editor.updateTarget { $0.x = v } }), range: -20...(editor.level.bounds.w + 20))
             numberRow("editor.y", value: binding(
                 get: { editor.level.target.y },
-                set: { v in editor.updateTarget { $0.y = v } }), range: -20...140)
+                set: { v in editor.updateTarget { $0.y = v } }), range: -20...(editor.level.bounds.h + 20))
             angleRow(value: binding(
                 get: { editor.level.target.angle * Geometry.rad2deg },
                 set: { v in
@@ -872,28 +883,28 @@ struct EditorView: View {
                 set: { editor.setTargetHeading(degrees: $0) }), range: -180...180)
             numberRow("editor.width", value: binding(
                 get: { editor.level.target.w },
-                set: { v in editor.updateTarget { $0.w = v } }), range: 1...15)
+                set: { v in editor.updateTarget { $0.w = v } }), range: 1...LevelCodec.targetMax(editor.level.mapType))
             numberRow("editor.height", value: binding(
                 get: { editor.level.target.h },
-                set: { v in editor.updateTarget { $0.h = v } }), range: 1...15)
+                set: { v in editor.updateTarget { $0.h = v } }), range: 1...LevelCodec.targetMax(editor.level.mapType))
             rotateButtons
         case .item:
             if let item = editor.selectedItem {
                 numberRow("editor.x", value: binding(
                     get: { editor.selectedItem?.x ?? item.x },
-                    set: { v in editor.updateSelectedItem { $0.x = v } }), range: -20...100)
+                    set: { v in editor.updateSelectedItem { $0.x = v } }), range: -20...(editor.level.bounds.w + 20))
                 numberRow("editor.y", value: binding(
                     get: { editor.selectedItem?.y ?? item.y },
-                    set: { v in editor.updateSelectedItem { $0.y = v } }), range: -20...140)
+                    set: { v in editor.updateSelectedItem { $0.y = v } }), range: -20...(editor.level.bounds.h + 20))
                 angleRow(value: binding(
                     get: { (editor.selectedItem?.angle ?? 0) * Geometry.rad2deg },
                     set: { v in editor.updateSelectedItem { $0.angle = v * Geometry.deg2rad } }))
                 numberRow("editor.width", value: binding(
                     get: { editor.selectedItem?.w ?? item.w },
-                    set: { v in editor.updateSelectedItem { $0.w = v } }), range: 0.1...40)
+                    set: { v in editor.updateSelectedItem { $0.w = v } }), range: 0.1...60)
                 numberRow("editor.height", value: binding(
                     get: { editor.selectedItem?.h ?? item.h },
-                    set: { v in editor.updateSelectedItem { $0.h = v } }), range: 0.1...40)
+                    set: { v in editor.updateSelectedItem { $0.h = v } }), range: 0.1...60)
                 if ["car", "wall", "cone", "barrier", "hedge", "bay"].contains(item.type) {
                     colorRow(hex: binding(
                         get: { editor.selectedItem?.color ?? item.color ?? "#1565c0" },
@@ -959,8 +970,8 @@ struct EditorView: View {
         .glassPanel(cornerRadius: 14, interactive: true)
     }
 
-    private func binding(get: @escaping () -> Double,
-                         set: @escaping (Double) -> Void) -> Binding<Double> {
+    private func binding<Value>(get: @escaping @MainActor @Sendable () -> Value,
+                                set: @escaping @MainActor @Sendable (Value) -> Void) -> Binding<Value> {
         Binding(get: get, set: set)
     }
 
@@ -1097,33 +1108,25 @@ struct EditorView: View {
         .presentationDetents([.medium, .large])
     }
 
-    private func binding(get: @escaping () -> String,
-                         set: @escaping (String) -> Void) -> Binding<String> {
-        Binding(get: get, set: set)
-    }
-    private func binding(get: @escaping () -> Int,
-                         set: @escaping (Int) -> Void) -> Binding<Int> {
-        Binding(get: get, set: set)
-    }
-
     private var validationSheet: some View {
-        NavigationStack {
+        let report = validation
+        return NavigationStack {
             List {
-                if validation.errors.isEmpty, validation.warnings.isEmpty {
+                if report.errors.isEmpty, report.warnings.isEmpty {
                     Label("editor.validationOK", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(Theme.go)
                 }
-                if !validation.errors.isEmpty {
+                if !report.errors.isEmpty {
                     Section("editor.errors") {
-                        ForEach(validation.errors, id: \.self) { message in
+                        ForEach(Array(report.errors.enumerated()), id: \.offset) { _, message in
                             Label(message, systemImage: "xmark.octagon.fill")
                                 .foregroundStyle(Theme.danger)
                         }
                     }
                 }
-                if !validation.warnings.isEmpty {
+                if !report.warnings.isEmpty {
                     Section("editor.warnings") {
-                        ForEach(validation.warnings, id: \.self) { message in
+                        ForEach(Array(report.warnings.enumerated()), id: \.offset) { _, message in
                             Label(message, systemImage: "exclamationmark.triangle.fill")
                                 .foregroundStyle(Theme.accent)
                         }
@@ -1147,18 +1150,39 @@ struct EditorView: View {
     // MARK: Actions
 
     private func scheduleAutosave() {
-        guard !suppressDraftSave else { return }
-        guard isDirty else {
-            appState.clearEditorDraft(key: launch.draftKey)
+        // Cancel first, even when undo just returned to the saved state.
+        autosaveTask?.cancel()
+        if !isDirty || editor.level == draftBaseline {
+            flushDraft()
             return
         }
-        autosaveTask?.cancel()
-        let draft = editor.draft
         autosaveTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
-            appState.saveEditorDraft(draft, for: launch)
+            flushDraft()
         }
+    }
+
+    @discardableResult
+    private func flushDraft(showError: Bool = true) -> Bool {
+        autosaveTask?.cancel()
+        autosaveTask = nil
+        do {
+            if isDirty && editor.level != draftBaseline {
+                try appState.saveEditorDraft(editor.draft, for: launch)
+            } else {
+                try appState.clearEditorDraft(key: launch.draftKey)
+            }
+            return true
+        } catch {
+            if showError { appState.storageError = error.localizedDescription }
+            return false
+        }
+    }
+
+    private func requestExit() {
+        if flushDraft(showError: false) { dismiss() }
+        else { confirmExitWithoutDraft = true }
     }
 
     private func saveTapped() {
@@ -1170,10 +1194,13 @@ struct EditorView: View {
     }
 
     private func save() {
-        let stored = appState.upsertCustomLevel(editor.level)
+        let stored: Level
+        do { stored = try appState.upsertCustomLevel(editor.level) }
+        catch { appState.storageError = error.localizedDescription; return }
         editor.markSaved(stored)
         savedSnapshot = stored
-        appState.clearEditorDraft(key: launch.draftKey)
+        draftBaseline = nil
+        guard flushDraft() else { return }
         restoredDraft = false
         statusMessage = validation.warnings.isEmpty
             ? nil
@@ -1202,36 +1229,16 @@ struct EditorView: View {
     }
 
     private func discardDraft() {
-        suppressDraftSave = true
         autosaveTask?.cancel()
-        appState.clearEditorDraft(key: launch.draftKey)
+        do { try appState.clearEditorDraft(key: launch.draftKey) }
+        catch { appState.storageError = error.localizedDescription; return }
         restoredDraft = false
-        // Rebuild from the launch source, ignoring the discarded draft.
-        let fresh: EditorState?
-        switch launch {
-        case .new(let mapType):
-            var level = LevelCodec.newCustomLevel(mapType: mapType)
-            level.name = String(localized: "editor.defaultName")
-            level.description = String(localized: "editor.defaultDescription")
-            fresh = EditorState(level: level)
-        case .custom(let id):
-            fresh = appState.level(source: .custom, id: id).map { EditorState(level: $0) }
-        case .copy(let source, let id):
-            fresh = appState.level(source: source, id: id).map {
-                EditorState(level: LevelCodec.cloneForEditing(
-                    $0, nameSuffix: String(localized: "editor.copySuffix")))
-            }
-        }
-        if let fresh {
+        if let fresh = appState.editorInitialState(for: launch) {
             editor = fresh
-            savedSnapshot = {
-                if case .custom(let id) = launch {
-                    return appState.level(source: .custom, id: id)
-                }
-                return nil
-            }()
+            draftBaseline = fresh.level
+            if case .custom = launch { savedSnapshot = fresh.level }
+            else { savedSnapshot = nil }
             fit(size: fittedSize, force: true)
         }
-        suppressDraftSave = false
     }
 }

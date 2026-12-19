@@ -575,6 +575,8 @@ do { // import rejects
         (Data(repeating: 0x78, count: 1024 * 1024 + 1), "too large"),
         (mutated { $0["format"] = "something-else" }, "format"),
         (mutated { $0["schemaVersion"] = 2 }, "schema version"),
+        (mutated { $0["schemaVersion"] = 1.1 }, "schema version"),
+        (mutateLevel { $0["schemaVersion"] = 1.1 }, "schema version"),
         (mutateLevel { l in
             var items = l["items"] as! [[String: Any]]
             items.append(["id": "item-x", "type": "rocket", "x": 1, "y": 1, "w": 1, "h": 1, "angle": 0])
@@ -688,6 +690,55 @@ do { // samples valid/playable, spawn clamp, sensor perimeter
     check(GameEngine.sensorLevel(nil) == 0 && GameEngine.sensorLevel(1.5) == 0, "sensor level 0")
     check(GameEngine.sensorLevel(1.2) == 1 && GameEngine.sensorLevel(0.8) == 2
           && GameEngine.sensorLevel(0.4) == 3 && GameEngine.sensorLevel(0.2) == 4, "sensor levels")
+}
+
+// MARK: Local persistence
+do {
+    let fm = FileManager.default
+    let directory = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: directory) }
+    let url = directory.appendingPathComponent("custom-levels.json")
+    var store = JSONStore(url: url, initial: [Level]())
+    try store.load()
+    check(store.value.isEmpty, "missing library starts empty")
+    let level = LevelCodec.newCustomLevel()
+    try store.update { $0.append(level) }
+    var other = JSONStore(url: url, initial: [Level]())
+    try other.load()
+    check(other.value == [level], "atomic level write round trip")
+    do {
+        try store.update { $0[0].start.x = .nan }
+        check(false, "invalid number must fail encoding")
+    } catch {
+        check(store.value == [level], "encoding failure leaves memory unchanged")
+        try other.load()
+        check(other.value == [level], "encoding failure leaves file unchanged")
+    }
+    let corrupt = Data("{broken".utf8)
+    try corrupt.write(to: url)
+    var broken = JSONStore(url: url, initial: [Level]())
+    do {
+        try broken.load()
+        check(false, "unreadable file must surface an error")
+    } catch {
+        do {
+            try broken.update { $0.append(level) }
+            check(false, "must not overwrite an unreadable library")
+        } catch {
+            let bytes = try Data(contentsOf: url)
+            check(bytes == corrupt, "preserve damaged data for recovery")
+        }
+    }
+    try fm.removeItem(at: directory)
+    do {
+        try store.update { $0.removeAll() }
+        check(false, "missing directory must fail write")
+    } catch {
+        check(store.value == [level], "failed deletion does not change in-memory list")
+    }
+} catch {
+    check(false, "storage tests: \(error)")
 }
 
 // MARK: Frame pacing

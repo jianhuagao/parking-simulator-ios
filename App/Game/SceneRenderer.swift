@@ -491,7 +491,7 @@ enum SceneRenderer {
 
     private static func drawAll(context: GraphicsContext, size: CGSize,
                                 snapshot s: SceneSnapshot, camera: SceneCamera) {
-        var base = context
+        let base = context
         base.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Theme.asphaltDeep))
         guard camera.ppm > 0, camera.ppm.isFinite else { return }
         let ctx = worldContext(context, snapshot: s, camera: camera)
