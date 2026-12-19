@@ -1,36 +1,36 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
-    "challenge.align": {
+    "challenge.enter": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "调整车头，对准地面箭头"
+            "value": "整车进框即通过"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Align the nose with the arrows"
+            "value": "Get fully inside"
           }
         }
       }
     },
-    "challenge.reenter": {
+    "game.windshield": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "驶出车位，按指定方向重新进入"
+            "value": "前挡视野"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave the bay and re-enter as directed"
+            "value": "Front view"
           }
         }
       }
@@ -449,13 +449,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连续三站，车头角度误差不超过 4°。"
+            "value": "连续三站，车位更窄。整车进框即可前往下一站。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Three stops. Finish each within 4°."
+            "value": "Three tight bays. Enter fully to advance."
           }
         }
       }
@@ -466,13 +466,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "狭窄起步，连续停两次。第一站就得想好怎么出来。"
+            "value": "连续两个车位。进入第一站前，想好下一步怎么出来。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start in a squeeze. Park twice and plan your exit."
+            "value": "Two bays in sequence. Plan your exit on the way in."
           }
         }
       }
@@ -483,13 +483,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "绕过障碍，找准回轮时机，按指定方向入位。"
+            "value": "绕过障碍，进退自选。整车进框即通过。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Negotiate tight turns and park in the required direction."
+            "value": "Navigate the obstacles. Enter fully in either direction."
           }
         }
       }
@@ -517,13 +517,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "留足转弯空间，练习看准车头朝向。"
+            "value": "车位宽松，整车进框就算通过。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wide turns and forgiving parking angles."
+            "value": "Roomy spaces. Get the whole vehicle inside to clear."
           }
         }
       }
@@ -728,40 +728,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear fresh maps without contact. Every 3 wins raises the tier. Restarting or leaving breaks the streak. Replays are unranked."
-          }
-        }
-      }
-    },
-    "challenge.forward": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "向前入位 · 停稳"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drive in · Stop"
-          }
-        }
-      }
-    },
-    "challenge.reverse": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "倒车入位 · 停稳"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reverse in · Stop"
           }
         }
       }
@@ -5383,13 +5349,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "倒车时屏幕上方弹出倒车影像小窗，红黄绿辅助线随方向盘转角弯曲；夜晚模式下画面偏暗、辅助线更醒目。"
+            "value": "倒车时显示后方影像。隐身模式下保留前挡视野，前后画面同时显示。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows a rear-view camera window at the top of the screen while reversing, with red, yellow and green guide lines that bend with the steering wheel. At night the picture dims and the guides stand out."
+            "value": "Show the rear feed when reversing. With the car hidden, the windshield stays visible alongside it."
           }
         }
       }
@@ -5434,13 +5400,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "屏幕左右边缘显示左右后视镜小窗，可在游戏中左上角按钮切换显隐；镜中可见车身侧面，用来判断侧方距离。"
+            "value": "拖动左右镜面调整位置，双击单侧归位。暂停会保留位置，重开或换关会重置。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows left and right rear-view mirror windows at the screen edges; toggle them with the top-left in-game button. Your car's flank in the glass is the side-distance reference."
+            "value": "Drag either mirror to move it. Double-tap to reset it. Positions survive a pause and reset on restart or a new level."
           }
         }
       }

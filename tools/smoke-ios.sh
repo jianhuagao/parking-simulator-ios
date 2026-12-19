@@ -25,9 +25,10 @@ xcrun simctl io "$device" screenshot build/home.png
 # Fails if the application died during deferred loading.
 xcrun simctl terminate "$device" "$bundle"
 
-for scene in challenges drive; do
+for scene in challenges drive dual; do
   flags=(-showChallenges)
-  if [[ "$scene" == drive ]]; then flags+=(-driveSeed); fi
+  if [[ "$scene" != challenges ]]; then flags+=(-driveSeed); fi
+  if [[ "$scene" == dual ]]; then flags+=(-dualCamera); fi
   xcrun simctl launch "$device" "$bundle" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN "${flags[@]}"
   sleep 10
   xcrun simctl io "$device" screenshot "build/$scene.png"

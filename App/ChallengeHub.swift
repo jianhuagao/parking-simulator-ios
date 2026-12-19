@@ -5,9 +5,8 @@ enum ChallengeText {
         NSLocalizedString("challenge.tier.\(tier.rawValue)", comment: "")
     }
 
-    static func goal(_ index: Int, total: Int, entry: Target.Entry?) -> String {
-        let action = entry == .reverse ? String(localized: "challenge.reverse")
-                                       : String(localized: "challenge.forward")
+    static func goal(_ index: Int, total: Int) -> String {
+        let action = String(localized: "challenge.enter")
         return "\(index + 1)/\(total)  ·  " + action
     }
 }

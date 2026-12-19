@@ -370,9 +370,8 @@ final class AppState {
             self.challengeScore = generated.score
             var level = generated.level
             level.name = seed.title
-            level.stageHints = (level.stages ?? []).enumerated().map { index, targets in
-                ChallengeText.goal(index, total: level.stages?.count ?? 1, entry: targets.first?.entry)
-            }
+            let count = level.stages?.count ?? 1
+            level.stageHints = (0..<count).map { ChallengeText.goal($0, total: count) }
             level.description = seed.title + "  ·  " + (level.stageHints?.first ?? "")
             self.currentRandomLevel = level
             let route = Route.game(source: .random, levelId: level.id)

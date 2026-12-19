@@ -29,15 +29,26 @@ struct GameView: View {
         let session = GameSession(level: level, source: source, appState: appState)
         session.recordsEnabled = onExit == nil && source != .random && source != .exam
         _session = State(initialValue: session)
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-dualCamera") {
+            _carHidden = State(initialValue: true)
+            session.brakeHeld = true
+        }
+        #endif
+    }
+
+    private func cameraLayout(size: CGSize, landscape: Bool) -> ChallengeOverview? {
+        guard carHidden || (source == .random && appState.cameraMode == .fit) else { return nil }
+        return ChallengeOverview(size: size, insets: insets, landscape: landscape,
+                                mirrors: appState.sideMirrorsEnabled, camera: appState.reverseCameraEnabled,
+                                hidden: carHidden, fit: appState.cameraMode == .fit,
+                                banner: source == .exam ? 158 : (source == .random ? 96 : 66))
     }
 
     var body: some View {
         GeometryReader { geo in
             let landscape = geo.size.width > geo.size.height
-            let overview = source == .random && appState.cameraMode == .fit
-                ? ChallengeOverview(size: geo.size, insets: insets, landscape: landscape,
-                                    mirrors: appState.sideMirrorsEnabled, camera: appState.reverseCameraEnabled)
-                : nil
+            let overview = cameraLayout(size: geo.size, landscape: landscape)
             // Pin the root to the GeometryReader size, top-leading.
             // A child wider than the screen (the portrait control row
             // was ~395pt on a 375pt phone) otherwise inflates the
@@ -54,8 +65,7 @@ struct GameView: View {
                 ReverseCameraView(session: session, appState: appState,
                                   landscape: landscape, size: geo.size,
                                   insets: insets, exam: source == .exam, overview: overview)
-                // Side mirrors under the HUD like the reverse camera:
-                // edge windows that never take touches.
+                // Only the two mirror frames accept drags.
                 SideMirrorsView(session: session, appState: appState,
                                 landscape: landscape, size: geo.size,
                                 insets: insets, overview: overview)
@@ -80,11 +90,11 @@ struct GameView: View {
                             },
                             topExpanded: $topExpanded,
                             carHidden: $carHidden)
-                if showHint, !session.finished { hintBanner }
-                if session.stageToastUntil != nil, !session.finished {
+                if showHint, !session.finished, !carHidden { hintBanner }
+                if session.stageToastUntil != nil, !session.finished, !carHidden {
                     stageToast
                 }
-                if source == .random, !showHint, session.stageToastUntil == nil,
+                if source == .random, carHidden || (!showHint && session.stageToastUntil == nil),
                    !session.finished, !session.paused, !topExpanded,
                    session.scenario.stageHints.indices.contains(session.stageNumber) {
                     VStack {
@@ -100,6 +110,7 @@ struct GameView: View {
                 }
                 if source == .exam, !session.finished {
                     examBar
+                        .padding(.horizontal, carHidden && landscape ? geo.size.width * 0.27 : 0)
                 }
                 if session.examToastUntil != nil, !session.finished {
                     examToast
@@ -685,30 +696,22 @@ private struct ChallengeStatus: View {
 
     var body: some View {
         let _ = session.cameraFrame
-        let problem = session.engine.parkingIssue
         HStack(spacing: 7) {
-            switch problem {
-            case .wrongEntry:
-                Label("challenge.reenter", systemImage: "arrow.uturn.backward")
-            case .wrongHeading:
-                Label("challenge.align", systemImage: "steeringwheel")
-            case nil:
-                if follow, let goal = session.engine.stageTargets.first {
-                    let dx = goal.x - session.carCentre.x
-                    let dy = goal.y - session.carCentre.y
-                    let metres = hypot(dx, dy)
-                    if metres > session.vehicle.length {
-                        Image(systemName: "arrow.right")
-                            .rotationEffect(.radians(atan2(dy, dx) + session.cameraRotation))
-                        Text(verbatim: "\(Int(metres.rounded())) m").monospacedDigit()
-                    }
-                }
-                if let hints = session.level.stageHints, hints.indices.contains(session.stageNumber) {
-                    Text(verbatim: hints[session.stageNumber])
+            if follow, let goal = session.engine.stageTargets.first {
+                let dx = goal.x - session.carCentre.x
+                let dy = goal.y - session.carCentre.y
+                let metres = hypot(dx, dy)
+                if metres > session.vehicle.length {
+                    Image(systemName: "arrow.right")
+                        .rotationEffect(.radians(atan2(dy, dx) + session.cameraRotation))
+                    Text(verbatim: "\(Int(metres.rounded())) m").monospacedDigit()
                 }
             }
+            if let hints = session.level.stageHints, hints.indices.contains(session.stageNumber) {
+                Text(verbatim: hints[session.stageNumber])
+            }
         }
-        .foregroundStyle(problem == nil ? Theme.accent : Color.orange)
+        .foregroundStyle(Theme.accent)
     }
 }
 
@@ -1051,8 +1054,7 @@ private struct GameHUDView: View {
                     ? Text("a11y.on") : Text("a11y.off"))
                 .transition(.opacity)
                 // Invisible-car toggle, right of the side-mirror toggle;
-                // same hide-while-expanded rule. Mirrors/reverse camera
-                // are not force-enabled: blind driving is the user's call.
+                // hidden mode adds the windshield without changing settings.
                 roundButton(systemImage: carHidden ? "eye.slash.fill" : "eye",
                             label: "a11y.carHiddenToggle",
                             active: carHidden) {

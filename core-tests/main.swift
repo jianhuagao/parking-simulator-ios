@@ -1140,6 +1140,45 @@ do {
 }
 
 
+// MARK: In-game camera layout and temporary mirror placement
+
+do {
+    let cases: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [
+        (375, 667, 0, 20, 0), (393, 852, 0, 59, 34), (430, 932, 0, 59, 34),
+        (768, 1024, 0, 24, 20), (667, 375, 0, 0, 0), (852, 393, 59, 0, 21),
+        (932, 430, 59, 0, 21), (1024, 768, 0, 24, 20)
+    ]
+    for (w, h, x, y, bottom) in cases {
+        let size = CGSize(width: w, height: h)
+        let safe = CGRect(x: x, y: y, width: w - 2 * x, height: h - y - bottom)
+        for banner: CGFloat in [66, 96, 158] {
+            let layout = WindshieldLayout(screen: size, safe: safe, banner: banner, mirrors: true, fit: true)
+            let cameras = [layout.front, layout.rear, layout.solo]
+            check(!layout.front.intersects(layout.rear), "dual feed separation")
+            check(cameras.allSatisfy { safe.contains($0) && !$0.intersects(layout.viewport) },
+                  "cameras leave map clear \(size)")
+            for left in [true, false] {
+                let place = MirrorPlacement(screen: size, safe: safe, lens: layout.mirrorSize,
+                                            left: left, margin: w > h ? 14 : 10, centreY: layout.mirrorY)
+                let home = place.centre(nil)
+                let glass = CGRect(x: home.x - layout.mirrorSize.width / 2,
+                                   y: home.y - layout.mirrorSize.height / 2,
+                                   width: layout.mirrorSize.width, height: layout.mirrorSize.height)
+                    .insetBy(dx: -5, dy: -5)
+                check(safe.contains(glass) && !layout.viewport.intersects(glass) &&
+                      !cameras.contains { $0.intersects(glass) }, "mirror clears cameras \(size)")
+                for drag in [CGSize(width: -9999, height: -9999), CGSize(width: 9999, height: 9999)] {
+                    let moved = place.moved(nil, by: drag)
+                    let pt = place.centre(moved)
+                    check((0...1).contains(moved.x) && (0...1).contains(moved.y) &&
+                          pt == place.centre(nil, drag: drag), "drag clamps and stays put")
+                    check(left ? pt.x < w / 2 : pt.x > w / 2, "mirrors stay on own side")
+                }
+            }
+        }
+    }
+}
+
 // MARK: Random challenge generator
 do {
     for (n, tier, expected) in [(193825, ChallengeTier.hard, "P2-S60-3-0005X91H"),
@@ -1149,25 +1188,41 @@ do {
         check(seed.code == expected && ChallengeSeed(code: expected) == seed, "published P2 example")
     }
     check(ChallengeSeed(code: "P2-S60-3-P005X91H") == nil, "0 and P must have distinct checks")
-    // Once completely inside a directed bay, touching the other pedal
-    // must neither undo a good entry nor turn a wrong one into a win.
-    for entry in [Target.Entry.forward, .reverse] {
-        let approach = ChallengeStroke(vehicle: hatch, length: 4, yaw: 0, gear: 1)
-        let adjust = ChallengeStroke(vehicle: hatch, length: 0.08, yaw: 0, gear: -1)
-        var target = Target(x: 10 + approach.distance, y: 10, w: 6, h: 3, angle: 0,
-                            headings: [0], tol: 10)
-        target.entry = entry
-        let level = fakeLevel(items: [], start: StartPose(x: 10, y: 10, angle: 0), target: target)
-        let engine = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: hatch), vehicle: hatch)
-        check(approach.replay(on: engine), "enter bay")
-        for _ in 0..<adjust.powered {
-            engine.step(input: DriveInput(brake: 1), dt: ChallengeStroke.dt)
+    // Drive straight through at speed. Both gears, both headings, a
+    // slight angle and lil6 should all use the very first fully-inside step.
+    for v in [hatch, Vehicles.byId("lil6"), Vehicles.byId("bus12")] {
+        for heading in [0.0, Double.pi, 0.04] {
+            for gear in [-1, 1] {
+                let start = StartPose(x: 20, y: 20, angle: heading)
+                let dx = (cos(heading) > 0 ? 1.0 : -1.0) * Double(gear)
+                let raw = Target(x: 20 + 6 * dx, y: 20, w: v.length + 1, h: v.width + 2,
+                                 angle: 0, headings: [0], tol: 1, requireStop: true)
+                let target = RandomLevelGenerator.openBay(raw)
+                var next = target
+                next.x += dx * 5
+                let level = fakeLevel(items: [], start: start, target: target,
+                                      stages: [[target], [next]])
+                let engine = GameEngine(scenario: ScenarioBuilder.build(level, vehicle: v), vehicle: v)
+                let pedal = DriveInput(throttle: gear > 0 ? 1 : 0, brake: gear < 0 ? 1 : 0)
+                var transitioned = false, premature = false
+                for _ in 0..<900 {
+                    let stage = engine.stageIndex
+                    engine.step(input: pedal, dt: ChallengeStroke.dt, sensorsEnabled: false)
+                    let goal = stage == 0 ? target : next
+                    let box = CarBody.rect(pose: engine.pose, vehicle: v)
+                    let inside = Collision.corners(box).allSatisfy {
+                        Collision.pointInRect($0.x, $0.y, TargetSpec(goal).rect)
+                    }
+                    let advanced = engine.stageIndex != stage || engine.finished
+                    if inside != advanced { premature = true }
+                    if engine.stageIndex != stage { transitioned = abs(engine.speed) > 0.1 }
+                    if engine.finished { break }
+                }
+                check(transitioned && !premature && engine.finished, "drive through both bays \(v.id) \(heading) \(gear)")
+                engine.reset()
+                check(engine.stageIndex == 0 && !engine.finished, "reset pass-through stages")
+            }
         }
-        for _ in 0..<120 { engine.step(input: .none, dt: ChallengeStroke.dt) }
-        check(engine.finished == (entry == .forward), "latch direction at bay boundary")
-        check((engine.parkingIssue == .wrongEntry) == (entry == .reverse), "entry feedback")
-        engine.reset()
-        check(engine.parkingIssue == nil, "reset entry issue")
     }
 
     var state = ChallengeHistory()
@@ -1226,7 +1281,7 @@ do {
                 let goals = level.stages?.flatMap { $0 } ?? []
                 let route = ChallengeRoute(seed: seed, attempt: result.attempt)
                 check(goals.count == route.stops.count && goals.first == level.target, "stops")
-                check(goals.allSatisfy { $0.headings.count == 1 && $0.entry != nil }, "direction")
+                check(goals.allSatisfy { $0.entry == .either && $0.requireStop == false && $0.headings.count == 2 }, "open bays")
                 check(goals.count >= max(1, tier.rawValue - 2), "tier stages")
                 check(result.score >= tier.minimumScore && result.fits(vehicle), "quality")
                 check(route.replay(level), "drive \(seed.code)")
@@ -1238,12 +1293,6 @@ do {
                 }, "obstacle separation")
                 if index == 0 || vehicle.id == "lil6" {
                     check(RandomLevelGenerator.generate(seed)?.level == level, "deterministic map")
-                    var wrong = level
-                    var last = goals.last!
-                    last.entry = last.entry == .forward ? .reverse : .forward
-                    wrong.stages?[goals.count - 1] = [last]
-                    if goals.count == 1 { wrong.target = last }
-                    check(!route.replay(wrong), "wrong direction cannot win")
                 }
                 count += 1
                 total += result.score

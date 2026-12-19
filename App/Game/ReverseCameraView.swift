@@ -34,8 +34,24 @@ struct ChallengeOverview {
     let mirrorSize: CGSize
     let mirrorY: CGFloat
     let reverse: CGRect
+    let windshield: WindshieldLayout?
 
-    init(size: CGSize, insets: EdgeInsets, landscape: Bool, mirrors: Bool, camera: Bool) {
+    init(size: CGSize, insets: EdgeInsets, landscape: Bool, mirrors: Bool, camera: Bool,
+         hidden: Bool, fit: Bool, banner: CGFloat) {
+        if hidden {
+            let safe = CGRect(x: insets.leading, y: insets.top,
+                              width: size.width - insets.leading - insets.trailing,
+                              height: size.height - insets.top - insets.bottom)
+            let layout = WindshieldLayout(screen: size, safe: safe, banner: banner,
+                                          mirrors: mirrors, fit: fit)
+            windshield = layout
+            viewport = layout.viewport
+            mirrorSize = layout.mirrorSize
+            mirrorY = layout.mirrorY
+            reverse = layout.rear
+            return
+        }
+        windshield = nil
         let top = insets.top + 96
         if landscape {
             let side: CGFloat = 186
@@ -77,17 +93,24 @@ struct ReverseCameraView: View {
 
     var body: some View {
         let visibility = session.reverseCameraVisibility
-        return ZStack(alignment: .top) {
-            if visibility > 0.01, !session.paused, !session.finished {
-                window
-                    .opacity(visibility)
-                    .scaleEffect(0.96 + 0.04 * visibility, anchor: .top)
-                    .offset(x: (overview?.reverse.midX ?? size.width / 2) - size.width / 2,
-                            y: (1 - visibility) * -14)
+        let showingRear = visibility > 0.01
+        return ZStack(alignment: .topLeading) {
+            if !session.paused, !session.finished {
+                if let layout = overview?.windshield {
+                    let rect = showingRear ? layout.front : layout.solo
+                    window(front: true, winSize: rect.size)
+                        .position(x: rect.midX, y: rect.midY)
+                }
+                if showingRear {
+                    window(front: false, winSize: windowSize)
+                        .opacity(visibility)
+                        .scaleEffect(0.96 + 0.04 * visibility, anchor: .top)
+                        .position(x: overview?.reverse.midX ?? size.width / 2,
+                                  y: topPadding + windowSize.height / 2)
+                }
             }
         }
-        .frame(width: size.width, height: size.height, alignment: .top)
-        .padding(.top, topPadding)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -116,28 +139,31 @@ struct ReverseCameraView: View {
         return CGSize(width: width, height: width * 0.57)
     }
 
-    private var window: some View {
+    private func window(front: Bool, winSize: CGSize) -> some View {
         _ = session.cameraFrame
         var snapshot = session.snapshot(sensorsEnabled: appState.sensorsEnabled, auxiliary: true)
         snapshot.night = appState.nightModeEnabled
-        let winSize = windowSize
+        let camera: ReverseCameraRenderer.VirtualCamera = front
+            ? .windshield(vehicle: snapshot.vehicle) : .reverse(vehicle: snapshot.vehicle)
+        let compact = winSize.width < 190
         return ZStack(alignment: .topLeading) {
             Canvas { context, canvasSize in
                 ReverseCameraRenderer.draw(context: context, size: canvasSize,
-                                           snapshot: snapshot)
+                                           snapshot: snapshot, camera: camera)
             }
             HStack(spacing: 5) {
                 Circle()
-                    .fill(Theme.danger)
+                    .fill(front ? Theme.go : Theme.danger)
                     .frame(width: 6, height: 6)
-                Text("game.reverseCamera")
-                    .font(.caption2.weight(.semibold))
+                Text(front ? LocalizedStringKey("game.windshield") : LocalizedStringKey("game.reverseCamera"))
+                    .font(.system(size: compact ? 9 : 11, weight: .semibold))
+                    .lineLimit(1).minimumScaleFactor(0.65)
                     .foregroundStyle(.white)
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(Color.black.opacity(0.45), in: Capsule())
-            .padding(8)
+            .padding(compact ? 4 : 8)
         }
         .frame(width: winSize.width, height: winSize.height)
         .background(Color.black)
@@ -160,13 +186,32 @@ struct ReverseCameraView: View {
 
 // MARK: - Side mirrors
 
-/// Left/right rear-view mirror windows pinned to the screen edges.
-/// Portrait sits mid-edge (below the reverse-camera window and the
-/// exam bar, above the driving controls); landscape sits on both
-/// sides clear of the centred reverse camera. Leaf view like
-/// ReverseCameraView; never takes touches.
+/// Only the glass and frame take touches. Position belongs to this
+/// attempt, surviving a pause and a temporary toggle of the mirrors.
+private struct MovableMirror: ViewModifier {
+    let placement: MirrorPlacement
+    @Binding var fraction: CGPoint?
+    @GestureState private var drag = CGSize.zero
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                Capsule().fill(Color.white.opacity(0.46)).frame(width: 22, height: 2)
+                    .padding(.bottom, 2)
+            }
+            .contentShape(.rect(cornerRadius: 17))
+            .gesture(DragGesture(minimumDistance: 3, coordinateSpace: .global)
+                .updating($drag) { value, state, _ in state = value.translation }
+                .onEnded { value in
+                    fraction = placement.moved(fraction, by: value.translation)
+                })
+            .onTapGesture(count: 2) { fraction = nil }
+            .position(placement.centre(fraction, drag: drag))
+    }
+}
+
 struct SideMirrorsView: View {
-    var session: GameSession
+    @Bindable var session: GameSession
     var appState: AppState
     var landscape: Bool
     var size: CGSize
@@ -174,22 +219,28 @@ struct SideMirrorsView: View {
     var overview: ChallengeOverview?
 
     var body: some View {
-        return ZStack {
+        ZStack {
             if appState.sideMirrorsEnabled, !session.paused, !session.finished {
                 mirror(side: -1)
-                    .position(x: insets.leading + margin + mirrorSize.width / 2,
-                              y: centreY)
+                    .modifier(MovableMirror(placement: placement(left: true),
+                                            fraction: $session.leftMirror))
                     .transition(.opacity.combined(with: .move(edge: .leading)))
                 mirror(side: 1)
-                    .position(x: size.width - insets.trailing - margin
-                                  - mirrorSize.width / 2,
-                              y: centreY)
+                    .modifier(MovableMirror(placement: placement(left: false),
+                                            fraction: $session.rightMirror))
                     .transition(.opacity.combined(with: .move(edge: .trailing)))
             }
         }
         .frame(width: size.width, height: size.height)
-        .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func placement(left: Bool) -> MirrorPlacement {
+        let safe = CGRect(x: insets.leading, y: insets.top,
+                          width: size.width - insets.leading - insets.trailing,
+                          height: size.height - insets.top - insets.bottom)
+        return MirrorPlacement(screen: size, safe: safe, lens: mirrorSize, left: left,
+                               margin: margin, centreY: centreY)
     }
 
     private var margin: CGFloat { landscape ? 14 : 10 }
@@ -260,6 +311,7 @@ enum ReverseCameraRenderer {
 
         enum Kind {
             case reverse
+            case windshield
             case mirror(side: Double) // -1 left, +1 right
         }
 
@@ -295,6 +347,23 @@ enum ReverseCameraRenderer {
                 camL: 0, camD: -0.35, height: 2.4, yaw: 0,
                 pitch: 45.5 * Double.pi / 180, focalScale: 0.486,
                 cyFraction: 0.50, minDepth: 0.10, kind: .reverse)
+        }
+
+        /// Left-hand driving position. Distances in this renderer are
+        /// measured behind the rear bumper, hence the negative eye offset.
+        static func windshield(vehicle: Vehicle) -> VirtualCamera {
+            let large = vehicle.vehicleClass == .large
+            let setback = large ? 1.35 : vehicle.length * 0.44
+            return VirtualCamera(camL: -vehicle.width * 0.19, camD: setback - vehicle.length,
+                                 height: large ? 2.28 : 1.22, yaw: 0,
+                                 pitch: (large ? 19.0 : 12.0) * .pi / 180,
+                                 focalScale: 0.54, cyFraction: 0.51, minDepth: 0.12,
+                                 kind: .windshield)
+        }
+
+        var isFront: Bool {
+            if case .windshield = kind { return true }
+            return false
         }
 
         /// Side mirror at the real mirror position: just outside the
@@ -385,6 +454,8 @@ enum ReverseCameraRenderer {
         /// depth) relative to the camera, yaw applied.
         func depthLat(_ l: Double, _ d: Double) -> (lat: Double, depth: Double) {
             let dl = l - camera.camL, dd = d - camera.camD
+            // Look forward without horizontally mirroring the road.
+            if camera.isFront { return (dl, -dd) }
             return (dl * cosY - dd * sinY, dl * sinY + dd * cosY)
         }
         /// (lateral, behind bumper, height) -> camera space.
@@ -640,7 +711,9 @@ enum ReverseCameraRenderer {
             if obstacle.type == "bound", !s.level.custom { continue }
             let centre = carFrame(Vec2(x: obstacle.x, y: obstacle.y))
             let rel = depthLat(centre.l, centre.d)
-            guard rel.depth > -3.5, rel.depth < 18, abs(rel.lat) < 16 else { continue }
+            let reach = max(3.5, hypot(obstacle.hw, obstacle.hh))
+            guard rel.depth > -reach, rel.depth < 18 + reach,
+                  abs(rel.lat) < 16 + reach else { continue }
             drawList.append((obstacle, centre.l, centre.d, rel.lat, rel.depth))
         }
         // All in-range obstacles, far to near (painter's order).
@@ -667,7 +740,11 @@ enum ReverseCameraRenderer {
         // MARK: Night dimming (guides stay bright on top)
 
         if s.night {
-            if camera.isReverse {
+            if camera.isFront {
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
+                    Gradient(colors: [Color.black.opacity(0.80), Color.indigo.opacity(0.16)]),
+                    startPoint: .zero, endPoint: CGPoint(x: cx, y: height * 0.72)))
+            } else if camera.isReverse {
                 context.fill(Path(CGRect(origin: .zero, size: size)),
                              with: .color(Color(red: 0.02, green: 0.05, blue: 0.13)
                                  .opacity(0.48)))
@@ -751,16 +828,20 @@ enum ReverseCameraRenderer {
                             endPoint: CGPoint(x: 0, y: height)))
         }
 
-        // Rear-sensor proximity strip: three segments mirroring the
-        // rear L/C/R sensors, coloured like the top-down arcs.
-        if s.showSensors, s.sensors.count >= 6 {
+        } // reverse-camera-only overlays
+
+        if camera.isFront {
+            drawDashboard(context, size: size, night: s.night, large: s.vehicle.vehicleClass == .large)
+        }
+
+        if (camera.isReverse || camera.isFront), s.showSensors, s.sensors.count >= 6 {
             let stripW = width * 0.34
             let segW = stripW / 3
             for i in 0..<3 {
                 let rect = CGRect(x: cx - stripW / 2 + Double(i) * segW + 1.5,
-                                  y: height - 24, width: segW - 3, height: 5)
+                                  y: camera.isFront ? height - 9 : height - min(24, height * 0.14), width: segW - 3, height: 4)
                 let color: Color
-                if let d = s.sensors[3 + i],
+                if let d = s.sensors[(camera.isFront ? 0 : 3) + i],
                    d < GameEngine.sensorRange(for: s.vehicle) {
                     color = SceneRenderer.sensorColor(d)
                 } else {
@@ -770,7 +851,6 @@ enum ReverseCameraRenderer {
                              with: .color(color.opacity(0.95)))
             }
         }
-        } // reverse-camera-only overlays
 
         // Camera vignette.
         context.fill(Path(CGRect(origin: .zero, size: size)),
@@ -784,6 +864,39 @@ enum ReverseCameraRenderer {
     }
 
     // MARK: Obstacle extrusion
+
+    /// The lower edge of the glass and A-pillars stay fixed to the cab.
+    private static func drawDashboard(_ context: GraphicsContext, size: CGSize,
+                                      night: Bool, large: Bool) {
+        let w = size.width, h = size.height
+        let trim = Color(red: 0.07, green: 0.08, blue: 0.10)
+        if !large {
+            var hood = Path()
+            hood.move(to: CGPoint(x: 0, y: h))
+            hood.addQuadCurve(to: CGPoint(x: w, y: h * 0.89),
+                              control: CGPoint(x: w * 0.55, y: h * 0.62))
+            hood.addLine(to: CGPoint(x: w, y: h))
+            hood.closeSubpath()
+            context.fill(hood, with: .linearGradient(
+                Gradient(colors: [.white.opacity(night ? 0.24 : 0.82), .gray]),
+                startPoint: CGPoint(x: 0, y: h * 0.78), endPoint: CGPoint(x: 0, y: h)))
+        }
+        var dash = Path()
+        dash.move(to: CGPoint(x: 0, y: h * 0.84))
+        dash.addQuadCurve(to: CGPoint(x: w, y: h * 0.84),
+                          control: CGPoint(x: w * 0.5, y: h * 0.89))
+        dash.addLine(to: CGPoint(x: w, y: h))
+        dash.addLine(to: CGPoint(x: 0, y: h))
+        dash.closeSubpath()
+        context.fill(dash, with: .color(trim))
+        for side: CGFloat in [-1, 1] {
+            let edge: CGFloat = side < 0 ? 0 : w
+            var pillar = Path()
+            pillar.move(to: CGPoint(x: edge - side * w * 0.085, y: 0))
+            pillar.addLine(to: CGPoint(x: edge + side * w * 0.02, y: h * 0.87))
+            context.stroke(pillar, with: .color(trim), lineWidth: w * 0.045)
+        }
+    }
 
     private static func height(of o: Obstacle) -> Double {
         switch o.type {

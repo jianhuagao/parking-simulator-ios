@@ -63,11 +63,8 @@ public final class GameEngine {
     private var blockedDir: Double = 0
     private var distSinceBlock: Double = 0
     private var moveDir: Double = 0
-    // P2 has one directed bay per stage. Latch the motion at first full
-    // containment. A small correction inside cannot fake an entry or undo it.
+    // Keep the original direction latch for P2 seed verification only.
     private var entryDirection: Double?
-    enum ParkingIssue { case wrongEntry, wrongHeading }
-    private(set) var parkingIssue: ParkingIssue?
     private var hold: Double = 0
     private var sensorsActive = true
     private var sensorClock: Double = 0
@@ -133,7 +130,6 @@ public final class GameEngine {
         finished = false; blockedDir = 0; distSinceBlock = 0
         stageIndex = 0; hold = 0; holdProgress = 0
         entryDirection = nil
-        parkingIssue = nil
         lastCrashContacts = []
         sensorsActive = true
         sensorClock = 0; nextBeep = 0; continuousBeep = false
@@ -305,7 +301,6 @@ public final class GameEngine {
     private func checkTargets(dt: Double) -> [GameEvent] {
         let body = CarBody.rect(pose: pose, vehicle: vehicle)
         var bestIndex = -1, bestOk = false
-        parkingIssue = nil
         for (i, spec) in stageTargets.enumerated() {
             guard targetInside(body: body, theta: pose.theta, spec: spec, vehicleLength: vehicle.length) else { continue }
             let tol = spec.tol * Geometry.deg2rad
@@ -314,11 +309,9 @@ public final class GameEngine {
             }
             let stopped = spec.requireStop == false || abs(speed) < Self.stopSpeed
             var approachOK = true
-            if let entry = spec.entry {
+            if let entry = spec.entry, entry != .either {
                 if entryDirection == nil { entryDirection = moveDir }
                 approachOK = entryDirection == (entry == .forward ? 1.0 : -1.0)
-                if !approachOK { parkingIssue = .wrongEntry }
-                else if !headingOk { parkingIssue = .wrongHeading }
             }
             let ok = headingOk && stopped && approachOK
             if bestIndex < 0 || (ok && !bestOk) {
@@ -343,7 +336,6 @@ public final class GameEngine {
         if stageIndex < scenario.stages.count - 1 {
             stageIndex += 1
             entryDirection = nil
-            parkingIssue = nil
             hold = 0; holdProgress = 0
             return [.stageComplete(index: stageIndex)]
         }

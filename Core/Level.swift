@@ -41,9 +41,10 @@ public struct Target: Codable, Equatable, Sendable {
     public var requireStop: Bool?
     public var label: String?
     public var parkDeep: Double?
-    /// Final movement direction for challenges only. Old maps omit it.
+    /// P2 uses the original directed targets to select its layout, then
+    /// opens each bay to either approach for play. Old maps omit this.
     public var entry: Entry?
-    public enum Entry: String, Codable, Sendable { case forward, reverse }
+    public enum Entry: String, Codable, Sendable { case forward, reverse, either }
 
     public init(x: Double, y: Double, w: Double, h: Double, angle: Double,
                 headings: [Double], tol: Double, requireStop: Bool? = nil,

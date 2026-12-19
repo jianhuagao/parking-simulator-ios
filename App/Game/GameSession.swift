@@ -92,6 +92,8 @@ final class GameSession {
     @ObservationIgnored private weak var appState: AppState?
     /// Editor playtests do not write best records.
     var recordsEnabled = true
+    var leftMirror: CGPoint?
+    var rightMirror: CGPoint?
     let unaided: Bool
     private(set) var stageNumber = 0
 
@@ -157,7 +159,7 @@ final class GameSession {
                       predictedPath: auxiliary || unaided || finished ? [] : predictedPaths(),
                       targets: examGuideTargets() ?? engine.stageTargets,
                       holdProgress: engine.holdProgress,
-                      inTarget: engine.parkingIssue == nil && engine.isInTarget,
+                      inTarget: engine.isInTarget,
                       crashMarkers: auxiliary ? [] : crashMarkers,
                       time: auxiliary ? 0 : elapsedWall, shake: auxiliary ? .zero : shake)
     }
@@ -196,6 +198,8 @@ final class GameSession {
     }
 
     func restart() {
+        leftMirror = nil
+        rightMirror = nil
         if source == .random { appState?.challenge.abandon() }
         stageNumber = 0
         engine.reset()

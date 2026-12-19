@@ -21,6 +21,18 @@ struct GeneratedChallenge: Sendable {
 }
 
 enum RandomLevelGenerator {
+    /// Four corners inside the box complete the stage on that physics
+    /// step. Two headings remove the single-direction chevrons. Keep the
+    /// entry marker so even lil6 must enter fully, not just touch the line.
+    static func openBay(_ target: Target) -> Target {
+        var bay = target
+        bay.entry = .either
+        bay.headings = [bay.angle, bay.angle + .pi]
+        bay.tol = 180
+        bay.requireStop = false
+        return bay
+    }
+
     static func generate(_ seed: ChallengeSeed) -> GeneratedChallenge? {
         for attempt in 0..<12 {
             guard !Task.isCancelled else { return nil }
@@ -39,7 +51,12 @@ enum RandomLevelGenerator {
                ChallengeSearch.trivial(level, vehicle: route.vehicle, budget: route.distance * 0.68) {
                 continue
             }
-            return result
+            // Apply the relaxed rule only AFTER selecting the original P2
+            // candidate. Otherwise old codes could resolve to a different map.
+            var playable = level
+            playable.target = openBay(level.target)
+            playable.stages = level.stages?.map { $0.map(openBay) }
+            return GeneratedChallenge(level: playable, seed: seed, score: score, attempt: attempt)
         }
         return nil
     }
