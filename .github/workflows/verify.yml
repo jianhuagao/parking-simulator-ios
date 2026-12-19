@@ -1,0 +1,32 @@
+name: Verify parking simulator
+on:
+  push:
+    branches: ['codex/parking-performance-and-reliability']
+  pull_request:
+    branches: [main]
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: sh core-tests/run.sh
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Compile without signing or publishing
+        run: |
+          xcodebuild -quiet build -project ParkingSimulator.xcodeproj \
+            -scheme ParkingSimulator -configuration Release -sdk iphoneos \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
